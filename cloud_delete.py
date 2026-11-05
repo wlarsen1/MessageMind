@@ -1,7 +1,7 @@
 """MessageMind cloud message deletion utility (dry-run by default).
 
 Deletes ONLY public.messages rows, never the source Apple Messages database.
-Requires the existing Mac sync key. Run with --delete only after confirmation.
+Requires a separate maintenance key (NOT the Mac sync key).
 """
 import argparse
 import getpass
@@ -17,7 +17,7 @@ def call(base, key, method, route, body=None):
     req = urllib.request.Request(
         base.rstrip("/") + route, method=method,
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"X-Sync-Key": key, "Content-Type": "application/json"}
+        headers={"X-Maintenance-Key": key, "Content-Type": "application/json"}
     )
     with urllib.request.urlopen(req, timeout=90) as result:
         return json.load(result)
@@ -31,9 +31,9 @@ def main():
     base = os.getenv("MESSAGEMIND_CLOUD_URL", "https://messagemind.onrender.com")
     if not base.startswith("https://"):
         p.error("Only HTTPS is supported")
-    key = os.getenv("MESSAGEMIND_SYNC_KEY") or getpass.getpass("MessageMind sync key: ")
+    key = os.getenv("MESSAGEMIND_DELETE_KEY") or getpass.getpass("MessageMind DELETE key: ")
     if len(key) < 32:
-        p.error("Sync key missing or too short")
+        p.error("Deletion key missing or too short")
 
     info = call(base, key, "GET", "/api/cloud-maintenance")
     count = info.get("message_count")
