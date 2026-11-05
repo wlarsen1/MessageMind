@@ -77,3 +77,22 @@ python3 sync_mac.py --incremental --limit 50 --contacts-file ~/Documents/Message
 ```
 
 The patch checks expected source patterns, makes a backup, and validates Python syntax before applying. Output reports aggregated skip reasons only; no message text is printed, no sync is uploaded, and the checkpoint is unchanged. It also caps the `--all` mode to the configured `--limit` to avoid unbounded runs. This is a **locally applied** patch because the GitHub copy does not include your prior contact-file changes.
+
+## Retry-and-progress runner (local Mac)
+
+Download `sync_runner.py` into the existing local `MessageMind-main` directory, next to your locally upgraded `sync_mac.py`. Do **not** overwrite the contact-enabled `sync_mac.py`.
+
+**Preview one batch** (read-only; no contacts or messages are uploaded):
+```bash
+cd ~/Downloads/MessageMind-main
+python3 sync_runner.py --max-records 50 --batch-size 50 --contacts-file ~/Documents/MessageMind-contacts.vcf
+```
+
+**Upload one small batch** only after explicitly agreeing to third-party cloud storage and confirming the environment variables are set:
+```bash
+export MESSAGEMIND_CLOUD_URL="https://messagemind.onrender.com"
+read -s "MESSAGEMIND_SYNC_KEY?Paste your sync key: "; export MESSAGEMIND_SYNC_KEY; echo
+python3 sync_runner.py --max-records 50 --batch-size 50 --contacts-file ~/Documents/MessageMind-contacts.vcf --upload --acknowledge-cloud-storage
+```
+
+The runner reports progress after each acknowledged batch, reads the existing checkpoint, and retries failures. A preview intentionally checks only the next batch, because the checkpoint must not advance on previews. Never use a full-history run until privacy, deletion, and cost expectations have been reviewed. No automatic background scheduling is enabled.
