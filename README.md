@@ -115,3 +115,58 @@ To delete ALL cloud messages after you explicitly decide to:
 ```bash
 python3 cloud_delete.py --delete --confirm "DELETE CLOUD MESSAGES"
 ```
+
+## Automatic synchronization on macOS (opt in)
+
+Only do this after verifying the initial MessageMind upload and accepting ongoing
+cloud copies of your private conversations. **This is a Mac-side scheduled job**, not
+a server-side job: your Mac must be logged in, awake, online, and receiving iMessages.
+Existing records in Supabase can still be searched while your Mac is offline.
+
+Download these **two files** from the current GitHub main branch into your **existing**
+`~/Downloads/MessageMind-main` folder (beside the locally customized
+`sync_mac.py` and `sync_runner.py`):
+- `auto_sync.py`
+- `setup_auto_sync.py`
+
+**Do not download/replace the repository's `sync_mac.py`**: your installed copy
+contains the separate contact-vCard upgrade.
+
+In Terminal:
+```bash
+cd ~/Downloads/MessageMind-main
+python3 setup_auto_sync.py install
+```
+
+Follow the confirmation prompt and enter your **upload-only**
+`MESSAGEMIND_SYNC_KEY` when requested. Do **not** use your deletion key,
+Supabase secret key, or login password. The key is stored in macOS Keychain,
+not in the launchd plist or source file. macOS may prompt to approve Keychain
+access when the job starts. The job uses your existing
+`~/Documents/MessageMind-contacts.vcf` file to match contact names.
+It runs every 300 seconds while the Mac is logged in and awake, reads records
+after the saved checkpoint, and uploads up to 500 records per run in groups of
+50. Each successful sync batch advances the checkpoint. A lock prevents
+overlapping scheduled instances.
+
+Check setup:
+```bash
+python3 setup_auto_sync.py status
+tail -n 25 ~/Library/Logs/MessageMind/sync.log
+tail -n 25 ~/Library/Logs/MessageMind/errors.log
+```
+
+To pause and remove the scheduled task:
+```bash
+python3 setup_auto_sync.py remove
+```
+This keeps the Keychain credential; the removal command prints an optional
+command to delete the saved credential.
+
+**Limitations:** Message edits, deletion or reactions on already-processed
+ROWIDs are not reconciled; attachments without readable text are skipped;
+Contacts are based on your exported vCard, not a live contacts feed.
+A macOS wake/sleep cycle can delay sync; launchd runs jobs while the user
+session is active, not necessarily on every five-minute wall-clock boundary.
+The scheduled job may hit permissions or Keychain issues; check the error log.
+Do not disable RLS or expose Supabase credentials to fix those errors.
