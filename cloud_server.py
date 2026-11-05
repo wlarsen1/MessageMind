@@ -77,8 +77,14 @@ def login():
         if not OWNER or not hmac.compare_digest(str(profile.get("id", "")), OWNER):
             return jsonify(error="Not authorized"), 403
         return jsonify(access_token=token)
-    except (ValueError, KeyError, TypeError):
-        return jsonify(error="Sign-in failed"), 401
+    except ValueError as e:
+        # Expose only an HTTP status, never credentials, tokens, or the response body.
+        upstream = str(e).rsplit(": ", 1)[-1]
+        if upstream in ("400", "401", "403", "404", "422", "429"):
+            return jsonify(error="Supabase authentication failed", upstream_status=int(upstream)), 401
+        return jsonify(error="Authentication service unavailable; check SUPABASE_URL and API key settings"), 503
+    except (KeyError, TypeError):
+        return jsonify(error="Unexpected authentication response; check Supabase configuration"), 503
 
 def search_rows(q="", contact="", limit=100):
     params = {"select":"guid,apple_id,timestamp,direction,sender,contact_name,conversation,body",
