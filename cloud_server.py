@@ -10,6 +10,7 @@ PUB = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 SECRET = os.getenv("SUPABASE_SECRET_KEY", "")
 OWNER = os.getenv("MESSAGEMIND_USER_ID", "")
 SYNC = os.getenv("MESSAGEMIND_SYNC_KEY", "")
+DELETE_KEY = os.getenv("MESSAGEMIND_DELETE_KEY", "")
 OPENAI = os.getenv("OPENAI_API_KEY", "")
 
 def request_json(url, method="GET", data=None, headers=None):
@@ -127,6 +128,47 @@ def sync():
         rest("messages?on_conflict=guid", "POST", clean, {"Prefer":"resolution=merge-duplicates,return=minimal"})
         return jsonify(upserted=len(clean))
     except ValueError: return jsonify(error="Sync failed"),503
+
+
+def maintenance_authorized():
+    key = request.headers.get("X-Maintenance-Key", "")
+    return bool(DELETE_KEY and len(DELETE_KEY) >= 40
+                and hmac.compare_digest(key, DELETE_KEY))
+
+def cloud_count():
+    if not URL or not SECRET:
+        raise ValueError("Cloud database not configured")
+    req = urllib.request.Request(
+        URL + "/rest/v1/messages?select=guid&limit=1",
+        headers={"apikey": SECRET, "Prefer": "count=exact"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as result:
+            value = result.headers.get("Content-Range", "")
+            if "/" not in value or value.split("/")[-1] == "*":
+                raise ValueError("Database count unavailable")
+            return int(value.split("/")[-1])
+    except urllib.error.HTTPError:
+        raise ValueError("Cloud count failed") from None
+
+@app.route("/api/cloud-maintenance", methods=["GET", "POST"])
+def cloud_maintenance():
+    if not maintenance_authorized():
+        return jsonify(error="Unauthorized"), 401
+    try:
+        if request.method == "GET":
+            return jsonify(message_count=cloud_count())
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or data.get("action") != "delete_all_messages" or data.get("confirm") != "DELETE CLOUD MESSAGES":
+            return jsonify(error="Explicit confirmation required"), 400
+        before = cloud_count()
+        if before:
+            rest("messages?guid=not.is.null", "DELETE", extra={"Prefer": "return=minimal"})
+        remaining = cloud_count()
+        if remaining:
+            return jsonify(error="Delete incomplete", remaining=remaining), 503
+        return jsonify(status="deleted", previous_count=before, remaining=remaining)
+    except (ValueError, TypeError):
+        return jsonify(error="Cloud maintenance failed"), 503
 
 @app.post("/api/ask")
 def ask():
