@@ -96,3 +96,22 @@ python3 sync_runner.py --max-records 50 --batch-size 50 --contacts-file ~/Docume
 ```
 
 The runner reports progress after each acknowledged batch, reads the existing checkpoint, and retries failures. A preview intentionally checks only the next batch, because the checkpoint must not advance on previews. Never use a full-history run until privacy, deletion, and cost expectations have been reviewed. No automatic background scheduling is enabled.
+
+## Cloud message deletion (opt-in, destructive)
+
+The server offers a maintenance-only endpoint to count and delete ALL rows in `public.messages`. It does not delete your original macOS Messages database or your Supabase user. Do not use this endpoint to delete individual conversations. A distinct `MESSAGEMIND_DELETE_KEY` is required in Render (minimum 40 characters, different from your sync key).
+
+Generate a secure key on your Mac with `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` and save it in a password manager. Add it to Render as `MESSAGEMIND_DELETE_KEY`; save and redeploy. Never commit the key to GitHub.
+
+Download `cloud_delete.py` into the Mac's existing MessageMind-main directory. After setting `MESSAGEMIND_CLOUD_URL`, a dry run shows only a count:
+```bash
+python3 cloud_delete.py
+```
+The command securely prompts for the separate deletion key if not configured. It will not delete data without `--delete`, `--confirm "DELETE CLOUD MESSAGES"` and a second typed confirmation.
+
+**Do not run a destructive command while testing.** Deleting cloud data does not reset `~/.messagemind-sync-state.json`; incremental sync continues beyond the saved checkpoint. However, re-running `--recent --upload` or resetting the checkpoint can upload old messages again. Backups, logs and retention controlled by Supabase may preserve copies for some period. Deletion of individual messages is not implemented.
+
+To delete ALL cloud messages after you explicitly decide to:
+```bash
+python3 cloud_delete.py --delete --confirm "DELETE CLOUD MESSAGES"
+```
