@@ -1,5 +1,6 @@
 """launchd entry point for MessageMind: Keychain secret, exclusive lock, bounded upload."""
 import fcntl
+import getpass
 import os
 import subprocess
 import sys
@@ -23,7 +24,7 @@ def main():
             return
         key = subprocess.run(
             ["/usr/bin/security", "find-generic-password", "-s", SERVICE,
-             "-a", os.environ["USER"], "-w"],
+             "-a", getpass.getuser(), "-w"],
             capture_output=True, text=True, timeout=20)
         if key.returncode != 0 or len(key.stdout.strip()) < 32:
             raise RuntimeError("Sync key unavailable from macOS Keychain; re-run installer")
