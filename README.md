@@ -63,3 +63,17 @@ Supabase: create database with `schema.sql`, create a user, disable public signu
 Render: deploy `cloud_server:app` from the private GitHub repo, build `pip install -r requirements.txt`, and set private environment variables `SUPABASE_URL` (base URL), `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `MESSAGEMIND_USER_ID`, `MESSAGEMIND_SYNC_KEY`, optionally `OPENAI_API_KEY`.
 
 Before syncing real data, test an empty search and a synthetic message, confirm unauthenticated `/api/messages` requests return 401, and test that your owner login works.
+
+## Skipped-message diagnostics (local patch)
+
+Download the latest private repository ZIP, then copy **only** `apply_skip_diagnostics.py` into your existing `~/Downloads/MessageMind-main` folder (which already contains the contact-file upgrade). **Do not overwrite** your locally modified `sync_mac.py` with the GitHub version.
+
+Run:
+
+```bash
+cd ~/Downloads/MessageMind-main
+python3 apply_skip_diagnostics.py
+python3 sync_mac.py --incremental --limit 50 --contacts-file ~/Documents/MessageMind-contacts.vcf
+```
+
+The patch checks expected source patterns, makes a backup, and validates Python syntax before applying. Output reports aggregated skip reasons only; no message text is printed, no sync is uploaded, and the checkpoint is unchanged. It also caps the `--all` mode to the configured `--limit` to avoid unbounded runs. This is a **locally applied** patch because the GitHub copy does not include your prior contact-file changes.
