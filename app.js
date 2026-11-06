@@ -199,8 +199,10 @@ function displayAIAnswer(r,question,turnNumber){
  if(r.context_warning){
    output.append(node("p","Note: The surrounding-conversation lookup failed; this answer uses individual matched messages only.","meta"));
  }
- if(r.retrieval_fallback){
-   output.append(node("p","Note: Primary retrieval failed; existing semantic search was used as a fallback.","meta"));
+ if(r.retrieval_mode==="hybrid"){
+   output.append(node("p","Search used semantic similarity + keyword matches, then selected different conversation windows from "+r.candidate_count+" candidates.","meta"));
+ }else if(r.retrieval_fallback){
+   output.append(node("p","Note: Hybrid search isn't available yet. Used the earlier semantic search instead; apply hybrid_search_schema.sql in Supabase.","meta"));
  }
  if(r.reused_sources){
    output.append(node("p","Follow-up used "+r.reused_sources+
