@@ -116,8 +116,10 @@ let aiChatTurns=[];
 let aiChatContact="";
 let aiTurnNumber=0;
 let aiQuestionInFlight=false;
+let aiChatEpoch=0;
 
 function clearAIChat(){
+ aiChatEpoch++;
  aiChatTurns=[];
  aiChatContact="";
  aiTurnNumber=0;
@@ -222,6 +224,7 @@ async function submitAIChatTurn(isFollowup){
    return;
  }
  const contact=isFollowup?aiChatContact:$("aiAnswerContact").value.trim();
+ const requestEpoch=aiChatEpoch;
  aiQuestionInFlight=true;
  button.disabled=true;
  feedback.textContent=isFollowup?"Retrieving evidence for your follow-up…":
@@ -235,6 +238,7 @@ async function submitAIChatTurn(isFollowup){
        history:isFollowup?aiChatTurns.slice(-3):[]
      })
    });
+   if(requestEpoch!==aiChatEpoch)return;
    if(isFollowup){
      const previous=node("article","","ai-previous-turn");
      while($("aiAnswerOutput").firstChild){
@@ -267,7 +271,7 @@ async function submitAIChatTurn(isFollowup){
    consentBox.checked=false;
    if(isFollowup)questionBox.value="";
  }catch(err){
-   feedback.textContent="Could not generate answer: "+err.message;
+   if(requestEpoch===aiChatEpoch)feedback.textContent="Could not generate answer: "+err.message;
  }finally{
    aiQuestionInFlight=false;
    button.disabled=false;
