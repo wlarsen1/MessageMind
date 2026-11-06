@@ -394,3 +394,50 @@ write fails, resulting in extra token charges. An HTTP 429 or 503 stops that
 run and is retried on the next launch; do not continue increasing speed if
 these recur. To stop at any time run
 `python3 setup_background_index.py pause`.
+
+## Ask MessageMind — grounded AI answers with conversation context
+
+New feature: **Ask MessageMind** appears above semantic search after deployment.
+It answers natural-language questions by (1) embedding the question,
+(2) retrieving up to six related *indexed* messages, (3) retrieving up to two
+messages before and two after each match from the **same** nonempty
+conversation label, limited to a four-hour window, and (4) sending a
+bounded evidence set to OpenAI's `gpt-4.1-mini` to generate an answer.
+Inline sources such as [M1] link to expandable original message cards.
+The server checks that cited source IDs belong to retrieved messages.
+
+**One-time database migration:** In Supabase SQL Editor, run
+`ai_answer_schema.sql`. It creates only two privileged, read-only RPC
+functions and a conversation/time index. Running it does NOT send messages
+to OpenAI, delete data, or change automatic sync/indexing limits.
+
+**Deploy:** Render > MessageMind > Manual Deploy > Deploy latest commit.
+Existing `OPENAI_API_KEY` needs Chat Completions Request and Embeddings
+Request permissions. No new API key or environment variable is required.
+
+**Test:** Ask a question about a conversation from your already-indexed
+history, optionally set **Contact or conversation**, check the specific
+AI processing consent box, and click **Ask MessageMind**.
+Verify the answer against clickable citation cards. Try a question with
+insufficient evidence: the assistant should say what it cannot confirm.
+
+**Privacy:** This feature is **off per question** until consent is checked.
+The user's question, up to 24 selected source excerpts (up to 700 characters
+each), timestamps, senders, contact names, and conversation labels are sent
+to OpenAI. They are not sent by simply opening the page. API usage is charged
+separately. The UI uses plain text for model output (not unsanitized HTML).
+The Supabase service key and OpenAI API key stay on Render.
+
+**Accuracy limits:** Only indexed messages are eligible as semantic anchors,
+although nearby *unindexed* messages from the same chat can be included
+as context. The assistant can still be wrong; citations prove the messages
+exist, not that the model's interpretation is correct. A conversation label
+may be missing or reused; in those cases the context expansion is limited
+and may be inaccurate. The optional contact filter is a literal substring
+match, not automatic person recognition. Relative dates (such as "last
+weekend") are not currently resolved into database date filters. Full-history
+aggregates such as "my most common word" are **not** supported; those need
+separate statistics queries.
+
+Offline regression tests (with dummy messages only):
+`python3 -m unittest test_ai_answers.py`.
