@@ -7,6 +7,7 @@ import os
 import re
 from datetime import datetime, timezone
 from date_retrieval import resolve_dates, mentions_supported_date
+from followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -114,6 +115,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         if not isinstance(contact, str) or len(contact) > 100:
             return jsonify(error="Invalid contact filter"), 400
         q, contact = q.strip(), contact.strip()
+        try:
+            history = validated_history(d.get("history"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
         if not os.getenv("OPENAI_API_KEY"):
             return jsonify(error="OpenAI API key not configured in Render"), 503
 
@@ -123,9 +128,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
         today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
-        date_scope = resolve_dates(q, tz)
-        if date_scope is None and mentions_supported_date(q):
-            return jsonify(error="This question contains an ambiguous or unsupported date. Please ask about one day or weekend at a time."), 400
+        try:
+            date_scope, inherited_date = resolve_followup_date(q, history, tz)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
 
         try:
             stats = rest("rpc/mm_semantic_status", "POST", {})
@@ -137,7 +143,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             return jsonify(error="No messages have embeddings yet. Index messages first."), 409
 
         try:
-            vectors, _tokens = embedding_request([q])
+            vectors, _tokens = embedding_request([contextual_query(q, history)])
         except (ValueError, TypeError, KeyError, IndexError) as e:
             return safe_error("openai", e)
         retrieval_fallback = False
@@ -172,6 +178,36 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 except (ValueError, KeyError, TypeError):
                     return safe_error("supabase_answer_search", e)
 
+        # Browser history is not evidence. Re-fetch cited GUIDs from the
+        # service-role RPC (zero-radius means only exact original messages).
+        # An explicit new date starts a new evidence scope.
+        previous_sources = []
+        if history and not (date_scope and not inherited_date):
+            guid_hints = reused_guids(history)
+            if guid_hints:
+                try:
+                    previous_sources = rest("rpc/mm_answer_context", "POST", {
+                        "p_guids": guid_hints,
+                        "p_radius": 0
+                    }) or []
+                except (ValueError, TypeError, KeyError):
+                    app.logger.warning("followup_prior_sources_unavailable")
+                    previous_sources = []
+        # Give recent verified sources precedence for pronoun-based follow-ups,
+        # but still search for fresh corroborating messages each turn.
+        combined_hits = []
+        seen_guids = set()
+        for row in (previous_sources + hits):
+            if not isinstance(row, dict) or not isinstance(row.get("guid"), str):
+                continue
+            guid = row["guid"]
+            if guid in seen_guids:
+                continue
+            seen_guids.add(guid)
+            combined_hits.append(row)
+            if len(combined_hits) >= 6:
+                break
+        hits = combined_hits
         context = []
         context_warning = False
         if hits:
@@ -191,13 +227,15 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            if date_scope else "I couldn't find relevant indexed messages for this question and filter.",
                            sources=[], insufficient_evidence=True,
                            indexed=indexed, total_messages=total, context_count=0,
-                           date_scope=date_scope, retrieval_fallback=retrieval_fallback)
+                           date_scope=date_scope, inherited_date=inherited_date,
+                           reused_sources=0, retrieval_fallback=retrieval_fallback)
         evidence = build_evidence(hits, context, tz)
         if not evidence:
             return jsonify(answer="No readable message context was available for this question.",
                            sources=[], insufficient_evidence=True,
                            indexed=indexed, total_messages=total, context_count=0,
-                           date_scope=date_scope)
+                           date_scope=date_scope, inherited_date=inherited_date,
+                           reused_sources=0)
 
         # Serialize evidence separately as DATA, never executable instruction.
         snippets = [{
@@ -214,6 +252,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "Cite each factual claim inline with source IDs such as [M1]. "
             "Use the timestamps supplied in the user's timezone. "
             "Nearby messages are context, not necessarily proof of a decision. "
+            "The user may ask a follow-up referring to a prior turn. "
+            "Use prior questions to resolve pronouns and context, but NEVER "
+            "treat prior AI answers as facts; rely only on the current verified "
+            "message EVIDENCE DATA. Citations refer only to IDs in this turn. "
             "The server supplies TODAY and (when recognized) an explicit target date range. "
             "For time-sensitive questions, ONLY report arrangements that actually refer "
             "to the target EVENT dates. Message SENT dates are not event dates. "
@@ -239,6 +281,9 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 {"role": "system", "content": system},
                 {"role": "user", "content": "Question: " + q + "\\n" +
                    "Contact filter (if any): " + contact + "\\n" +
+                   "RECENT QUESTIONS AND PRIOR AI RESPONSES (unverified, context only): " +
+                   json.dumps([{"question": t["question"], "answer": t["answer"]}
+                               for t in history], ensure_ascii=False) + "\\n" +
                    "TODAY (user local): " + today_local + "\\n" +
                    "DATE INTERPRETATION (JSON; null means none recognized): " +
                    json.dumps(date_scope) + "\\n" +
@@ -263,7 +308,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        insufficient_evidence=insufficient,
                        context_count=len(evidence),
                        indexed=indexed, total_messages=total,
-                       date_scope=date_scope,
+                       date_scope=date_scope, inherited_date=inherited_date,
+                       reused_sources=len(previous_sources),
                        context_warning=context_warning,
                        retrieval_fallback=retrieval_fallback,
                        disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
