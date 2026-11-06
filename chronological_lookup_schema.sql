@@ -7,8 +7,9 @@
 -- For explicit names, exact name and full first-name matches are allowed.
 -- The function returns ONE newest received message PER distinct sender.
 -- The application MUST reject multiple distinct senders as ambiguous.
--- For source references, exact sender identifiers are preferred, which
--- avoids conflating a similarly-named contact or a different group chat.
+-- For source references, sender OR exact contact-name matches are considered.
+-- Different sender identities are returned separately, and the application
+-- MUST require clarification rather than silently choosing one.
 
 create index if not exists mm_received_sender_latest_idx
   on public.messages(sender, "timestamp" desc, guid desc)
@@ -67,8 +68,7 @@ eligible as (
           (nullif(btrim(r.ref_sender),'') is not null
             and lower(btrim(m.sender))=lower(btrim(r.ref_sender)))
           or
-          (nullif(btrim(r.ref_sender),'') is null
-            and nullif(btrim(r.ref_contact),'') is not null
+          (nullif(btrim(r.ref_contact),'') is not null
             and lower(btrim(m.contact_name))=lower(btrim(r.ref_contact)))
         )
       )
