@@ -239,3 +239,29 @@ and stores the returned embedding in Supabase. To continue beyond the pilot,
 review budget, data privacy, rate limits and storage; then explicitly raise
 `MESSAGEMIND_SEMANTIC_MAX_INDEXED` in Render and expand the web UI. A full
 history indexing job is not enabled by this change.
+
+## Larger semantic batches (up to 1,000 per browser session)
+
+The page now offers 50, 100, 250, 500, and 1,000 message batch targets, still
+using 10 texts per OpenAI request. **Deploying this code does NOT increase the
+server limit.** Default `MESSAGEMIND_SEMANTIC_MAX_INDEXED` remains 100 total.
+
+After checking Supabase database/storage use, API billing and privacy, set
+`MESSAGEMIND_SEMANTIC_MAX_INDEXED=1100` in the Render service's environment,
+then Save, rebuild and deploy. This permits 1,000 additional messages from the
+current 60 (with room to spare); it does not index anything on its own.
+Confirm the consent checkbox and browser confirmation to start.
+
+Check indexing status before starting. The website checks the live cap so a
+target larger than remaining allowance is refused before sending any data.
+Keep the page open and the device awake during the session; Pause stops *after*
+the current request. Completed 10-message batches stay stored in Supabase,
+and a later run skips already indexed GUIDs. The server guards each request
+individually, but it does not yet use a global lock: **never start indexing
+from multiple tabs/devices at once**. For durable unattended processing across
+browser restarts, a database-backed worker/queue is still required and has
+not been implemented.
+
+Estimate vector storage: each 512-dimensional float32 embedding is ~2 KiB
+before table overhead (1,000 embeddings ~2 MiB of raw vector components).
+Check your actual Supabase usage and API usage rather than relying on this estimate.
