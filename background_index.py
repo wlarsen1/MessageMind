@@ -19,7 +19,7 @@ STATE = HOME / "Library/Application Support/MessageMind"
 LOCK = STATE / "index.lock"
 PAUSED = STATE / "indexing.paused"
 ENDPOINT = "https://messagemind.onrender.com/api/semantic/background-step"
-MAX_BATCHES = 10  # 10 x up to 10 messages per scheduled run
+MAX_BATCHES = 10  # 10 x up to 50 messages per scheduled run
 
 def get_key():
     result = subprocess.run(
@@ -66,13 +66,13 @@ def main():
                 break
             data = process_step(secret)
             count = int(data.get("indexed_now", 0))
-            if count < 0 or count > 10:
+            if count < 0 or count > 50:
                 raise RuntimeError("Unexpected index count returned")
             done += count
             if data.get("complete") or count == 0:
                 print("Indexing stopped: " + str(data.get("reason") or "no new records"), flush=True)
                 break
-            time.sleep(2)
+            time.sleep(0.5)
         print("Index run finished; indexed_new=" + str(done), flush=True)
 
 if __name__ == "__main__":
