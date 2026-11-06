@@ -73,7 +73,7 @@ def register_semantic(app, allowed, rest, request_json):
         return os.getenv("MESSAGEMIND_BACKGROUND_INDEX_ENABLED", "").lower() == "true"
 
     def index_batch(count, is_background=False):
-        """Each call processes at most 10 unindexed messages; database is the resume ledger."""
+        """Each call processes at most 50 unindexed messages; database is the resume ledger."""
         if not configured():
             return jsonify(error="OpenAI API key is not configured"), 503
         try:
@@ -117,8 +117,8 @@ def register_semantic(app, allowed, rest, request_json):
         if not isinstance(d, dict) or d.get("consent") is not True:
             return jsonify(error="Explicit consent is required before sending messages to OpenAI"), 400
         count = d.get("limit", 10)
-        if type(count) is not int or not 1 <= count <= 10:
-            return jsonify(error="Limit must be 1 to 10"), 400
+        if type(count) is not int or not 1 <= count <= 50:
+            return jsonify(error="Limit must be 1 to 50"), 400
         return index_batch(count)
 
     @app.post("/api/semantic/background-step")
@@ -133,7 +133,7 @@ def register_semantic(app, allowed, rest, request_json):
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or data.get("acknowledge_cloud_processing") is not True:
             return jsonify(error="Explicit processing acknowledgement required"), 400
-        return index_batch(10, is_background=True)
+        return index_batch(50, is_background=True)
 
     @app.post("/api/semantic/search")
     def semantic_search():
