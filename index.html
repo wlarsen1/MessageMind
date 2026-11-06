@@ -2,7 +2,7 @@
 <h2>Semantic search — pilot</h2>
 <p>Find related messages by meaning, even when the words differ. Setup is required first; only messages you choose to index can appear in these results.</p>
 <button id="semanticStatusButton" type="button" class="secondary">Check indexing status</button>
-<div id="semanticStatus" role="status"></div>
+<div id="semanticStatus" role="status"></div><progress id="semanticProgress" value="0" max="100" aria-label="Indexed messages progress"></progress><div id="semanticPercent" class="meta">Progress will appear after checking status.</div>
 <div class="consent"><label><input id="indexConsent" type="checkbox"> I agree to send the selected batch of message texts to OpenAI to create embeddings. API charges may apply.</label></div>
 <button id="semanticIndexButton" type="button">Index next 10 messages</button><div class="consent"><label>Batch indexing target <select id="batchIndexTarget"><option value="50">50 messages</option><option value="100">100 messages</option><option value="250">250 messages</option><option value="500">500 messages</option><option value="1000">1,000 messages</option></select></label></div><button id="batchIndexStart" type="button">Start batch indexing</button> <button id="batchIndexPause" type="button" class="secondary" disabled>Pause</button><div id="batchIndexProgress" role="status" aria-live="polite">Batch indexing is off. Keep this page open during indexing.</div>
 <hr>
