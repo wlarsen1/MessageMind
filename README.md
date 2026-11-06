@@ -529,3 +529,52 @@ assuming messages belong to a single conversation.
 click [M#], verify the blue-highlighted message and surrounding context,
 then page earlier/later. If the database migration has not been applied,
 the viewer displays a dedicated setup error rather than altering data.
+
+## Ask MessageMind follow-up conversations (November 2026)
+
+**No new SQL migration, API key, Mac-side sync update, or environmental
+configuration is required** for this feature. Deploy the latest GitHub
+commit in Render, then reload the website.
+
+After the first cited answer, the page displays a **Continue the
+conversation** composer. The owner can ask "Where was that?", "Who else
+was coming?" or "What time did we decide?" without repeating the
+original question. The page keeps the recent conversation visible and
+provides **New conversation** to start over. Clicking citations continues
+to open the read-only conversation viewer (requires the separate
+`conversation_viewer_schema.sql` migration from the previous feature).
+
+For each follow-up, the browser sends up to three recent questions and
+previous AI responses as conversational *hints*, and up to six GUIDs from
+each recent answer. The server only reuses up to four GUIDs; it
+**re-reads actual message text from Supabase**, not from the browser.
+It also searches for newly relevant messages and combines the verified
+evidence before asking the AI for a fresh answer with validated [M#]
+citations. An explicitly new date overrides previous date context and
+does not reuse older source messages. Otherwise the most recently
+resolved date can carry forward to a short follow-up.
+
+**Privacy:** The owner must approve a separate consent checkbox for
+each request. New questions, up to three previous questions/AI answers,
+limited verified message excerpts, names, and timestamps may be sent to
+OpenAI. Previous responses are *not evidence* and the model is told
+not to rely on them for factual claims. The website holds history in
+the current browser tab's JavaScript memory only. It does not persist
+follow-up turns to Supabase, cookies, sessionStorage, or localStorage,
+and clears them on refresh, sign-out or New conversation. Existing
+login session tokens are unchanged. This feature incurs separate API
+charges for each follow-up and does not index/upload messages.
+
+**Limits:** This is a bounded contextual helper, not a persistent chat
+database. Source reuse needs at least one cited source from a recent
+answer; uncertain or uncited previous answers are not treated as
+proof. Citation reference numbers restart for each answer. The browser
+shows only the latest few turns and only sends the last three to the
+server. Very long conversations may lose older details; New
+conversation helps avoid topic/date confusion.
+
+Regression tests:
+```bash
+python3 -m unittest -v test_followup_context.py test_ai_answers.py
+```
+These offline tests use synthetic messages and mock API calls.
