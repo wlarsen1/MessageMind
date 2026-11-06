@@ -122,8 +122,11 @@ def resolve_dates(question, tz, now_utc=None):
     # Future arrangements are usually discussed in the recent past. Search that
     # lead-up period rather than messages sent on the event day alone.
     if planning:
-        lookback = timedelta(days=21 if start >= today else 7)
-        sent_from = start - lookback
+        # For future plans, look back from TODAY, even when the event is months
+        # away. Looking back from a distant future date could select no messages.
+        sent_from = (today - timedelta(days=21)) if start >= today else (
+            start - timedelta(days=7)
+        )
     else:
         sent_from = start
 
