@@ -84,6 +84,65 @@ class AnswerTests(unittest.TestCase):
             if old is None: os.environ.pop("OPENAI_API_KEY", None)
             else: os.environ["OPENAI_API_KEY"] = old
 
+    def test_date_scoped_search_never_falls_back_to_old_history(self):
+        import os
+        from unittest.mock import patch
+        date_scope = {
+            "label": "this weekend", "event_start": "2026-11-07",
+            "event_end": "2026-11-08", "recent_window_start": "2026-10-17",
+            "query_from": "2026-10-17T06:00:00+00:00",
+            "query_to": "2026-11-06T16:00:00+00:00",
+            "today": "2026-11-06", "timezone": "America/Denver",
+            "planning_question": True
+        }
+        calls = []
+        def rest(path, method="GET", data=None):
+            calls.append(path)
+            if path == "rpc/mm_semantic_status":
+                return {"indexed": 1200, "total_messages": 46000}
+            if path == "rpc/mm_answer_search_dated":
+                self.assertEqual(data["sent_after"], date_scope["query_from"])
+                self.assertEqual(data["sent_before"], date_scope["query_to"])
+                return []
+            raise AssertionError("Unbounded fallback must never be used: " + path)
+        app = Flask("date-test")
+        def unexpected(*args, **kwargs):
+            raise AssertionError("No AI chat call without evidence")
+        register_answer(app, lambda: True, rest, unexpected,
+                        lambda q: (["[0.1]"], 1), unexpected)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "fake"}), \\
+                patch("ai_answers.resolve_dates", return_value=date_scope):
+            r = app.test_client().post("/api/assistant/answer", json={
+                "consent": True, "question": "Do I have plans this weekend?",
+                "timezone": "America/Denver"
+            })
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertTrue(r.get_json()["insufficient_evidence"])
+        self.assertEqual(r.get_json()["date_scope"]["event_start"], "2026-11-07")
+        self.assertNotIn("rpc/mm_answer_search", calls)
+        self.assertNotIn("rpc/mm_semantic_search", calls)
+
+    def test_date_scoped_rpc_failure_is_not_ignored(self):
+        import os
+        from unittest.mock import patch
+        app = Flask("dated-sql-error")
+        def rest(path, method="GET", data=None):
+            if path == "rpc/mm_semantic_status":
+                return {"indexed": 200, "total_messages": 500}
+            if path == "rpc/mm_answer_search_dated":
+                raise ValueError("Upstream request failed: 404")
+            raise AssertionError("Unexpected fallback: " + path)
+        register_answer(app, lambda: True, rest,
+                        lambda *args: None,
+                        lambda q: (["[0.1]"], 1),
+                        lambda stage, error: (jsonify(stage=stage), 503))
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "fake"}):
+            r = app.test_client().post("/api/assistant/answer", json={
+                "consent": True, "question": "Do I have plans this weekend?"
+            })
+        self.assertEqual(r.status_code, 503, r.get_json())
+        self.assertEqual(r.get_json()["stage"], "supabase_dated_search")
+
     def test_grounded_answer_and_actual_source(self):
         app=Flask("mock")
         def rest(path, method="GET", data=None):
