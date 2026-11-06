@@ -38,3 +38,60 @@ $("semanticSearchForm").onsubmit=async e=>{
   status("Semantic search finished. Results are from the messages indexed so far.");
  }catch(err){area.append(node("p",err.message,"meta"));status(err.message)}
 };
+
+let indexingActive=false;
+let pauseIndexing=false;
+const batchSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+$("batchIndexStart").onclick=async()=>{
+ if(indexingActive)return;
+ if(!$("indexConsent").checked){status("Agree to indexing before starting.");return}
+ const target=Number($("batchIndexTarget").value);
+ if(![50,100].includes(target))return;
+ const consent=confirm("Send up to "+target+" additional private message texts to OpenAI for embeddings? This is not reversible at the provider and may incur API charges.");
+ if(!consent)return;
+ indexingActive=true;pauseIndexing=false;
+ $("batchIndexStart").disabled=true;
+ $("semanticIndexButton").disabled=true;
+ $("batchIndexPause").disabled=false;
+ $("batchIndexTarget").disabled=true;
+ let done=0,attempts=0;
+ $("batchIndexProgress").textContent="Starting index run…";
+ try{
+   while(done<target&&!pauseIndexing){
+     try{
+       const r=await api("/api/semantic/index",{method:"POST",body:JSON.stringify({consent:true,limit:Math.min(10,target-done)})});
+       done+=r.indexed_now;
+       attempts=0;
+       $("batchIndexProgress").textContent="Indexed "+done+" / "+target+" in this run. Total index status updates after completion.";
+       if(r.complete||r.indexed_now===0)break;
+       await batchSleep(300);
+     }catch(err){
+       if(err.message.includes("429")||err.message.includes("rate limit")){
+         attempts++;
+         if(attempts>3){throw Error("Indexing stopped after repeated quota/rate limit errors: "+err.message)}
+         $("batchIndexProgress").textContent="Rate limited; retry "+attempts+" / 3. Pause is available.";
+         await batchSleep(1000*Math.pow(2,attempts));
+         continue;
+       }
+       throw err;
+     }
+   }
+   $("batchIndexProgress").textContent=(pauseIndexing?"Paused. ":"Finished. ")+"Indexed "+done+" message(s) in this run.";
+   await updateSemanticStatus();
+ }catch(err){
+   $("batchIndexProgress").textContent="Stopped after "+done+" newly indexed messages: "+err.message;
+ }finally{
+   indexingActive=false;pauseIndexing=false;
+   $("batchIndexStart").disabled=false;
+   $("semanticIndexButton").disabled=false;
+   $("batchIndexPause").disabled=true;
+   $("batchIndexTarget").disabled=false;
+   $("indexConsent").checked=false;
+ }
+};
+$("batchIndexPause").onclick=()=>{
+ if(indexingActive){
+   pauseIndexing=true;
+   $("batchIndexProgress").textContent="Pausing after the current request finishes…";
+ }
+};
