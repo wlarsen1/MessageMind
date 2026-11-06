@@ -13,8 +13,9 @@ _RECEIVED=re.compile(r"\b(received?|got|from|sent\s+me|she\s+sent|he\s+sent|they
 _FROM=re.compile(r"\bfrom\s+([A-Za-z][A-Za-z0-9 ._'\-]{0,79})\s*[?.!]*$",re.I)
 _SENT_ME=re.compile(r"\b([A-Za-z][A-Za-z0-9 ._'\-]{0,65}?)\s+sent\s+me\b",re.I)
 _PRONOUNS={"her","him","them","she","he","they","me","us","you","someone","that person"}
-_TIME_QUALIFIERS=re.compile(r"\b(yesterday|today|tomorrow|last\s+(?:week|month|year)|"
-    r"this\s+(?:week|month|year)|next\s+(?:week|month|year)|"
+_TIME_QUALIFIERS=re.compile(r"\b(yesterday|today|tomorrow|"
+    r"(?:last|this|next)\s+(?:week|weekend|month|year|monday|tuesday|"
+    r"wednesday|thursday|friday|saturday|sunday|\d+\s+days?)|"
     r"(?:in|on|before|after|during)\s+(?:\d{4}|\d{1,2}[/-]\d{1,2}|"
     r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|"
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)|"
