@@ -6,7 +6,7 @@ import json
 import os
 import re
 from datetime import datetime, timezone
-from date_retrieval import resolve_dates
+from date_retrieval import resolve_dates, mentions_supported_date
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -124,6 +124,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo("UTC")
         today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
         date_scope = resolve_dates(q, tz)
+        if date_scope is None and mentions_supported_date(q):
+            return jsonify(error="This question contains an ambiguous or unsupported date. Please ask about one day or weekend at a time."), 400
 
         try:
             stats = rest("rpc/mm_semantic_status", "POST", {})
