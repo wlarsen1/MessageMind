@@ -4,6 +4,9 @@ async function updateSemanticStatus(){
  try{
   const r=await api("/api/semantic/status");
   dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. Indexing safety cap: "+r.indexing_cap+". Background indexing: "+(r.background_enabled?"enabled (use Mac pause/resume)":"disabled")+". OpenAI API key: "+(r.configured?"present":"not configured")+".";
+  $("semanticProgress").max=Math.max(1,r.total_messages);
+  $("semanticProgress").value=Math.min(r.indexed,r.total_messages);
+  $("semanticPercent").textContent=(r.total_messages?(100*r.indexed/r.total_messages).toFixed(2):"0")+"% indexed";
   $("semanticIndexButton").disabled=!!r.background_enabled;
   $("batchIndexStart").disabled=!!r.background_enabled;
  }catch(err){dest.textContent=err.message}
@@ -103,3 +106,6 @@ $("batchIndexPause").onclick=()=>{
    $("batchIndexProgress").textContent="Pausing after the current request finishes…";
  }
 };
+
+// Lightweight live progress refresh while the website is open. Background job does not depend on it.
+setInterval(()=>{if(token){updateSemanticStatus()}},60000);
