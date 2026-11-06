@@ -135,13 +135,25 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             vectors, _tokens = embedding_request([q])
         except (ValueError, TypeError, KeyError, IndexError) as e:
             return safe_error("openai", e)
+        retrieval_fallback = False
         try:
             hits = rest("rpc/mm_answer_search", "POST", {
                 "query_embedding": vectors[0], "match_count": 6,
                 "contact_filter": contact or None
             }) or []
         except (ValueError, KeyError, TypeError) as e:
-            return safe_error("supabase_answer_search", e)
+            # Use the previously tested semantic search RPC if the new function
+            # fails. Contact filters must not silently be ignored.
+            if contact:
+                return safe_error("supabase_answer_search", e)
+            try:
+                hits = rest("rpc/mm_semantic_search", "POST", {
+                    "query_embedding": vectors[0], "match_count": 6
+                }) or []
+                retrieval_fallback = True
+                app.logger.warning("answer_search_fallback_to_existing_semantic_rpc")
+            except (ValueError, KeyError, TypeError):
+                return safe_error("supabase_answer_search", e)
 
         context = []
         context_warning = False
@@ -160,7 +172,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         if not hits:
             return jsonify(answer="I couldn't find relevant indexed messages for this question and filter.",
                            sources=[], insufficient_evidence=True,
-                           indexed=indexed, total_messages=total, context_count=0)
+                           indexed=indexed, total_messages=total, context_count=0,
+                           retrieval_fallback=retrieval_fallback)
         evidence = build_evidence(hits, context, tz)
         if not evidence:
             return jsonify(answer="No readable message context was available for this question.",
@@ -220,4 +233,5 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        context_count=len(evidence),
                        indexed=indexed, total_messages=total,
                        context_warning=context_warning,
+                       retrieval_fallback=retrieval_fallback,
                        disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
