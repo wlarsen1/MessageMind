@@ -110,8 +110,8 @@ class AnswerTests(unittest.TestCase):
             raise AssertionError("No AI chat call without evidence")
         register_answer(app, lambda: True, rest, unexpected,
                         lambda q: (["[0.1]"], 1), unexpected)
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "fake"}), \\
-                patch("ai_answers.resolve_dates", return_value=date_scope):
+        with (patch.dict(os.environ, {"OPENAI_API_KEY": "fake"}),
+              patch("ai_answers.resolve_dates", return_value=date_scope)):
             r = app.test_client().post("/api/assistant/answer", json={
                 "consent": True, "question": "Do I have plans this weekend?",
                 "timezone": "America/Denver"
