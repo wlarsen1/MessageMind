@@ -1,0 +1,81 @@
+"""Offline unit tests for answer grounding. No API keys, network, or real messages."""
+import json
+import unittest
+from flask import Flask, jsonify
+from ai_answers import build_evidence, validate_answer, register_answer
+
+HIT = {
+    "guid": "guid-A", "timestamp": "2026-11-05T19:00:00+00:00",
+    "direction": "Received", "sender": "5551234", "contact_name": "Alex",
+    "conversation": "Alex", "body": "Let's meet at the library at 5.",
+    "similarity": 0.72
+}
+NEAR = {
+    "anchor_guid": "guid-A", "guid": "guid-B",
+    "timestamp": "2026-11-05T19:01:00+00:00",
+    "direction": "Sent", "sender": "", "contact_name": "Alex",
+    "conversation": "Alex", "body": "Sounds good!"
+}
+
+class AnswerTests(unittest.TestCase):
+    def test_context_is_deduplicated(self):
+        from zoneinfo import ZoneInfo
+        evidence = build_evidence([HIT, HIT],
+            [dict(HIT, anchor_guid="guid-A"), NEAR, NEAR], ZoneInfo("UTC"))
+        self.assertEqual([x["guid"] for x in evidence], ["guid-A","guid-B"])
+        self.assertEqual([x["ref"] for x in evidence], ["M1","M2"])
+
+    def test_invalid_citations_are_not_shown(self):
+        from zoneinfo import ZoneInfo
+        evidence = build_evidence([HIT], [], ZoneInfo("UTC"))
+        a, sources, insuff = validate_answer({
+            "answer": "We met [M1] and [M999].", "cited_ids": ["M1","M999"],
+            "insufficient_evidence": False
+        }, evidence)
+        self.assertIn("[M1]", a)
+        self.assertNotIn("[M999]", a)
+        self.assertEqual([r["guid"] for r in sources], ["guid-A"])
+        self.assertFalse(insuff)
+
+    def test_answer_requires_own_user_token_and_consent(self):
+        app = Flask(__name__)
+        def unexpected(*args, **kwargs): raise AssertionError("External call not expected")
+        register_answer(app, lambda:False, unexpected, unexpected, unexpected, unexpected)
+        client=app.test_client()
+        self.assertEqual(client.post("/api/assistant/answer",json={"question":"What happened?","consent":True}).status_code,401)
+        app2=Flask("with-owner")
+        register_answer(app2, lambda:True, unexpected, unexpected, unexpected, unexpected)
+        self.assertEqual(app2.test_client().post("/api/assistant/answer",json={"question":"What happened?"}).status_code,400)
+
+    def test_grounded_answer_and_actual_source(self):
+        app=Flask("mock")
+        def rest(path, method="GET", data=None):
+            if path=="rpc/mm_semantic_status":return {"indexed":1200,"total_messages":46000}
+            if path=="rpc/mm_answer_search":return [HIT]
+            if path=="rpc/mm_answer_context":return [dict(HIT,anchor_guid="guid-A"),NEAR]
+            raise AssertionError(path)
+        def api_request(url, method, body, headers):
+            self.assertIn("EVIDENCE DATA",body["messages"][-1]["content"])
+            return {"choices":[{"message":{"content":json.dumps({
+                "answer":"They mentioned the library at 5 [M1].",
+                "cited_ids":["M1"],"insufficient_evidence":False
+            })}}]}
+        register_answer(app, lambda:True, rest, api_request, lambda q:(["[0.1]"],1),
+                        lambda stage,err:(jsonify(error="mock failure",stage=stage),503))
+        import os
+        prev=os.environ.get("OPENAI_API_KEY")
+        os.environ["OPENAI_API_KEY"]="fake-for-offline-test"
+        try:
+            r=app.test_client().post("/api/assistant/answer",
+                json={"consent":True,"question":"Where did we agree to meet?","timezone":"UTC"})
+        finally:
+            if prev is None:os.environ.pop("OPENAI_API_KEY",None)
+            else:os.environ["OPENAI_API_KEY"]=prev
+        self.assertEqual(r.status_code,200,r.get_json())
+        obj=r.get_json()
+        self.assertIn("[M1]",obj["answer"])
+        self.assertEqual(obj["sources"][0]["guid"],"guid-A")
+        self.assertEqual(obj["context_count"],2)
+
+if __name__=="__main__":
+    unittest.main()
