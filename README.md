@@ -219,3 +219,23 @@ backups may retain copies according to their policies.
 Storage estimate for planning only: 512 float32 dimensions require about
 2 KiB per vector before row/index overhead, so tens of thousands of embeddings
 can occupy tens or hundreds of MiB. Check your Supabase database usage first.
+
+## Batch semantic indexing — guarded browser pilot
+
+A new section under **Semantic search — pilot** permits an explicitly confirmed
+50- or 100-message indexing run, submitting 10 messages per request. The default
+server limit is still **100 total indexed messages** (including the original 10).
+This is intentional. Each run stops if the cap is reached, if an unrecoverable
+error occurs, or if the user presses Pause. The client will retry temporary 429
+errors three times with delays, but actual quota errors require billing fixes.
+
+The page must remain open for this browser-driven runner. If closed, any already
+completed database batches are preserved (one vector per GUID), and restarting
+skips indexed messages. Do not launch simultaneous runs in multiple tabs;
+there is no distributed queue or exclusive server-side indexing lock yet.
+
+Indexing sends user message text (up to 4,000 characters per message) to OpenAI
+and stores the returned embedding in Supabase. To continue beyond the pilot,
+review budget, data privacy, rate limits and storage; then explicitly raise
+`MESSAGEMIND_SEMANTIC_MAX_INDEXED` in Render and expand the web UI. A full
+history indexing job is not enabled by this change.
