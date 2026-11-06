@@ -109,3 +109,69 @@ $("batchIndexPause").onclick=()=>{
 
 // Lightweight live progress refresh while the website is open. Background job does not depend on it.
 setInterval(()=>{if(token){updateSemanticStatus()}},60000);
+
+$("aiAnswerForm").onsubmit=async e=>{
+ e.preventDefault();
+ const output=$("aiAnswerOutput"), feedback=$("aiAnswerStatus"), button=$("aiAnswerButton");
+ output.replaceChildren();
+ if(!$("aiAnswerConsent").checked){
+   feedback.textContent="Please agree to the OpenAI excerpt processing first.";
+   return;
+ }
+ button.disabled=true; feedback.textContent="Finding relevant conversation context and generating an answer…";
+ try{
+   const question=$("aiAnswerQuestion").value.trim();
+   const contact=$("aiAnswerContact").value.trim();
+   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+   const r=await api("/api/assistant/answer",{
+     method:"POST",
+     body:JSON.stringify({question,contact,timezone,consent:true})
+   });
+   const title=node("h3","Answer");
+   output.append(title);
+   const answer=node("div","","ai-answer-text");
+   const sourceRefs=new Set(r.sources.map(x=>x.ref));
+   for(const part of r.answer.split(/(\[M\d+\])/g)){
+     const match=part.match(/^\[(M\d+)\]$/);
+     if(match&&sourceRefs.has(match[1])){
+       const link=document.createElement("a");
+       link.href="#ai-source-"+match[1];
+       link.textContent=part;
+       link.className="ai-citation";
+       link.title="Jump to original message "+match[1];
+       answer.append(link);
+     }else{
+       answer.append(document.createTextNode(part));
+     }
+   }
+   output.append(answer);
+   const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
+   output.append(node("p",
+     "Based on "+r.context_count+" retrieved messages; "+r.indexed+" of "+r.total_messages+
+     " messages indexed (~"+coverage+"%)."+(r.insufficient_evidence?" The available evidence is incomplete.":""),
+     "meta"));
+   if(r.sources.length){
+     const details=document.createElement("details");details.open=true;
+     const summary=node("summary","Sources ("+r.sources.length+")");
+     details.append(summary);
+     for(const s of r.sources){
+       const card=node("article","","message ai-source");
+       card.id="ai-source-"+s.ref;
+       card.append(node("h4","["+s.ref+"] "+(s.conversation||s.contact_name||s.sender||"Conversation"),"ai-source-head"),
+         node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
+         node("div",s.body));
+       card.append(node("div","Original message ID: "+s.guid,"meta"));
+       details.append(card);
+     }
+     output.append(details);
+   }else{
+     output.append(node("p","No supporting message citations were available.","meta"));
+   }
+   feedback.textContent="Answer ready. Check the cited messages for accuracy.";
+   $("aiAnswerConsent").checked=false;
+ }catch(err){
+   feedback.textContent="Could not generate answer: "+err.message;
+ }finally{
+   button.disabled=false;
+ }
+};
