@@ -111,7 +111,7 @@ class AnswerTests(unittest.TestCase):
         register_answer(app, lambda: True, rest, unexpected,
                         lambda q: (["[0.1]"], 1), unexpected)
         with (patch.dict(os.environ, {"OPENAI_API_KEY": "fake"}),
-              patch("ai_answers.resolve_dates", return_value=date_scope)):
+              patch("ai_answers.resolve_followup_date", return_value=(date_scope, False))):
             r = app.test_client().post("/api/assistant/answer", json={
                 "consent": True, "question": "Do I have plans this weekend?",
                 "timezone": "America/Denver"
