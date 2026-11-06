@@ -578,3 +578,50 @@ Regression tests:
 python3 -m unittest -v test_followup_context.py test_ai_answers.py
 ```
 These offline tests use synthetic messages and mock API calls.
+
+## Hybrid AI search v1 — stronger answer retrieval
+
+**Setup:** In Supabase SQL Editor, run `hybrid_search_schema.sql` once.
+Then deploy the latest GitHub commit through Render and refresh MessageMind.
+The SQL adds a GIN full-text index on message bodies and a **read-only,
+service-role-only** function `mm_hybrid_answer_search`. It does not change
+automatic syncing, embeddings, existing SQL functions, keys, or stored
+message text. It does not send messages to OpenAI by itself.
+
+**What it does:** Each AI question generates a 512-dimensional embedding
+as before. The hybrid function retrieves up to 60 semantic embedding matches
+and up to 60 PostgreSQL English full-text matches, under the **same**
+existing contact and sent-date constraints. It combines the two ranks
+using reciprocal rank fusion (RRF). Up to 24 top candidate messages
+are returned to the server. A deterministic diversity pass selects
+at most six source anchors, with at most two from the same labeled
+conversation in a six-hour period. The prior same-chat context
+expansion and verifiable [M#] citations continue unchanged.
+
+Keyword-only matches may be messages with no embedding, so AI answers
+can sometimes use relevant *unindexed* messages even while indexing
+continues. Explicit per-question consent still applies before those
+excerpts are sent to OpenAI. The UI shows when these anchors were used.
+
+**Safety / fallback:** If the hybrid RPC is unavailable (for example,
+before running SQL), the server uses the previous semantic retrieval
+with the *same* date and contact restrictions. It never quietly
+falls back to the entire history when a dated query fails. The UI
+indicates semantic fallback. We do not fall back to an unfiltered
+search if a contact filter was specified.
+
+**Limitations:** A GIN index increases database storage. The keyword
+branch matches English stemming/terms, not paraphrases; vectors
+handle paraphrases. Conversation labels are not stable thread IDs
+and may occasionally group unrelated chats. Even well-ranked messages
+are not proof of a planned event. Date-aware filtering uses message
+send timestamps and the AI still has to infer event dates from content.
+The agent can still fail to find information, especially if it was not
+texted or if retrieval misses the relevant record. This first iteration
+does not use an expensive model reranker.
+
+**Verification:** The hybrid SQL file includes a commented count-only
+smoke test. After deployment, ask a known specific fact, check that
+MessageMind reports hybrid search and opens accurate citations, and
+compare with a broader ambiguous question. Offline tests:
+`python3 -m unittest -v test_hybrid_retrieval.py test_ai_answers.py`.
