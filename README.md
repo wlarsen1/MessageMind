@@ -170,3 +170,52 @@ A macOS wake/sleep cycle can delay sync; launchd runs jobs while the user
 session is active, not necessarily on every five-minute wall-clock boundary.
 The scheduled job may hit permissions or Keychain issues; check the error log.
 Do not disable RLS or expose Supabase credentials to fix those errors.
+
+## Semantic search pilot (not enabled by deployment alone)
+
+**IMPORTANT PRIVACY NOTICE:** Indexing sends the text of selected iMessages to the OpenAI
+Embeddings API and stores 512-dimensional representations in Supabase. Semantic
+search sends your search question to OpenAI. Neither action runs automatically
+when this code is deployed. These services have their own data-handling terms;
+consider whether everyone involved in a conversation would be comfortable with
+its content being processed. API charges are separate from ChatGPT plans.
+
+1. **Supabase SQL Editor:** Copy and execute `semantic_schema.sql` once.
+   It adds an RLS-protected `message_embeddings` table and three service-only
+   functions. Executing the SQL does not contact OpenAI, modify the macOS
+   Messages database or index existing messages.
+2. **OpenAI API:** Create an API key in the OpenAI platform, ideally set a
+   billing budget/usage alert and save the key privately. Never send it in
+   chat, or put it in a repo, browser code, or Supabase SQL.
+3. **Render Environment:** Add `OPENAI_API_KEY` as a secret environment
+   variable on the **server**, then redeploy the latest GitHub commit.
+   Existing Supabase keys, authentication, Mac auto-sync and normal keyword
+   search continue working.
+4. **MessageMind website:** Sign in, open *Semantic search — pilot*, and
+   click **Check indexing status**. Initially you should see 0 indexed
+   messages.
+5. Review the consent text, check the box only if you agree to transmit
+   message content, and click **Index next 10 messages**. This retrieves
+   up to 10 *newest unindexed* message texts from the database, truncates
+   each input to 4,000 characters, sends them to OpenAI and stores only
+   the vector+message GUID in Supabase. Phone numbers, contact names and
+   the full contacts file are not included in the embedding request.
+   The pilot has a default ceiling of 100 indexed messages, adjustable by
+   `MESSAGEMIND_SEMANTIC_MAX_INDEXED` in Render after review.
+6. Check the second consent box and test a meaning-based question. Results
+   include the original stored message text, contact/conversation label,
+   timestamp and GUID. These are search results, **not AI-generated answers**.
+
+**Limitations:** The semantic index currently covers only messages you
+manually opt in to index. New iMessages keep syncing normally, but are
+not automatically indexed. A message altered after embedding would need
+its embedding regenerated; this pilot does not detect edited message bodies.
+Short isolated texts may produce poor semantic matches, and no conversation
+surrounding context is retrieved yet. We will evaluate quality before
+bulk-indexing. The vector table is tied to the message table by a cascading
+foreign key, so deleting a message row deletes its vector row, but provider
+backups may retain copies according to their policies.
+
+Storage estimate for planning only: 512 float32 dimensions require about
+2 KiB per vector before row/index overhead, so tens of thousands of embeddings
+can occupy tens or hundreds of MiB. Check your Supabase database usage first.
