@@ -165,3 +165,6 @@ def register_semantic(app, allowed, rest, request_json):
         return jsonify(matches=rows, method="semantic_embedding",
                        indexed_only=True, query_tokens=tokens,
                        notice="Results are only from messages explicitly indexed so far.")
+
+    from ai_answers import register_answer
+    register_answer(app, allowed, rest, request_json, embedding_request, safe_error)
