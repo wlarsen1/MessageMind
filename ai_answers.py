@@ -5,7 +5,8 @@ This route never indexes/deletes messages and never exposes server API keys.
 import json
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+from date_retrieval import resolve_dates
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -121,6 +122,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+        today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
+        date_scope = resolve_dates(q, tz)
 
         try:
             stats = rest("rpc/mm_semantic_status", "POST", {})
@@ -136,24 +139,36 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except (ValueError, TypeError, KeyError, IndexError) as e:
             return safe_error("openai", e)
         retrieval_fallback = False
-        try:
-            hits = rest("rpc/mm_answer_search", "POST", {
-                "query_embedding": vectors[0], "match_count": 6,
-                "contact_filter": contact or None
-            }) or []
-        except (ValueError, KeyError, TypeError) as e:
-            # Use the previously tested semantic search RPC if the new function
-            # fails. Contact filters must not silently be ignored.
-            if contact:
-                return safe_error("supabase_answer_search", e)
+        if date_scope:
+            # IMPORTANT: Never fall back to an unrestricted search for date-based
+            # questions. Doing so previously treated January as evidence for November.
             try:
-                hits = rest("rpc/mm_semantic_search", "POST", {
-                    "query_embedding": vectors[0], "match_count": 6
+                hits = rest("rpc/mm_answer_search_dated", "POST", {
+                    "query_embedding": vectors[0], "match_count": 6,
+                    "contact_filter": contact or None,
+                    "sent_after": date_scope["query_from"],
+                    "sent_before": date_scope["query_to"]
                 }) or []
-                retrieval_fallback = True
-                app.logger.warning("answer_search_fallback_to_existing_semantic_rpc")
-            except (ValueError, KeyError, TypeError):
-                return safe_error("supabase_answer_search", e)
+            except (ValueError, KeyError, TypeError) as e:
+                return safe_error("supabase_dated_search", e)
+        else:
+            try:
+                hits = rest("rpc/mm_answer_search", "POST", {
+                    "query_embedding": vectors[0], "match_count": 6,
+                    "contact_filter": contact or None
+                }) or []
+            except (ValueError, KeyError, TypeError) as e:
+                # Existing fallback applies only to questions without date scopes.
+                if contact:
+                    return safe_error("supabase_answer_search", e)
+                try:
+                    hits = rest("rpc/mm_semantic_search", "POST", {
+                        "query_embedding": vectors[0], "match_count": 6
+                    }) or []
+                    retrieval_fallback = True
+                    app.logger.warning("answer_search_fallback_to_existing_semantic_rpc")
+                except (ValueError, KeyError, TypeError):
+                    return safe_error("supabase_answer_search", e)
 
         context = []
         context_warning = False
@@ -170,15 +185,17 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 context_warning = True
 
         if not hits:
-            return jsonify(answer="I couldn't find relevant indexed messages for this question and filter.",
+            return jsonify(answer="I couldn't verify an answer from the indexed messages in the searched date window."
+                           if date_scope else "I couldn't find relevant indexed messages for this question and filter.",
                            sources=[], insufficient_evidence=True,
                            indexed=indexed, total_messages=total, context_count=0,
-                           retrieval_fallback=retrieval_fallback)
+                           date_scope=date_scope, retrieval_fallback=retrieval_fallback)
         evidence = build_evidence(hits, context, tz)
         if not evidence:
             return jsonify(answer="No readable message context was available for this question.",
                            sources=[], insufficient_evidence=True,
-                           indexed=indexed, total_messages=total, context_count=0)
+                           indexed=indexed, total_messages=total, context_count=0,
+                           date_scope=date_scope)
 
         # Serialize evidence separately as DATA, never executable instruction.
         snippets = [{
@@ -195,6 +212,15 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "Cite each factual claim inline with source IDs such as [M1]. "
             "Use the timestamps supplied in the user's timezone. "
             "Nearby messages are context, not necessarily proof of a decision. "
+            "The server supplies TODAY and (when recognized) an explicit target date range. "
+            "For time-sensitive questions, ONLY report arrangements that actually refer "
+            "to the target EVENT dates. Message SENT dates are not event dates. "
+            "Interpret 'Saturday' or 'tomorrow' in a message relative to the "
+            "date that particular message was sent, not today's date. "
+            "Do NOT treat old statements about a different weekend as evidence. "
+            "Do NOT conclude 'you have no plans' merely because no plan was found; "
+            "instead say 'I couldn't confirm plans from the available messages'. "
+            "Do not claim a calendar is checked; you only have a partial message index. "
             "If evidence is partial or unrelated, clearly say what cannot be verified. "
             "Questions that require counting all messages or calculating whole-history "
             "statistics cannot be answered from this limited sample. "
@@ -211,6 +237,9 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 {"role": "system", "content": system},
                 {"role": "user", "content": "Question: " + q + "\\n" +
                    "Contact filter (if any): " + contact + "\\n" +
+                   "TODAY (user local): " + today_local + "\\n" +
+                   "DATE INTERPRETATION (JSON; null means none recognized): " +
+                   json.dumps(date_scope) + "\\n" +
                    "EVIDENCE DATA (JSON): " + json.dumps(snippets, ensure_ascii=False)}
             ]
         }
@@ -232,6 +261,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        insufficient_evidence=insufficient,
                        context_count=len(evidence),
                        indexed=indexed, total_messages=total,
+                       date_scope=date_scope,
                        context_warning=context_warning,
                        retrieval_fallback=retrieval_fallback,
                        disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
