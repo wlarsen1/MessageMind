@@ -1,0 +1,28 @@
+name: Verify MessageMind AI answers
+
+on:
+  push:
+    paths:
+      - "ai_answers.py"
+      - "date_retrieval.py"
+      - "semantic_search.py"
+      - "test_ai_answers.py"
+      - "test_date_retrieval.py"
+      - ".github/workflows/test_ai.yml"
+  workflow_dispatch:
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - name: Check Python syntax
+        run: python -m py_compile ai_answers.py date_retrieval.py semantic_search.py test_ai_answers.py test_date_retrieval.py
+      - name: Offline AI answer/date tests
+        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py
