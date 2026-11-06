@@ -1,0 +1,129 @@
+"""Deterministic routing for exact chronological "last received message" questions.
+
+The model must never infer a superlative (last/newest) from a relevance sample.
+Unclear people are not guessed from previous AI text: only DB-verified sources.
+"""
+import re
+from datetime import datetime
+
+_LAST=re.compile(r"\b(last|latest|most\s+recent|newest)\b",re.I)
+_MSG=re.compile(r"\b(messages?|texts?|imessages?)\b",re.I)
+_OUTBOUND=re.compile(r"\b(i\s+(?:sent|texted)|my\s+last\s+sent|i\s+wrote)\b",re.I)
+_RECEIVED=re.compile(r"\b(received?|got|from|sent\s+me|she\s+sent|he\s+sent|they\s+sent)\b",re.I)
+_FROM=re.compile(r"\bfrom\s+([A-Za-z][A-Za-z0-9 ._'\-]{0,79})\s*[?.!]*$",re.I)
+_SENT_ME=re.compile(r"\b([A-Za-z][A-Za-z0-9 ._'\-]{0,65}?)\s+sent\s+me\b",re.I)
+_PRONOUNS={"her","him","them","she","he","they","me","us","you","someone","that person"}
+_TIME_QUALIFIERS=re.compile(r"\b(yesterday|today|tomorrow|last\s+(?:week|month|year)|"
+    r"this\s+(?:week|month|year)|next\s+(?:week|month|year)|"
+    r"(?:in|on|before|after|during)\s+\d{4}|\d{4}-\d{2}-\d{2})\b",re.I)
+
+def route(question):
+    """Returns 'latest_received', 'unsupported_latest', or None."""
+    if not _LAST.search(question) or not _MSG.search(question):
+        return None
+    if _OUTBOUND.search(question):
+        return "unsupported_latest"
+    if _RECEIVED.search(question):
+        return "latest_received"
+    return "unsupported_latest"
+
+def explicit_name(question):
+    """Only extract a clearly named person in simple last-message wording."""
+    matched=_FROM.search(question)
+    if matched:
+        text=matched.group(1).strip(" .?!")
+        if text.casefold() not in _PRONOUNS and len(text)<=100:
+            return text
+    # "What is the last message Adrian sent me?"
+    matched=_SENT_ME.search(question)
+    if matched:
+        candidate=matched.group(1).strip()
+        # Strip leading question words rather than treating them as a name.
+        candidate=re.sub(r"^(?:what(?:'s| is| was)?\s+(?:the\s+)?(?:last|latest|most recent)\s+(?:message|text)\s+)",
+                         "",candidate,flags=re.I)
+        if candidate and candidate.casefold() not in _PRONOUNS and len(candidate)<=100:
+            return candidate
+    return None
+
+def needs_unsupported_time_filter(question):
+    return bool(_TIME_QUALIFIERS.search(question))
+
+def last_verified_sender_source(history, rest):
+    """Select a single DB-verified sender from most recent answer citations.
+
+    Never inspect/rely on prior AI answers or ask OpenAI to infer the person.
+    Multiple distinct received senders are ambiguous.
+    """
+    for turn in reversed(history):
+        guids=turn.get("source_guids") or []
+        if not guids:
+            continue
+        rows=rest("rpc/mm_answer_context","POST",{
+            "p_guids":guids[:6], "p_radius":0
+        }) or []
+        identities=set()
+        matches={}
+        for row in rows:
+            if row.get("direction")!="Received":
+                continue
+            ident=str(row.get("sender") or row.get("contact_name") or "").strip().casefold()
+            if ident:
+                identities.add(ident)
+                matches.setdefault(ident,row.get("guid"))
+        if len(identities)==1:
+            return matches[next(iter(identities))],None
+        if len(identities)>1:
+            return None,"The previous sources include messages from different senders. Please enter the person's contact name."
+        # Do not scan earlier turns when the newest cited turn refers to no sender.
+        return None,"I couldn't identify a sender from the last cited messages. Please enter a contact name."
+    return None,"I couldn't determine who you mean. Please enter their name in the Contact field."
+
+def chronological_answer(rest, question, contact, history, tz):
+    """Return formatted response or a safe clarification for latest received."""
+    if needs_unsupported_time_filter(question):
+        return {
+            "answer":"Date-restricted 'last message' lookups aren't supported yet. Ask for the latest received message overall, or use regular search for a specific day.",
+            "sources":[], "insufficient_evidence":True, "retrieval_mode":"chronological",
+            "context_count":0,
+        }
+    who=contact or explicit_name(question)
+    reference=None
+    if not who:
+        reference,reason=last_verified_sender_source(history,rest)
+        if not reference:
+            return {"answer":reason,"sources":[],"insufficient_evidence":True,
+                    "retrieval_mode":"chronological","context_count":0}
+    matches=rest("rpc/mm_last_received_candidates","POST",{
+        "p_contact":who or None, "p_reference_guid":reference
+    }) or []
+    if not matches:
+        return {"answer":"I couldn't find a received text for that contact in the synchronized database.",
+                "sources":[],"insufficient_evidence":True,
+                "retrieval_mode":"chronological","context_count":0}
+    keys={str(r.get("identity_key") or "").strip() for r in matches if isinstance(r,dict)}
+    if len(keys)!=1:
+        return {"answer":"More than one sender matches that name. Please enter the contact's full name or exact phone number/email in the Contact field.",
+                "sources":[],"insufficient_evidence":True,
+                "retrieval_mode":"chronological","context_count":0}
+    row=matches[0]  # SQL sorts per-sender newest message by timestamp DESC.
+    from ai_answers import label_evidence
+    source=label_evidence([{
+        "guid":row["guid"], "timestamp":row.get("timestamp"),
+        "direction":row.get("direction"),"sender":str(row.get("sender") or ""),
+        "contact_name":str(row.get("contact_name") or ""),
+        "conversation":str(row.get("conversation") or ""),
+        "body":str(row.get("body") or "")[:700]
+    }],tz)
+    contact_label=(row.get("contact_name") or row.get("sender") or who or "that sender")
+    when=source[0]["local_time"]
+    text=source[0]["body"].strip()
+    if text:
+        display="“"+text+("…" if len(str(row.get("body") or ""))>700 else "")+"”"
+    else:
+        display="(No text body was stored for this message.)"
+    return {
+        "answer":f"The most recent received message from {contact_label} in your synchronized database was on {when}: {display} [M1]",
+        "sources":source, "insufficient_evidence":False,
+        "retrieval_mode":"chronological","context_count":1,
+        "candidate_count":len(matches),
+    }
