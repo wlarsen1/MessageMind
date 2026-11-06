@@ -31,6 +31,8 @@ def safe_error(stage, error):
             advice = "OpenAI rejected the embedding request. Check model access and API key settings."
         else:
             advice = "OpenAI embedding request failed. Check Render logs and API status."
+    elif stage == "supabase_dated_search":
+        advice = "Date-aware message retrieval is not ready. Run date_aware_schema.sql in Supabase SQL Editor, then verify the function works."
     elif stage == "supabase_answer_search":
         advice = "AI answer search failed inside Supabase. The SQL can install successfully but fail when called. Run the safe mm_answer_search diagnostic query in Supabase."
     else:
