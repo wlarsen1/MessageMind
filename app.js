@@ -3,7 +3,7 @@ async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
   const r=await api("/api/semantic/status");
-  dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. OpenAI API key: "+(r.configured?"configured":"not configured")+".";
+  dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. OpenAI API key: "+(r.configured?"present (not yet validated)":"not configured")+".";
  }catch(err){dest.textContent=err.message}
 }
 $("semanticStatusButton").onclick=updateSemanticStatus;
