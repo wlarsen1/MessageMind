@@ -9,7 +9,19 @@
 </form>
 <p class="meta">Answers may be incomplete while indexing continues. Whole-history statistics (such as your most-used word) are not supported by this search.</p>
 <div id="aiAnswerStatus" role="status" aria-live="polite"></div>
+<div id="aiChatHistory" aria-label="Previous questions and answers"></div>
 <div id="aiAnswerOutput" aria-live="polite"></div>
+<div id="aiFollowupPanel" hidden>
+ <h3>Continue the conversation</h3>
+ <p class="meta">Ask a follow-up such as “Where was that?” or “Who was going?”. The latest three questions, previous AI responses, and limited re-verified source messages may be sent to OpenAI when you approve each turn. Previous AI responses are treated as context, not evidence.</p>
+ <form id="aiFollowupForm">
+  <label>Follow-up question<textarea id="aiFollowupQuestion" maxlength="500" required placeholder="What time did we decide?"></textarea></label>
+  <div class="consent"><label><input id="aiFollowupConsent" type="checkbox"> I agree to send this follow-up, recent questions and answers, and relevant message excerpts to OpenAI. API charges may apply.</label></div>
+  <button type="submit" id="aiFollowupButton">Send follow-up</button>
+ </form>
+ <button type="button" id="aiNewChatButton" class="secondary">New conversation</button>
+ <p class="meta">Follow-up history stays in this browser tab's memory and is cleared on refresh, sign-out, or New conversation.</p>
+</div>
 </section><section class="card" id="semanticCard">
 <h2>Semantic search — pilot</h2>
 <p>Find related messages by meaning, even when the words differ. Setup is required first; only messages you choose to index can appear in these results.</p>
