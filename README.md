@@ -265,3 +265,85 @@ not been implemented.
 Estimate vector storage: each 512-dimensional float32 embedding is ~2 KiB
 before table overhead (1,000 embeddings ~2 MiB of raw vector components).
 Check your actual Supabase usage and API usage rather than relying on this estimate.
+
+## Background semantic indexing (macOS launchd; opt-in; browser can close)
+
+This release adds a **Mac-side indexing scheduler**, not a Render background
+worker. The Render web instance is on a free service and may sleep; the Mac
+agent invokes the existing web backend to index small batches. Messages never
+pass through the Mac worker: the backend reads them directly from Supabase,
+sends up to 10 message texts per embedding request to OpenAI, and saves the
+resulting vectors in Supabase. The Mac only holds a dedicated job key.
+The Mac must be awake, connected, and logged in. Closing the browser is fine.
+
+**First run:** review OpenAI balance, Supabase storage/privacy, and the volume
+of conversation texts you consent to send to OpenAI. The scheduler only operates
+after both server and local setup are explicitly enabled. Never paste its key
+into GitHub, chat, screenshots, or script arguments.
+
+1. Download **only** `background_index.py` and
+   `setup_background_index.py` from the current GitHub branch into your
+   existing `~/Downloads/MessageMind-main` folder. Do not overwrite your
+   customized Mac contact-sync scripts.
+2. In Terminal run:
+   ```bash
+   cd ~/Downloads/MessageMind-main
+   python3 setup_background_index.py prepare
+   ```
+   This creates a separate random 64+ character indexing key in the macOS
+   Keychain and copies it to your clipboard **without printing it**.
+   Other apps may access your clipboard; don't share or screenshot it.
+3. In **Render > MessageMind > Environment**, add:
+   - `MESSAGEMIND_BACKGROUND_INDEX_KEY`: paste the clipboard contents.
+   - `MESSAGEMIND_BACKGROUND_INDEX_ENABLED`: `true`.
+   - `MESSAGEMIND_SEMANTIC_MAX_INDEXED`: `2060` for 1,000 more than
+     the last verified 1,060 indexed messages. If your current number differs,
+     set the cap to **current total + number you explicitly approve**.
+   Save, rebuild, and deploy. Do not set the safety cap to all 45k messages
+   simply to test the worker.
+4. In the original Terminal window, after Render is Live:
+   ```bash
+   python3 setup_background_index.py install
+   ```
+   Type `ENABLE BACKGROUND INDEXING` to confirm. The macOS launchd agent
+   runs every 5 minutes while awake and logged in, at most 100 new
+   messages per launch (10 OpenAI requests, each with 10 texts).
+   It stops indexing when `MESSAGEMIND_SEMANTIC_MAX_INDEXED` is reached.
+   This cap remains in force across restarts and cannot be raised by the
+   Mac runner.
+5. Check in MessageMind's **Check indexing status**. It shows the current
+   indexed count and cap. The page need not stay open. On the Mac:
+   ```bash
+   python3 setup_background_index.py status
+   tail -n 20 ~/Library/Logs/MessageMind/index.log
+   tail -n 20 ~/Library/Logs/MessageMind/index-errors.log
+   ```
+
+**Pause / Resume / Remove**
+```bash
+python3 setup_background_index.py pause
+python3 setup_background_index.py resume
+python3 setup_background_index.py remove
+```
+Pause prevents further requests after a current in-flight request completes.
+Remove unloads the scheduled task but does not delete stored embeddings or the
+dedicated key. Revoke the key in Render and set the enabled flag to false
+to disable the server endpoint independently.
+
+**Security:** This indexing key is distinct from your existing upload-only
+sync key and your cloud-deletion key. The indexing endpoint is disabled unless
+both the enabled flag and a 40+-character key are present. The handler can
+only cause the server to embed the next bounded 10-message batch; it does not
+return message content to the caller. Never index from both a browser batch
+and the background worker concurrently. Browser indexing is blocked while
+the background mode is enabled. The Mac agent uses an exclusive local lock
+to prevent overlapping scheduled runs. A database-wide distributed lock
+is not yet implemented; do not configure multiple Mac agents using this key.
+
+**Notes:** The worker is not an always-on cloud job. It does not run when
+the Mac is asleep, off, or disconnected. Failed requests stop that run and
+are retried on the next scheduled invocation; a failure after OpenAI
+processing but before Supabase storage could incur repeat API usage.
+Messages are not sent for indexing unless this explicit setup is completed.
+The cloud's existing messages and sync checkpoint are not modified by the
+indexing scheduler.
