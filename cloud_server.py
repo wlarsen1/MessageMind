@@ -1,5 +1,5 @@
 """MessageMind private cloud prototype. No raw messages or keys in this repository."""
-import os, json, hmac, urllib.request, urllib.error
+import os, json, hmac, re, urllib.request, urllib.error
 from datetime import datetime
 from urllib.parse import urlencode
 from flask import Flask, request, jsonify, send_from_directory
@@ -105,6 +105,60 @@ def messages():
         return jsonify(search_rows(request.args.get("q",""), request.args.get("contact",""), limit))
     except (ValueError, TypeError):
         return jsonify(error="Search unavailable"), 503
+
+
+# Retrieval v1: lexical candidate search without third-party AI calls.
+# Bounded SQL query and response; not a semantic/embedding search.
+STOPWORDS = {"what","when","where","who","which","why","how","did","do","does","the","a",
+             "an","to","for","of","on","in","at","is","are","was","were","with","me",
+             "my","i","we","our","us","you","your","and","or","about","from","that",
+             "this","have","has","had","said","say","tell","find","message","messages"}
+def retrieval_terms(question):
+    words = re.findall(r"[a-zA-Z0-9]{3,}", question.lower())
+    terms = list(dict.fromkeys(w for w in words if w not in STOPWORDS))
+    return terms[:6]
+
+def retrieve_candidates(question, contact="", limit=30):
+    terms = retrieval_terms(question)
+    if not terms:
+        return [], terms
+    # Restrict PostgREST filter characters to safe alphanumeric search terms.
+    filters = ",".join("body.ilike.*" + t + "*" for t in terms)
+    params = {
+        "select": "guid,apple_id,timestamp,direction,sender,contact_name,conversation,body",
+        "or": "(" + filters + ")",
+        "order": "timestamp.desc",
+        "limit": "250"
+    }
+    candidates = rest("messages?" + urlencode(params)) or []
+    if contact:
+        name = contact.casefold()
+        candidates = [r for r in candidates if name in str(r.get("contact_name") or "").casefold()
+                      or name in str(r.get("sender") or "").casefold()
+                      or name in str(r.get("conversation") or "").casefold()]
+    def score(row):
+        body = str(row.get("body") or "").casefold()
+        matched = sum(1 for t in terms if t in body)
+        phrase = 3 if question.casefold() in body else 0
+        return matched * 2 + phrase
+    # Stable recent-first ties because PostgREST orders timestamps descending.
+    candidates.sort(key=score, reverse=True)
+    return candidates[:max(1, min(50, limit))], terms
+
+@app.get("/api/retrieve")
+def retrieve():
+    if not allowed():
+        return jsonify(error="Unauthorized"), 401
+    question = request.args.get("question", "").strip()[:400]
+    contact = request.args.get("contact", "").strip()[:100]
+    if not question:
+        return jsonify(error="Enter a question or search phrase"), 400
+    try:
+        rows, terms = retrieve_candidates(question, contact)
+        return jsonify(matches=rows, terms=terms, method="keyword_candidates",
+                       notice="Lexical search only. Meaning-based retrieval is not enabled.")
+    except (ValueError, TypeError):
+        return jsonify(error="Retrieval unavailable"), 503
 
 @app.post("/api/sync")
 def sync():
