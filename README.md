@@ -441,3 +441,55 @@ separate statistics queries.
 
 Offline regression tests (with dummy messages only):
 `python3 -m unittest test_ai_answers.py`.
+
+## Date-aware Ask MessageMind (November 2026)
+
+**Why:** A semantic search for "Do I have plans this weekend?" previously
+found an unrelated January message about having no plans. That was not
+evidence about the current weekend.
+
+**Setup:** Apply `date_aware_schema.sql` ONCE in **Supabase SQL Editor**, then
+deploy the latest commit from GitHub to Render. The SQL only adds a
+service-role-only read function (`mm_answer_search_dated`); it does not
+reindex, delete, or export messages. No Mac updates or new API keys needed.
+Existing sync and indexing proceed independently.
+
+Ask MessageMind now uses the **server's clock in the browser's IANA timezone**
+to interpret today, tomorrow, yesterday, this/next/last weekend, this/next/last
+week, this/next/last named weekday, an unqualified weekday (upcoming), and
+literal `YYYY-MM-DD` dates. The answer visibly shows the resolved event
+dates and the message-search lookback.
+
+For *planned future events* (e.g. "Do I have plans this weekend?"), messages
+may have been sent before the event. The search considers messages written
+during the 21 days preceding the target date through the earlier of the
+event's end or the current time. For *past plans*, it looks back seven days.
+For non-planning date questions, it searches messages sent on the resolved
+date(s). This restricts **message send timestamps**, not the event date
+contained within the message text; the model is instructed to check the
+actual event date relative to EACH message's timestamp before drawing
+conclusions.
+
+When a date is recognized, an error in the dated RPC produces a setup
+message rather than falling back to unrestricted historical search.
+Multiple date phrases that cannot unambiguously resolve one target are
+rejected with a suggestion to ask about one period at a time.
+Messages without an indexed embedding cannot be semantic anchors, though
+nearby unindexed messages in the same chat may still be retrieved as context.
+
+**Limitations:** A 21-day lookback may miss plans made earlier; semantic
+retrieval and language-model reasoning may miss or misunderstand evidence.
+No calendar data is read and "I found no plans" does **not** prove there are
+none. Some date expressions ("the 7th", "mid-month", or relative references
+with multiple periods) are not yet supported. An unqualified weekday is
+interpreted as the next occurrence, including today. If no credible
+evidence is available the answer must express uncertainty rather than
+confidently assert no plans.
+
+**Test:**
+```bash
+python3 -m unittest test_date_retrieval.py test_ai_answers.py
+```
+These offline tests use dummy messages and do not call OpenAI or Supabase.
+Try "Do I have plans this weekend?" in the website after applying the SQL
+and deploying; check that the displayed resolved dates are correct.
