@@ -493,3 +493,39 @@ python3 -m unittest test_date_retrieval.py test_ai_answers.py
 These offline tests use dummy messages and do not call OpenAI or Supabase.
 Try "Do I have plans this weekend?" in the website after applying the SQL
 and deploying; check that the displayed resolved dates are correct.
+
+## Cited-message conversation viewer (November 2026)
+
+The **Ask MessageMind** response citations [M1], [M2], etc., now open a
+read-only chronological conversation viewer. The same viewer can be opened
+using **View surrounding conversation** on each source card. It highlights
+the cited message, shows full stored message text and local timestamps, and
+has **Load earlier**, **Load later**, **Jump to cited message**, and **Close**
+controls. It initially retrieves up to 15 messages on each side of the
+citation and loads additional pages of at most 15 messages on demand.
+
+**Required setup:** Run `conversation_viewer_schema.sql` once in Supabase
+SQL Editor, then deploy the latest GitHub commit in Render. No new API key,
+permission changes, Mac downloads, or indexing changes are required.
+
+**Privacy:** The viewer calls a new **owner-authenticated**, read-only
+`POST /api/conversation/page` endpoint. Only the server may call the
+service-role-only database RPC. Clicking a citation fetches messages from
+Supabase to the logged-in browser; **opening the viewer does not send
+additional messages to OpenAI**. Browsers display text as text, never raw
+HTML. The viewer clears its message state on close and sign-out.
+
+**Grouping limitation:** The current sync stores a `conversation` label,
+not a stable chat-thread ID. Messages with the same nonempty label are
+grouped for paging. Two unrelated chats with the same label could be
+intermixed. If the cited message has no conversation label, the viewer
+safely shows only that cited message, rather than inferring other threads
+by phone number or contact name. Check timestamps and participants before
+assuming messages belong to a single conversation.
+
+**Verification:** Run the offline checks:
+`python3 -m unittest -q test_conversation_viewer.py test_ai_answers.py`
+(with Flask installed). On the live website, generate a cited answer,
+click [M#], verify the blue-highlighted message and surrounding context,
+then page earlier/later. If the database migration has not been applied,
+the viewer displays a dedicated setup error rather than altering data.
