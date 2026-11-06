@@ -21,6 +21,12 @@ on:
       - ".github/workflows/test_ai.yml"
   workflow_dispatch:
 
+# Keep only the newest test run for this branch when multiple commits
+# land in quick succession; prevents redundant failures/notifications.
+concurrency:
+  group: ai-verification-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
