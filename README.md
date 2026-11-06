@@ -347,3 +347,50 @@ processing but before Supabase storage could incur repeat API usage.
 Messages are not sent for indexing unless this explicit setup is completed.
 The cloud's existing messages and sync checkpoint are not modified by the
 indexing scheduler.
+
+## Faster background indexing (opt-in upgrade, November 2026)
+
+The faster worker uses 50 texts per embedding API request, 10 such requests
+per run (up to 500 messages), and launches every 60 seconds if the Mac is
+awake and logged in. This is a **maximum**, not a guaranteed rate. Supabase
+performance, Render request timeouts, OpenAI rate limits and Mac sleep can
+reduce throughput. Completed embeddings are preserved, so interrupted runs
+resume by skipping already indexed GUIDs.
+
+To upgrade an EXISTING background indexing install:
+
+1. Run `semantic_speed_upgrade.sql` once in **Supabase SQL Editor** to raise
+   the database function's per-request ceiling from 20 to 50.
+   It does not contact OpenAI or delete existing embeddings.
+2. Render: **deploy the latest GitHub commit**. Keep
+   `MESSAGEMIND_BACKGROUND_INDEX_ENABLED=true` and the existing dedicated
+   Keychain indexing key. **Do not change the
+   `MESSAGEMIND_SEMANTIC_MAX_INDEXED` cap** simply to increase speed. With
+   cap 2060, indexing stops at 2060, regardless of speed.
+3. Download the updated **background_index.py** and
+   **setup_background_index.py** from GitHub into your existing
+   `~/Downloads/MessageMind-main` (replace only those two files).
+   Do not overwrite `sync_mac.py`, `auto_sync.py` or the contacts code.
+4. Run:
+   ```bash
+   cd ~/Downloads/MessageMind-main
+   python3 setup_background_index.py pause
+   python3 setup_background_index.py install
+   ```
+   Type `ENABLE BACKGROUND INDEXING` to confirm the new 60-second schedule.
+   The install replaces the previous launchd job and unpauses it.
+5. Verify:
+   ```bash
+   python3 setup_background_index.py status
+   tail -n 20 ~/Library/Logs/MessageMind/index.log
+   tail -n 20 ~/Library/Logs/MessageMind/index-errors.log
+   ```
+   Website > Check indexing status shows the durable total.
+
+**Cautions:** This remains a single-Mac browser-independent runner, not a
+durable cloud job. Background endpoint authentication and the server-side cap
+are unchanged. Batches can still be repeated if OpenAI succeeds but a database
+write fails, resulting in extra token charges. An HTTP 429 or 503 stops that
+run and is retried on the next launch; do not continue increasing speed if
+these recur. To stop at any time run
+`python3 setup_background_index.py pause`.
