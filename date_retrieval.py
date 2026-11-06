@@ -17,6 +17,7 @@ WEEKEND = re.compile(r"\b(this|coming|next|last)\s+weekend\b", re.I)
 WEEKDAY_QUERY = re.compile(
     r"\b(this|next|last)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I
 )
+BARE_DAY = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 ISO_DATE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
 PLANS = re.compile(
     r"\b(plans?|planning|scheduled?|appointment|meet(?:ing)?|going|doing|"
@@ -30,6 +31,12 @@ def normalize_bounds(start_day, end_day, tz):
             .astimezone(timezone.utc).isoformat(),
             datetime.combine(end_day, time.min, tzinfo=tz)
             .astimezone(timezone.utc).isoformat())
+
+def mentions_supported_date(question):
+    """Recognize temporal phrasing even if multiple dates make it ambiguous."""
+    return bool(WEEKEND.search(question) or REL.search(question) or
+                WEEKDAY_QUERY.search(question) or WEEK.search(question) or
+                ISO_DATE.search(question) or BARE_DAY.search(question))
 
 def resolve_dates(question, tz, now_utc=None):
     """Resolve one clear date phrase, or return None for no/ambiguous date.
@@ -46,10 +53,17 @@ def resolve_dates(question, tz, now_utc=None):
     day_phrase = WEEKDAY_QUERY.search(q)
     week = WEEK.search(q)
     iso = ISO_DATE.search(q)
-    # Multiple date expressions may refer to separate dates. Avoid guessing.
-    candidates = [x for x in (weekend, relative, day_phrase, week, iso) if x]
-    if len([x for x in candidates if x is not week or "end" not in x.group(0)]) > 1:
-        # Weekend also matches the generic WEEK regex. Treat it as one phrase.
+    bare_days = list(BARE_DAY.finditer(q))
+    # A bare weekday inside "this Friday" isn't a second date.
+    if day_phrase:
+        bare_days = [x for x in bare_days if not (
+            day_phrase.start() <= x.start() and x.end() <= day_phrase.end()
+        )]
+    # Ambiguous multiple dates are rejected rather than searched without bounds.
+    detected = sum(bool(x) for x in (weekend, relative, day_phrase, iso))
+    detected += bool(week and not weekend)
+    detected += len(bare_days)
+    if detected > 1:
         return None
 
     if weekend:
@@ -86,6 +100,11 @@ def resolve_dates(question, tz, now_utc=None):
             monday -= timedelta(days=7)
         start, end = monday, monday + timedelta(days=7)
         label = modifier + " week"
+    elif bare_days:
+        name = bare_days[0].group(1).lower()
+        start = today + timedelta(days=(WEEKDAY[name] - today.weekday()) % 7)
+        end = start + DAY
+        label = name + " (upcoming)"
     elif iso:
         try:
             start = date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
