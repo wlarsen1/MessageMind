@@ -53,7 +53,7 @@ class FollowupTests(unittest.TestCase):
             calls.append((path,data))
             if path == "rpc/mm_semantic_status":
                 return {"indexed":1500,"total_messages":45587}
-            if path == "rpc/mm_answer_search":
+            if path == "rpc/mm_hybrid_answer_search":
                 return []  # A vague follow-up does not match on its own.
             if path == "rpc/mm_answer_context":
                 if data["p_radius"] == 0:
@@ -94,7 +94,9 @@ class FollowupTests(unittest.TestCase):
             calls.append(path)
             if path == "rpc/mm_semantic_status":
                 return {"indexed":200,"total_messages":45587}
-            if path == "rpc/mm_answer_search_dated":
+            if path == "rpc/mm_hybrid_answer_search":
+                self.assertIsNotNone(data["sent_after"])
+                self.assertIsNotNone(data["sent_before"])
                 return []
             raise AssertionError("Old source should not be looked up: "+path)
         app=Flask("date_switch")
