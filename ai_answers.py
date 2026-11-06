@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from date_retrieval import resolve_dates, mentions_supported_date
 from followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from hybrid_retrieval import query_candidates
+from chronological_router import route, chronological_answer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -120,14 +121,44 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             history = validated_history(d.get("history"))
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
-        if not os.getenv("OPENAI_API_KEY"):
-            return jsonify(error="OpenAI API key not configured in Render"), 503
-
         tzname = d.get("timezone", "UTC")
         try:
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        # Route chronological superlatives BEFORE embedding, semantic retrieval,
+        # or inherited date parsing. "Last received" requires database ordering,
+        # not the highest-scoring matching excerpt.
+        intent = route(q)
+        if intent:
+            if intent == "unsupported_latest":
+                outcome = {
+                    "answer": "I can verify the last received message, but this form of latest-message lookup isn't supported yet. Try: What was the last message I received from Adrian?",
+                    "sources":[], "insufficient_evidence":True,
+                    "retrieval_mode":"chronological", "context_count":0
+                }
+            else:
+                try:
+                    outcome = chronological_answer(rest,q,contact,history,tz)
+                except (ValueError,KeyError,TypeError) as exc:
+                    return safe_error("supabase_chronological",exc)
+            try:
+                counts=rest("rpc/mm_semantic_status","POST",{})
+                indexed,total=int(counts["indexed"]),int(counts["total_messages"])
+            except (ValueError,KeyError,TypeError):
+                indexed,total=0,0  # Database lookup doesn't depend on embeddings.
+            outcome.update({
+                "indexed":indexed,"total_messages":total,
+                "date_scope":None,"inherited_date":False,
+                "reused_sources":0,"context_warning":False,
+                "retrieval_fallback":False,"keyword_only_anchors":0,
+                "candidate_count":outcome.get("candidate_count",0),
+                "disclaimer":"This answer uses chronological database ordering, not semantic relevance. Confirm contact identity and stored message completeness."
+            })
+            return jsonify(**outcome)
+        if not os.getenv("OPENAI_API_KEY"):
+            return jsonify(error="OpenAI API key not configured in Render"), 503
         today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
         try:
             date_scope, inherited_date = resolve_followup_date(q, history, tz)
