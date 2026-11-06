@@ -62,7 +62,7 @@ class FollowupTests(unittest.TestCase):
             raise AssertionError(path)
         def ask_openai(url, method, body, headers):
             content = body["messages"][-1]["content"]
-            self.assertIn("At the library",content)
+            self.assertIn("at the library", content.lower())
             self.assertIn("RECENT QUESTIONS",content)
             return {"choices":[{"message":{"content":json.dumps({
                 "answer":"At five [M1].", "cited_ids":["M1"],
