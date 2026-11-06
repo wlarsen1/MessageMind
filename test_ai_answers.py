@@ -47,6 +47,43 @@ class AnswerTests(unittest.TestCase):
         register_answer(app2, lambda:True, unexpected, unexpected, unexpected, unexpected)
         self.assertEqual(app2.test_client().post("/api/assistant/answer",json={"question":"What happened?"}).status_code,400)
 
+    def test_search_and_context_fallbacks_work_without_exposing_data(self):
+        app = Flask("fallback")
+        def rest(path, method="GET", data=None):
+            if path == "rpc/mm_semantic_status":
+                return {"indexed": 500, "total_messages": 46000}
+            if path in ("rpc/mm_answer_search", "rpc/mm_answer_context"):
+                raise ValueError("Upstream request failed: 500")
+            if path == "rpc/mm_semantic_search":
+                return [HIT]
+            raise AssertionError(path)
+        def api_request(url, method, body, headers):
+            return {"choices": [{"message": {"content": json.dumps({
+                "answer": "The library at five [M1].",
+                "cited_ids": ["M1"], "insufficient_evidence": False
+            })}}]}
+        register_answer(app, lambda: True, rest, api_request, lambda q: (["[0.1]"], 1),
+                        lambda stage, err: (jsonify(error="mock " + stage), 503))
+        import os
+        old = os.environ.get("OPENAI_API_KEY")
+        os.environ["OPENAI_API_KEY"] = "fake-key"
+        try:
+            r = app.test_client().post("/api/assistant/answer",
+               json={"question": "Where?", "consent": True, "timezone": "UTC"})
+            self.assertEqual(r.status_code, 200, r.get_json())
+            obj = r.get_json()
+            self.assertTrue(obj["retrieval_fallback"])
+            self.assertTrue(obj["context_warning"])
+            self.assertEqual(obj["sources"][0]["guid"], "guid-A")
+            # A contact filter must never be bypassed by a fallback.
+            r2 = app.test_client().post("/api/assistant/answer",
+               json={"question": "Where?", "contact": "Alex",
+                     "consent": True, "timezone": "UTC"})
+            self.assertEqual(r2.status_code, 503)
+        finally:
+            if old is None: os.environ.pop("OPENAI_API_KEY", None)
+            else: os.environ["OPENAI_API_KEY"] = old
+
     def test_grounded_answer_and_actual_source(self):
         app=Flask("mock")
         def rest(path, method="GET", data=None):
