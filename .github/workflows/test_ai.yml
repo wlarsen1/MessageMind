@@ -8,6 +8,9 @@ on:
       - "semantic_search.py"
       - "test_ai_answers.py"
       - "test_date_retrieval.py"
+      - "conversation_viewer.py"
+      - "test_conversation_viewer.py"
+      - "cloud_server.py"
       - ".github/workflows/test_ai.yml"
   workflow_dispatch:
 
@@ -23,6 +26,6 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt
       - name: Check Python syntax
-        run: python -m py_compile ai_answers.py date_retrieval.py semantic_search.py test_ai_answers.py test_date_retrieval.py
+        run: python -m py_compile ai_answers.py date_retrieval.py semantic_search.py conversation_viewer.py cloud_server.py test_ai_answers.py test_date_retrieval.py test_conversation_viewer.py
       - name: Offline AI answer/date tests
-        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py
+        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_conversation_viewer.py
