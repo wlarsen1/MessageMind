@@ -1,4 +1,4 @@
-let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){token="";sessionStorage.removeItem("mm_token");view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";if(!$("askConsent").checked){status("Check the AI excerpt consent box first.");return}status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
+let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){token="";sessionStorage.removeItem("mm_token");clearAIChat();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";if(!$("askConsent").checked){status("Check the AI excerpt consent box first.");return}status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
 async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
@@ -110,96 +110,175 @@ $("batchIndexPause").onclick=()=>{
 // Lightweight live progress refresh while the website is open. Background job does not depend on it.
 setInterval(()=>{if(token){updateSemanticStatus()}},60000);
 
-$("aiAnswerForm").onsubmit=async e=>{
- e.preventDefault();
- const output=$("aiAnswerOutput"), feedback=$("aiAnswerStatus"), button=$("aiAnswerButton");
+// A chat lives in the active browser tab only; no previous conversation
+// transcripts are stored in localStorage, sessionStorage, or Supabase.
+let aiChatTurns=[];
+let aiChatContact="";
+let aiTurnNumber=0;
+let aiQuestionInFlight=false;
+
+function clearAIChat(){
+ aiChatTurns=[];
+ aiChatContact="";
+ aiTurnNumber=0;
+ $("aiChatHistory").replaceChildren();
+ $("aiAnswerOutput").replaceChildren();
+ $("aiAnswerStatus").textContent="";
+ $("aiAnswerForm").hidden=false;
+ $("aiFollowupPanel").hidden=true;
+ $("aiAnswerQuestion").value="";
+ $("aiAnswerContact").disabled=false;
+ $("aiFollowupQuestion").value="";
+ $("aiAnswerConsent").checked=false;
+ $("aiFollowupConsent").checked=false;
+}
+
+function displayAIAnswer(r,question,turnNumber){
+ const output=$("aiAnswerOutput");
  output.replaceChildren();
- if(!$("aiAnswerConsent").checked){
-   feedback.textContent="Please agree to the OpenAI excerpt processing first.";
+ output.append(node("h3","You asked: "+question));
+ const heading=node("h3","MessageMind's answer");
+ output.append(heading);
+ if(r.date_scope){
+   const scope=r.date_scope;
+   const label=scope.event_start===scope.event_end?scope.event_start:
+     scope.event_start+" through "+scope.event_end;
+   const intro=r.inherited_date?"Continued earlier date context. ":"";
+   const note=intro+"Interpreted \""+scope.label+"\" as "+label+
+     " ("+scope.timezone+"). Searched messages sent from "+scope.recent_window_start+
+     " through the current date / selected event period. Send dates do not prove event dates.";
+   output.append(node("p",note,"ai-date-scope"));
+ }
+ const answer=node("div","","ai-answer-text");
+ const sourceLookup=new Map((r.sources||[]).map(s=>[s.ref,s]));
+ for(const part of String(r.answer||"").split(/(\[M\d+\])/g)){
+   const match=part.match(/^\[(M\d+)\]$/);
+   if(match&&sourceLookup.has(match[1])){
+     const source=sourceLookup.get(match[1]);
+     const link=document.createElement("a");
+     link.href="#ai-source-"+turnNumber+"-"+match[1];
+     link.textContent=part;
+     link.className="ai-citation";
+     link.title="Open original conversation for "+match[1];
+     link.addEventListener("click",event=>{
+       event.preventDefault();
+       openConversation(source.guid);
+     });
+     answer.append(link);
+   }else{
+     answer.append(document.createTextNode(part));
+   }
+ }
+ output.append(answer);
+ const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
+ output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
+   r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
+   (r.insufficient_evidence?" The evidence is incomplete.":""),"meta"));
+ if(r.sources&&r.sources.length){
+   const details=document.createElement("details");details.open=true;
+   details.append(node("summary","Sources ("+r.sources.length+")"));
+   for(const s of r.sources){
+     const card=node("article","","message ai-source");
+     card.id="ai-source-"+turnNumber+"-"+s.ref;
+     card.append(node("h4","["+s.ref+"] "+(s.conversation||s.contact_name||s.sender||"Conversation"),"ai-source-head"),
+       node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
+       node("div",s.body));
+     card.append(node("div","Original message ID: "+s.guid,"meta"));
+     const openButton=node("button","View surrounding conversation","secondary");
+     openButton.type="button";
+     openButton.addEventListener("click",()=>openConversation(s.guid));
+     card.append(openButton);
+     details.append(card);
+   }
+   output.append(details);
+ }else{
+   output.append(node("p","No supporting message citations were available.","meta"));
+ }
+ if(r.context_warning){
+   output.append(node("p","Note: The surrounding-conversation lookup failed; this answer uses individual matched messages only.","meta"));
+ }
+ if(r.retrieval_fallback){
+   output.append(node("p","Note: Primary retrieval failed; existing semantic search was used as a fallback.","meta"));
+ }
+ if(r.reused_sources){
+   output.append(node("p","Follow-up used "+r.reused_sources+
+     " previously cited messages re-verified in Supabase, plus new retrieval.","meta"));
+ }
+}
+
+async function submitAIChatTurn(isFollowup){
+ if(aiQuestionInFlight)return;
+ const consentBox=$(isFollowup?"aiFollowupConsent":"aiAnswerConsent");
+ const questionBox=$(isFollowup?"aiFollowupQuestion":"aiAnswerQuestion");
+ const button=$(isFollowup?"aiFollowupButton":"aiAnswerButton");
+ const q=questionBox.value.trim();
+ const feedback=$("aiAnswerStatus");
+ if(!q||q.length<3){
+   feedback.textContent="Enter a question of at least three characters.";
    return;
  }
- button.disabled=true; feedback.textContent="Finding relevant conversation context and generating an answer…";
+ if(!consentBox.checked){
+   feedback.textContent="Check the AI consent box for this request first.";
+   return;
+ }
+ const contact=isFollowup?aiChatContact:$("aiAnswerContact").value.trim();
+ aiQuestionInFlight=true;
+ button.disabled=true;
+ feedback.textContent=isFollowup?"Retrieving evidence for your follow-up…":
+   "Finding relevant messages and generating an answer…";
  try{
-   const question=$("aiAnswerQuestion").value.trim();
-   const contact=$("aiAnswerContact").value.trim();
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
    const r=await api("/api/assistant/answer",{
      method:"POST",
-     body:JSON.stringify({question,contact,timezone,consent:true})
+     body:JSON.stringify({
+       question:q,contact,timezone,consent:true,
+       history:isFollowup?aiChatTurns.slice(-3):[]
+     })
    });
-   const title=node("h3","Answer");
-   output.append(title);
-   if(r.date_scope){
-     const scope=r.date_scope;
-     const label=scope.event_start===scope.event_end?scope.event_start:
-       scope.event_start+" through "+scope.event_end;
-     const note="Interpreted \""+scope.label+"\" as "+label+
-       " ("+scope.timezone+"). Searched messages sent from "+scope.recent_window_start+
-       " through the current date / selected event period. A message's send time is not proof of an event date.";
-     output.append(node("p",note,"ai-date-scope"));
-   }
-   const answer=node("div","","ai-answer-text");
-   const sourceRefs=new Set(r.sources.map(x=>x.ref));
-   for(const part of r.answer.split(/(\[M\d+\])/g)){
-     const match=part.match(/^\[(M\d+)\]$/);
-     if(match&&sourceRefs.has(match[1])){
-       const link=document.createElement("a");
-       link.href="#ai-source-"+match[1];
-       link.textContent=part;
-       link.className="ai-citation";
-       link.title="Open the conversation around source "+match[1];
-       const linkedSource=r.sources.find(s=>s.ref===match[1]);
-       link.addEventListener("click",event=>{
-         event.preventDefault();
-         if(linkedSource)openConversation(linkedSource.guid);
-       });
-       answer.append(link);
-     }else{
-       answer.append(document.createTextNode(part));
+   if(isFollowup){
+     const previous=node("article","","ai-previous-turn");
+     while($("aiAnswerOutput").firstChild){
+       previous.append($("aiAnswerOutput").firstChild);
      }
-   }
-   output.append(answer);
-   const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
-   output.append(node("p",
-     "Based on "+r.context_count+" retrieved messages; "+r.indexed+" of "+r.total_messages+
-     " messages indexed (~"+coverage+"%)."+(r.insufficient_evidence?" The available evidence is incomplete.":""),
-     "meta"));
-   if(r.sources.length){
-     const details=document.createElement("details");details.open=true;
-     const summary=node("summary","Sources ("+r.sources.length+")");
-     details.append(summary);
-     for(const s of r.sources){
-       const card=node("article","","message ai-source");
-       card.id="ai-source-"+s.ref;
-       card.append(node("h4","["+s.ref+"] "+(s.conversation||s.contact_name||s.sender||"Conversation"),"ai-source-head"),
-         node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
-         node("div",s.body));
-       card.append(node("div","Original message ID: "+s.guid,"meta"));
-       const openButton=node("button","View surrounding conversation","secondary");
-       openButton.type="button";
-       openButton.addEventListener("click",()=>openConversation(s.guid));
-       card.append(openButton);
-       details.append(card);
+     $("aiChatHistory").append(previous);
+     while($("aiChatHistory").children.length>5){
+       $("aiChatHistory").firstElementChild.remove();
      }
-     output.append(details);
    }else{
-     output.append(node("p","No supporting message citations were available.","meta"));
+     $("aiChatHistory").replaceChildren();
+     aiChatTurns=[];
+     aiChatContact=contact;
+     $("aiAnswerContact").disabled=true;
    }
-   if(r.context_warning){
-     output.append(node("p","Note: The surrounding-conversation lookup failed, so this answer uses individual matched messages only.","meta"));
-   }
-   if(r.retrieval_fallback){
-     output.append(node("p","Note: The primary search function failed. Used the existing semantic-search fallback; the new search SQL still needs diagnosis.","meta"));
-   }
-   feedback.textContent="Answer ready. Check the cited messages for accuracy.";
-   $("aiAnswerConsent").checked=false;
+   aiTurnNumber++;
+   displayAIAnswer(r,q,aiTurnNumber);
+   aiChatTurns.push({
+     question:q,
+     answer:String(r.answer||"").slice(0,2600),
+     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
+   });
+   aiChatTurns=aiChatTurns.slice(-3);
+   $("aiAnswerForm").hidden=true;
+   $("aiFollowupPanel").hidden=false;
+   feedback.textContent="Answer ready. You can ask a follow-up or open a cited conversation.";
+   consentBox.checked=false;
+   if(isFollowup)questionBox.value="";
  }catch(err){
    feedback.textContent="Could not generate answer: "+err.message;
  }finally{
+   aiQuestionInFlight=false;
    button.disabled=false;
  }
+}
+$("aiAnswerForm").onsubmit=async e=>{
+ e.preventDefault();
+ await submitAIChatTurn(false);
 };
-
+$("aiFollowupForm").onsubmit=async e=>{
+ e.preventDefault();
+ await submitAIChatTurn(true);
+};
+$("aiNewChatButton").onclick=clearAIChat;
 
 /* Conversation viewer: authenticated, read-only, no AI-provider calls. */
 const conversationState={anchor:null,rows:new Map(),busy:false,olderDone:false,newerDone:false,version:0};
