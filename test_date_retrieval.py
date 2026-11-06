@@ -44,6 +44,14 @@ class DateRetrievalTests(unittest.TestCase):
         result = resolve_dates("What did I text yesterday?", DENVER, NOW)
         self.assertEqual(result["recent_window_start"], "2026-11-05")
 
+    def test_bare_saturday_means_upcoming_saturday(self):
+        result = resolve_dates("Do I have plans Saturday?", DENVER, NOW)
+        self.assertEqual(result["event_start"], "2026-11-07")
+        self.assertTrue(result["planning_question"])
+
+    def test_multiple_weekends_are_ambiguous(self):
+        self.assertIsNone(resolve_dates("This weekend or next weekend?", DENVER, NOW))
+
     def test_no_date_no_new_filter(self):
         self.assertIsNone(resolve_dates("What did we decide about golf?", DENVER, NOW))
 
