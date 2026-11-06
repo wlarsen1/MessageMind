@@ -13,6 +13,29 @@ def vec_literal(values):
         raise ValueError("Invalid embedding")
     return "[" + ",".join(format(v, ".9g") for v in values) + "]"
 
+def safe_error(stage, error):
+    """Return useful details without revealing credentials, responses, or message text."""
+    import re
+    from flask import current_app
+    match = re.search(r"Upstream request failed: (\\d{3})", str(error))
+    code = int(match.group(1)) if match else None
+    if stage == "openai":
+        if code == 401:
+            advice = "OpenAI rejected the API key. Check OPENAI_API_KEY in Render."
+        elif code == 403:
+            advice = "OpenAI denied permission. Set Embeddings to Request on your API key."
+        elif code == 429:
+            advice = "OpenAI rate limit or insufficient quota. Check API billing, credits, and limits."
+        elif code in (400, 404, 422):
+            advice = "OpenAI rejected the embedding request. Check model access and API key settings."
+        else:
+            advice = "OpenAI embedding request failed. Check Render logs and API status."
+    else:
+        advice = "Supabase request failed. Confirm semantic_schema.sql was applied and service key permissions are correct."
+    # Log only stage and HTTP status, never exception content (which could contain data).
+    current_app.logger.warning("semantic stage=%s upstream_http=%s", stage, code or "unknown")
+    return jsonify(error=advice, stage=stage, upstream_status=code), 503
+
 def register_semantic(app, allowed, rest, request_json):
     def configured():
         return bool(os.getenv("OPENAI_API_KEY", ""))
@@ -56,26 +79,32 @@ def register_semantic(app, allowed, rest, request_json):
         if type(count) is not int or not 1 <= count <= 10:
             return jsonify(error="Limit must be 1 to 10"), 400
         try:
-            # Default pilot ceiling: 100 records; can be raised explicitly later.
             cap = max(0, min(100000, int(os.getenv("MESSAGEMIND_SEMANTIC_MAX_INDEXED", "100"))))
+        except ValueError:
+            return jsonify(error="Invalid MESSAGEMIND_SEMANTIC_MAX_INDEXED setting in Render"), 503
+        try:
             stats = rest("rpc/mm_semantic_status", "POST", {})
             remaining_cap = cap - int(stats["indexed"])
             if remaining_cap <= 0:
                 return jsonify(error="Pilot indexing cap reached. Review privacy and costs before increasing it."), 429
-            count = min(count, remaining_cap)
-            records = rest("rpc/mm_next_unindexed", "POST", {"p_limit": count}) or []
-            if not records:
-                return jsonify(indexed_now=0, tokens_used=0, complete=True)
-            # Only send textual content, not phone numbers/contact names, to provider.
+            records = rest("rpc/mm_next_unindexed", "POST", {"p_limit": min(count, remaining_cap)}) or []
+        except (ValueError, TypeError, KeyError) as e:
+            return safe_error("supabase_fetch", e)
+        if not records:
+            return jsonify(indexed_now=0, tokens_used=0, complete=True)
+        try:
             texts = [r["body"][:4000] for r in records]
             vectors, tokens = embedding_request(texts)
+        except (ValueError, KeyError, TypeError, IndexError) as e:
+            return safe_error("openai", e)
+        try:
             rows = [{"guid": r["guid"], "embedding": vec}
                     for r, vec in zip(records, vectors)]
             rest("message_embeddings?on_conflict=guid", "POST", rows,
-                 {"Prefer":"resolution=merge-duplicates,return=minimal"})
-            return jsonify(indexed_now=len(rows), tokens_used=tokens, complete=False)
-        except (ValueError, KeyError, TypeError, IndexError):
-            return jsonify(error="Indexing failed. Check Supabase migration and API billing in server settings."), 503
+                 {"Prefer": "resolution=merge-duplicates,return=minimal"})
+        except (ValueError, KeyError, TypeError) as e:
+            return safe_error("supabase_store", e)
+        return jsonify(indexed_now=len(rows), tokens_used=tokens, complete=False)
 
     @app.post("/api/semantic/search")
     def semantic_search():
@@ -90,11 +119,20 @@ def register_semantic(app, allowed, rest, request_json):
         if not configured():
             return jsonify(error="OpenAI API key is not configured"), 503
         try:
+            stats = rest("rpc/mm_semantic_status", "POST", {})
+            if int(stats["indexed"]) == 0:
+                return jsonify(error="No messages indexed yet. Index 10 messages first, then try a relevant question."), 409
+        except (ValueError, KeyError, TypeError) as e:
+            return safe_error("supabase_status", e)
+        try:
             vectors, tokens = embedding_request([q])
+        except (ValueError, KeyError, TypeError, IndexError) as e:
+            return safe_error("openai", e)
+        try:
             rows = rest("rpc/mm_semantic_search", "POST",
                         {"query_embedding": vectors[0], "match_count": 15}) or []
-            return jsonify(matches=rows, method="semantic_embedding",
-                           indexed_only=True, query_tokens=tokens,
-                           notice="Results are only from messages explicitly indexed so far.")
-        except (ValueError, KeyError, TypeError, IndexError):
-            return jsonify(error="Semantic search unavailable; check configuration and migrations"), 503
+        except (ValueError, KeyError, TypeError) as e:
+            return safe_error("supabase_search", e)
+        return jsonify(matches=rows, method="semantic_embedding",
+                       indexed_only=True, query_tokens=tokens,
+                       notice="Results are only from messages explicitly indexed so far.")
