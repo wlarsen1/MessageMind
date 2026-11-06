@@ -56,6 +56,13 @@ def register_semantic(app, allowed, rest, request_json):
         if type(count) is not int or not 1 <= count <= 10:
             return jsonify(error="Limit must be 1 to 10"), 400
         try:
+            # Default pilot ceiling: 100 records; can be raised explicitly later.
+            cap = max(0, min(100000, int(os.getenv("MESSAGEMIND_SEMANTIC_MAX_INDEXED", "100"))))
+            stats = rest("rpc/mm_semantic_status", "POST", {})
+            remaining_cap = cap - int(stats["indexed"])
+            if remaining_cap <= 0:
+                return jsonify(error="Pilot indexing cap reached. Review privacy and costs before increasing it."), 429
+            count = min(count, remaining_cap)
             records = rest("rpc/mm_next_unindexed", "POST", {"p_limit": count}) or []
             if not records:
                 return jsonify(indexed_now=0, tokens_used=0, complete=True)
