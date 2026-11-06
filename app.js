@@ -172,10 +172,17 @@ function displayAIAnswer(r,question,turnNumber){
    }
  }
  output.append(answer);
- const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
- output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
-   r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
-   (r.insufficient_evidence?" The evidence is incomplete.":""),"meta"));
+ if(r.retrieval_mode==="chronological"){
+   output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
+   if(r.insufficient_evidence){
+     output.append(node("p","If the contact was ambiguous, start a new conversation and specify the full name, phone number, or email in the Contact field.","meta"));
+   }
+ }else{
+   const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
+   output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
+     r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
+     (r.insufficient_evidence?" The evidence is incomplete.":""),"meta"));
+ }
  if(r.sources&&r.sources.length){
    const details=document.createElement("details");details.open=true;
    details.append(node("summary","Sources ("+r.sources.length+")"));
