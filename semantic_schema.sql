@@ -22,7 +22,7 @@ as $$
  from public.messages as m
  left join public.message_embeddings as e on e.guid=m.guid
  where e.guid is null and length(btrim(m.body)) > 0
- order by m.apple_id asc nulls last, m.timestamp asc
+ order by m.timestamp desc, m.apple_id desc nulls last
  limit least(greatest(coalesce(p_limit,10),1),20)
 $$;
 
