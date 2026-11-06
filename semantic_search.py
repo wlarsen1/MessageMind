@@ -17,7 +17,7 @@ def safe_error(stage, error):
     """Return useful details without revealing credentials, responses, or message text."""
     import re
     from flask import current_app
-    match = re.search(r"Upstream request failed: (\\d{3})", str(error))
+    match = re.search(r"Upstream request failed: (\d{3})", str(error))
     code = int(match.group(1)) if match else None
     if stage == "openai":
         if code == 401:
