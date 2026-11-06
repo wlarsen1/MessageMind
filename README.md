@@ -544,7 +544,7 @@ provides **New conversation** to start over. Clicking citations continues
 to open the read-only conversation viewer (requires the separate
 `conversation_viewer_schema.sql` migration from the previous feature).
 
-For each follow-up, the browser sends up to three recent questions and
+For each follow-up, the browser sends up to three questions (the original and two recent follow-ups) and
 previous AI responses as conversational *hints*, and up to six GUIDs from
 each recent answer. The server only reuses up to four GUIDs; it
 **re-reads actual message text from Supabase**, not from the browser.
@@ -569,7 +569,7 @@ charges for each follow-up and does not index/upload messages.
 database. Source reuse needs at least one cited source from a recent
 answer; uncertain or uncited previous answers are not treated as
 proof. Citation reference numbers restart for each answer. The browser
-shows only the latest few turns and only sends the last three to the
+shows only the latest few turns and only sends the original question plus two recent follow-up turns to the
 server. Very long conversations may lose older details; New
 conversation helps avoid topic/date confusion.
 
