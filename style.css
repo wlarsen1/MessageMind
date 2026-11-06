@@ -51,3 +51,18 @@ button:disabled{opacity:.55;cursor:wait}
  #conversationMessages{max-height:60vh}
  .conversation-message{max-width:96%}
 }
+
+
+/* Ask MessageMind follow-up conversation */
+#aiChatHistory{margin-top:20px}
+.ai-previous-turn{background:#111d30;border-left:3px solid #537cae;
+  border-radius:12px;padding:14px 15px;margin:16px 0;opacity:.91}
+.ai-previous-turn h3{font-size:16px}
+#aiFollowupPanel{margin-top:22px;padding:18px;background:#102038;
+  border:1px solid #38557b;border-radius:14px}
+#aiFollowupPanel h3{margin:0 0 9px;font-size:18px}
+#aiFollowupPanel .meta{line-height:1.45;color:#bbcee6}
+#aiFollowupButton{margin-right:12px;margin-bottom:10px}
+#aiNewChatButton{margin-bottom:10px}
+#aiAnswerOutput h3{overflow-wrap:anywhere}
+#aiChatHistory details summary{cursor:pointer}
