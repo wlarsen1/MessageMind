@@ -54,15 +54,18 @@ def resolve_dates(question, tz, now_utc=None):
     week = WEEK.search(q)
     iso = ISO_DATE.search(q)
     bare_days = list(BARE_DAY.finditer(q))
+    qualified_days = list(WEEKDAY_QUERY.finditer(q))
     # A bare weekday inside "this Friday" isn't a second date.
-    if day_phrase:
-        bare_days = [x for x in bare_days if not (
-            day_phrase.start() <= x.start() and x.end() <= day_phrase.end()
-        )]
-    # Ambiguous multiple dates are rejected rather than searched without bounds.
-    detected = sum(bool(x) for x in (weekend, relative, day_phrase, iso))
-    detected += bool(week and not weekend)
-    detected += len(bare_days)
+    bare_days = [x for x in bare_days if not any(
+        day.start() <= x.start() and x.end() <= day.end()
+        for day in qualified_days
+    )]
+    # Count ALL date mentions, not just the first match of each type.
+    # WEEK also matches WEEKEND: exclude those duplicates.
+    detected = (len(list(WEEKEND.finditer(q))) + len(list(REL.finditer(q))) +
+                len(qualified_days) + len(list(ISO_DATE.finditer(q))) +
+                len([x for x in WEEK.finditer(q) if not x.group(2)]) +
+                len(bare_days))
     if detected > 1:
         return None
 
