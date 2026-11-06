@@ -6,3 +6,6 @@
 .consent label{font-size:14px;display:flex;align-items:flex-start;gap:10px;line-height:1.45;color:#e0ecfa}
 .consent input[type="checkbox"]{width:20px;height:20px;min-width:20px;margin:0;display:inline-block;accent-color:#5795ef}
 button:disabled{opacity:.55;cursor:wait}
+
+#semanticProgress{display:block;width:100%;height:14px;margin:8px 0;accent-color:#5795ef}
+#semanticPercent{margin:4px 0 16px}
