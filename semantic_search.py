@@ -62,7 +62,8 @@ def register_semantic(app, allowed, rest, request_json):
         try:
             data = rest("rpc/mm_semantic_status", "POST", {})
             return jsonify(configured=configured(), indexed=data["indexed"],
-                           total_messages=data["total_messages"])
+                           total_messages=data["total_messages"],
+                           indexing_cap=max(0,min(100000,int(os.getenv("MESSAGEMIND_SEMANTIC_MAX_INDEXED","100")))))
         except (ValueError, TypeError, KeyError):
             return jsonify(error="Semantic database migration not yet installed"), 503
 
