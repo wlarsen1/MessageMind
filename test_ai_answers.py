@@ -89,8 +89,8 @@ class AnswerTests(unittest.TestCase):
         from unittest.mock import patch
         date_scope = {
             "label": "this weekend", "event_start": "2026-11-07",
-            "event_end": "2026-11-08", "recent_window_start": "2026-10-17",
-            "query_from": "2026-10-17T06:00:00+00:00",
+            "event_end": "2026-11-08", "recent_window_start": "2026-10-16",
+            "query_from": "2026-10-16T06:00:00+00:00",
             "query_to": "2026-11-06T16:00:00+00:00",
             "today": "2026-11-06", "timezone": "America/Denver",
             "planning_question": True
