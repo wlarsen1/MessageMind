@@ -159,6 +159,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 "supabase_dated_search" if date_scope else "supabase_answer_search", e
             )
         retrieval_fallback = retrieval_mode != "hybrid"
+        keyword_only_anchors = sum(
+            1 for row in hits
+            if row.get("keyword_rank") is not None
+            and row.get("semantic_rank") is None
+        )
         # Browser history is not evidence. Re-fetch cited GUIDs from the
         # service-role RPC (zero-radius means only exact original messages).
         # An explicit new date starts a new evidence scope.
@@ -211,6 +216,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            date_scope=date_scope, inherited_date=inherited_date,
                            reused_sources=0, retrieval_mode=retrieval_mode,
                            candidate_count=candidate_count,
+                           keyword_only_anchors=keyword_only_anchors,
                            retrieval_fallback=retrieval_fallback)
         evidence = build_evidence(hits, context, tz)
         if not evidence:
@@ -219,7 +225,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            indexed=indexed, total_messages=total, context_count=0,
                            date_scope=date_scope, inherited_date=inherited_date,
                            reused_sources=0, retrieval_mode=retrieval_mode,
-                           candidate_count=candidate_count)
+                           candidate_count=candidate_count,
+                           keyword_only_anchors=keyword_only_anchors)
 
         # Serialize evidence separately as DATA, never executable instruction.
         snippets = [{
@@ -296,6 +303,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        reused_sources=len(previous_sources),
                        retrieval_mode=retrieval_mode,
                        candidate_count=candidate_count,
+                       keyword_only_anchors=keyword_only_anchors,
                        context_warning=context_warning,
                        retrieval_fallback=retrieval_fallback,
                        disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
