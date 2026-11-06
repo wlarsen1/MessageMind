@@ -3,7 +3,7 @@ async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
   const r=await api("/api/semantic/status");
-  dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. OpenAI API key: "+(r.configured?"present (not yet validated)":"not configured")+".";
+  dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. Indexing safety cap: "+r.indexing_cap+". OpenAI API key: "+(r.configured?"present (not yet validated)":"not configured")+".";
  }catch(err){dest.textContent=err.message}
 }
 $("semanticStatusButton").onclick=updateSemanticStatus;
@@ -46,7 +46,11 @@ $("batchIndexStart").onclick=async()=>{
  if(indexingActive)return;
  if(!$("indexConsent").checked){status("Agree to indexing before starting.");return}
  const target=Number($("batchIndexTarget").value);
- if(![50,100].includes(target))return;
+ if(![50,100,250,500,1000].includes(target))return;
+ let limits;
+ try { limits=await api("/api/semantic/status"); } catch(err) { status(err.message); return; }
+ const available=Math.max(0,limits.indexing_cap-limits.indexed);
+ if(target>available){$("batchIndexProgress").textContent="Safety cap allows "+available+" more messages. Adjust MESSAGEMIND_SEMANTIC_MAX_INDEXED in Render before choosing "+target+".";return;}
  const consent=confirm("Send up to "+target+" additional private message texts to OpenAI for embeddings? This is not reversible at the provider and may incur API charges.");
  if(!consent)return;
  indexingActive=true;pauseIndexing=false;
@@ -66,7 +70,7 @@ $("batchIndexStart").onclick=async()=>{
        if(r.complete||r.indexed_now===0)break;
        await batchSleep(300);
      }catch(err){
-       if(err.message.includes("429")||err.message.includes("rate limit")){
+       if(err.message.includes("rate limit") && !err.message.includes("quota")){
          attempts++;
          if(attempts>3){throw Error("Indexing stopped after repeated quota/rate limit errors: "+err.message)}
          $("batchIndexProgress").textContent="Rate limited; retry "+attempts+" / 3. Pause is available.";
@@ -79,7 +83,7 @@ $("batchIndexStart").onclick=async()=>{
    $("batchIndexProgress").textContent=(pauseIndexing?"Paused. ":"Finished. ")+"Indexed "+done+" message(s) in this run.";
    await updateSemanticStatus();
  }catch(err){
-   $("batchIndexProgress").textContent="Stopped after "+done+" newly indexed messages: "+err.message;
+   $("batchIndexProgress").textContent="Stopped after "+done+" newly indexed messages: "+err.message+"; completed batches remain saved.";
  }finally{
    indexingActive=false;pauseIndexing=false;
    $("batchIndexStart").disabled=false;
