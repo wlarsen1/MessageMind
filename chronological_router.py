@@ -43,8 +43,11 @@ def explicit_name(question):
     if matched:
         candidate=matched.group(1).strip()
         # Strip leading question words rather than treating them as a name.
-        candidate=re.sub(r"^(?:what(?:'s| is| was)?\s+(?:the\s+)?(?:last|latest|most recent)\s+(?:message|text)\s+)",
-                         "",candidate,flags=re.I)
+        candidate=re.sub(
+            r"^(?:(?:what(?:'s| is| was)?\s+)?(?:the\s+)?"
+            r"(?:last|latest|most recent)\s+(?:message|text)\s+)",
+            "",candidate,flags=re.I
+        )
         if candidate and candidate.casefold() not in _PRONOUNS and len(candidate)<=100:
             return candidate
     return None
