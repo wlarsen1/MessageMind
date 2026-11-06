@@ -625,3 +625,54 @@ smoke test. After deployment, ask a known specific fact, check that
 MessageMind reports hybrid search and opens accurate citations, and
 compare with a broader ambiguous question. Offline tests:
 `python3 -m unittest -v test_hybrid_retrieval.py test_ai_answers.py`.
+
+## Intelligent query routing v1: exact newest received message
+
+**Why:** An AI answer incorrectly claimed that a May 31, 2025 message
+was the *last* received message even though a June 19 message existed.
+Semantic/hybrid retrieval returns relevant samples, not guaranteed
+maximum timestamps. A 100% complete embedding index does not make
+semantic retrieval equivalent to a chronological database sort.
+
+**Setup:** Run `chronological_lookup_schema.sql` once in Supabase SQL
+Editor, then deploy the latest GitHub commit on Render. The migration
+creates a read-only, service-role-only `mm_last_received_candidates`
+RPC and two supporting indexes. It does not send anything to OpenAI,
+delete messages, change sync/indexing, or require new API keys.
+
+**Supported v1 question intent:** "What was the last message I received
+from Adrian?", "What's the most recent text from Adrian?" and
+"What was the last message I received from her?" (when "her" can be
+resolved via a source cited in a previous answer).
+For direct questions you can use the optional **Contact or conversation**
+field with the person's full name, or exact sender identifier (phone/
+email). Direct chronological lookups bypass embeddings and OpenAI.
+An existing per-question consent checkbox is still displayed.
+
+**How it works:** The server identifies the chronological intent
+deterministically. For explicit names, the RPC matches exact contact
+names or a complete first name. It gets the newest received message
+per distinct sender, ordered by timestamp descending. If more than one
+sender matches, it refuses to guess and requests the full name or
+phone/email instead. For follow-up pronouns ("her"/"him"), the
+server re-fetches the previous answer's cited message(s) from Supabase,
+derives an unambiguous received sender identifier, and looks up its
+actual newest received message. The previous AI-written text is
+never trusted to establish identity or recency. The returned message
+is cited as [M1] and can be opened in the read-only conversation viewer.
+
+**Limits:** This first router only guarantees the latest *received*
+message overall. Latest *sent* messages, last contact in either
+direction, all-history counts, and date-restricted latest queries
+are intentionally not handled yet. Such last-message questions
+fail closed rather than silently using a relevance-ranked sample.
+The answer is only as complete as the **synchronized database**;
+unsynced Macs/iMessages, missing attachments, incorrect sender
+labels, or aliases can still affect the result. Exact phone/email
+is the safest contact selector when names collide. Messages without
+a text body are reported as such, not skipped.
+
+**Offline regression tests:** `python3 -m unittest -v
+test_chronological_router.py`. They verify that the June 19
+message beats a May 31 message, that pronouns rely on DB-verified
+sources, and that ambiguous names never produce fabricated facts.
