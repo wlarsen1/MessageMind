@@ -31,8 +31,10 @@ def safe_error(stage, error):
             advice = "OpenAI rejected the embedding request. Check model access and API key settings."
         else:
             advice = "OpenAI embedding request failed. Check Render logs and API status."
+    elif stage == "supabase_retrieval":
+        advice = "AI answer retrieval failed. Run ai_answer_schema.sql in Supabase SQL Editor, then check service-role permissions."
     else:
-        advice = "Supabase request failed. Confirm semantic_schema.sql was applied and service key permissions are correct."
+        advice = "Supabase request failed. Confirm database migrations and service key permissions are correct."
     # Log only stage and HTTP status, never exception content (which could contain data).
     current_app.logger.warning("semantic stage=%s upstream_http=%s", stage, code or "unknown")
     return jsonify(error=advice, stage=stage, upstream_status=code), 503
