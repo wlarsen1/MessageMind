@@ -244,7 +244,9 @@ def ask():
     except (ValueError,KeyError,TypeError): return jsonify(error="AI request failed"),503
 
 from semantic_search import register_semantic
+from conversation_viewer import register_conversation_viewer
 register_semantic(app, allowed, rest, request_json)
+register_conversation_viewer(app, allowed, rest)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1",port=8766)
