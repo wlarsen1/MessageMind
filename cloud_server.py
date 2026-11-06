@@ -229,6 +229,8 @@ def ask():
     if not allowed(): return jsonify(error="Unauthorized"),401
     if not OPENAI: return jsonify(error="AI not configured on server"),503
     d = request.get_json(silent=True) or {}
+    if not isinstance(d, dict) or d.get("consent") is not True:
+        return jsonify(error="Confirm permission to send excerpts to OpenAI"), 400
     question = str(d.get("question","")).strip()[:1000]
     keyword = str(d.get("keyword","")).strip()[:100]
     if not question or not keyword: return jsonify(error="Question and search keyword required"),400
