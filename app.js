@@ -200,7 +200,9 @@ function displayAIAnswer(r,question,turnNumber){
    output.append(node("p","Note: The surrounding-conversation lookup failed; this answer uses individual matched messages only.","meta"));
  }
  if(r.retrieval_mode==="hybrid"){
-   output.append(node("p","Search used semantic similarity + keyword matches, then selected different conversation windows from "+r.candidate_count+" candidates.","meta"));
+   const keywordNote=Number(r.keyword_only_anchors)>0
+     ?" "+r.keyword_only_anchors+" selected anchor(s) matched by keywords without an embedding.":"";
+   output.append(node("p","Search combined semantic similarity + keyword matches and selected varied conversation windows from "+r.candidate_count+" candidates."+keywordNote,"meta"));
  }else if(r.retrieval_fallback){
    output.append(node("p","Note: Hybrid search isn't available yet. Used the earlier semantic search instead; apply hybrid_search_schema.sql in Supabase.","meta"));
  }
