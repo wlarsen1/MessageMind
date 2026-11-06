@@ -62,7 +62,7 @@ def install():
     if key_lookup().returncode != 0:
         raise RuntimeError("No dedicated indexing key. Run prepare first")
     print("Runs independently of the browser while Mac is awake/logged in.")
-    print("Each scheduled run can send up to 100 NEW private message texts to OpenAI.")
+    print("Each scheduled run can send up to 500 NEW private message texts to OpenAI.")
     print("It stops when the hard Render index cap is reached. Cloud processing is not E2E encrypted.")
     if input("Type ENABLE BACKGROUND INDEXING to proceed: ").strip() != "ENABLE BACKGROUND INDEXING":
         print("Cancelled. No schedule installed.")
@@ -76,7 +76,7 @@ def install():
     agent = {
         "Label": LABEL,
         "ProgramArguments": [str(Path(sys.executable).resolve()), str(ROOT / "background_index.py")],
-        "StartInterval": 300,
+        "StartInterval": 60,
         "RunAtLoad": True,
         "StandardOutPath": str(LOGDIR / "index.log"),
         "StandardErrorPath": str(LOGDIR / "index-errors.log"),
@@ -90,7 +90,8 @@ def install():
     result = launchctl("bootstrap", domain, str(PLIST))
     if result.returncode:
         raise RuntimeError("Could not register indexing agent; inspect launchctl and file path.")
-    print("Background indexing installed. Check: python3 setup_background_index.py status")
+    print("Background indexing installed. Checks every 60 seconds while awake; max 500 texts per run.")
+    print("Check: python3 setup_background_index.py status")
     print("Pause any time: python3 setup_background_index.py pause")
 
 def pause():
