@@ -41,4 +41,4 @@ jobs:
       - name: Check Python syntax
         run: python -m py_compile ai_answers.py followup_context.py hybrid_retrieval.py date_retrieval.py semantic_search.py conversation_viewer.py cloud_server.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_date_retrieval.py test_conversation_viewer.py
       - name: Offline AI answer/date tests
-        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_conversation_viewer.py
+        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_conversation_viewer.py
