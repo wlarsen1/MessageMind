@@ -462,7 +462,7 @@ dates and the message-search lookback.
 
 For *planned future events* (e.g. "Do I have plans this weekend?"), messages
 may have been sent before the event. The search considers messages written
-during the 21 days preceding the target date through the earlier of the
+during the 21 days preceding today's date through the earlier of the
 event's end or the current time. For *past plans*, it looks back seven days.
 For non-planning date questions, it searches messages sent on the resolved
 date(s). This restricts **message send timestamps**, not the event date
