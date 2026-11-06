@@ -656,8 +656,10 @@ per distinct sender, ordered by timestamp descending. If more than one
 sender matches, it refuses to guess and requests the full name or
 phone/email instead. For follow-up pronouns ("her"/"him"), the
 server re-fetches the previous answer's cited message(s) from Supabase,
-derives an unambiguous received sender identifier, and looks up its
-actual newest received message. The previous AI-written text is
+uses its verified sender identifier and stored contact name to check
+for matching messages. If these resolve to multiple sender identities
+(e.g. two phone numbers or duplicate names), it asks for clarification
+rather than declaring a potentially stale message the newest. The previous AI-written text is
 never trusted to establish identity or recency. The returned message
 is cited as [M1] and can be opened in the read-only conversation viewer.
 
