@@ -167,6 +167,12 @@ $("aiAnswerForm").onsubmit=async e=>{
    }else{
      output.append(node("p","No supporting message citations were available.","meta"));
    }
+   if(r.context_warning){
+     output.append(node("p","Note: The surrounding-conversation lookup failed, so this answer uses individual matched messages only.","meta"));
+   }
+   if(r.retrieval_fallback){
+     output.append(node("p","Note: The primary search function failed. Used the existing semantic-search fallback; the new search SQL still needs diagnosis.","meta"));
+   }
    feedback.textContent="Answer ready. Check the cited messages for accuracy.";
    $("aiAnswerConsent").checked=false;
  }catch(err){
