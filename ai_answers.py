@@ -8,6 +8,7 @@ import re
 from datetime import datetime, timezone
 from date_retrieval import resolve_dates, mentions_supported_date
 from followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
+from hybrid_retrieval import query_candidates
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -146,38 +147,18 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             vectors, _tokens = embedding_request([contextual_query(q, history)])
         except (ValueError, TypeError, KeyError, IndexError) as e:
             return safe_error("openai", e)
-        retrieval_fallback = False
-        if date_scope:
-            # IMPORTANT: Never fall back to an unrestricted search for date-based
-            # questions. Doing so previously treated January as evidence for November.
-            try:
-                hits = rest("rpc/mm_answer_search_dated", "POST", {
-                    "query_embedding": vectors[0], "match_count": 6,
-                    "contact_filter": contact or None,
-                    "sent_after": date_scope["query_from"],
-                    "sent_before": date_scope["query_to"]
-                }) or []
-            except (ValueError, KeyError, TypeError) as e:
-                return safe_error("supabase_dated_search", e)
-        else:
-            try:
-                hits = rest("rpc/mm_answer_search", "POST", {
-                    "query_embedding": vectors[0], "match_count": 6,
-                    "contact_filter": contact or None
-                }) or []
-            except (ValueError, KeyError, TypeError) as e:
-                # Existing fallback applies only to questions without date scopes.
-                if contact:
-                    return safe_error("supabase_answer_search", e)
-                try:
-                    hits = rest("rpc/mm_semantic_search", "POST", {
-                        "query_embedding": vectors[0], "match_count": 6
-                    }) or []
-                    retrieval_fallback = True
-                    app.logger.warning("answer_search_fallback_to_existing_semantic_rpc")
-                except (ValueError, KeyError, TypeError):
-                    return safe_error("supabase_answer_search", e)
-
+        # Search a larger candidate pool using both vector similarity and
+        # full-text matches, then diversify which messages become anchors.
+        # If the hybrid SQL migration is missing, previous safe searches work.
+        try:
+            hits, retrieval_mode, candidate_count = query_candidates(
+                rest, vectors[0], q, contact, date_scope
+            )
+        except (ValueError, KeyError, TypeError) as e:
+            return safe_error(
+                "supabase_dated_search" if date_scope else "supabase_answer_search", e
+            )
+        retrieval_fallback = retrieval_mode != "hybrid"
         # Browser history is not evidence. Re-fetch cited GUIDs from the
         # service-role RPC (zero-radius means only exact original messages).
         # An explicit new date starts a new evidence scope.
@@ -228,14 +209,17 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            sources=[], insufficient_evidence=True,
                            indexed=indexed, total_messages=total, context_count=0,
                            date_scope=date_scope, inherited_date=inherited_date,
-                           reused_sources=0, retrieval_fallback=retrieval_fallback)
+                           reused_sources=0, retrieval_mode=retrieval_mode,
+                           candidate_count=candidate_count,
+                           retrieval_fallback=retrieval_fallback)
         evidence = build_evidence(hits, context, tz)
         if not evidence:
             return jsonify(answer="No readable message context was available for this question.",
                            sources=[], insufficient_evidence=True,
                            indexed=indexed, total_messages=total, context_count=0,
                            date_scope=date_scope, inherited_date=inherited_date,
-                           reused_sources=0)
+                           reused_sources=0, retrieval_mode=retrieval_mode,
+                           candidate_count=candidate_count)
 
         # Serialize evidence separately as DATA, never executable instruction.
         snippets = [{
@@ -310,6 +294,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        indexed=indexed, total_messages=total,
                        date_scope=date_scope, inherited_date=inherited_date,
                        reused_sources=len(previous_sources),
+                       retrieval_mode=retrieval_mode,
+                       candidate_count=candidate_count,
                        context_warning=context_warning,
                        retrieval_fallback=retrieval_fallback,
                        disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
