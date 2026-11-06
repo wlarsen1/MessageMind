@@ -3,7 +3,9 @@ async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
   const r=await api("/api/semantic/status");
-  dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. Indexing safety cap: "+r.indexing_cap+". OpenAI API key: "+(r.configured?"present (not yet validated)":"not configured")+".";
+  dest.textContent="Indexed "+r.indexed+" of "+r.total_messages+" messages. Indexing safety cap: "+r.indexing_cap+". Background indexing: "+(r.background_enabled?"enabled (use Mac pause/resume)":"disabled")+". OpenAI API key: "+(r.configured?"present":"not configured")+".";
+  $("semanticIndexButton").disabled=!!r.background_enabled;
+  $("batchIndexStart").disabled=!!r.background_enabled;
  }catch(err){dest.textContent=err.message}
 }
 $("semanticStatusButton").onclick=updateSemanticStatus;
@@ -44,6 +46,7 @@ let pauseIndexing=false;
 const batchSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 $("batchIndexStart").onclick=async()=>{
  if(indexingActive)return;
+ if($("batchIndexStart").disabled){status("Background indexing is enabled. Use the Mac controls to pause it first.");return}
  if(!$("indexConsent").checked){status("Agree to indexing before starting.");return}
  const target=Number($("batchIndexTarget").value);
  if(![50,100,250,500,1000].includes(target))return;
@@ -88,6 +91,7 @@ $("batchIndexStart").onclick=async()=>{
    indexingActive=false;pauseIndexing=false;
    $("batchIndexStart").disabled=false;
    $("semanticIndexButton").disabled=false;
+   await updateSemanticStatus();
    $("batchIndexPause").disabled=true;
    $("batchIndexTarget").disabled=false;
    $("indexConsent").checked=false;
