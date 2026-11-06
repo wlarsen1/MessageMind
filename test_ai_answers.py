@@ -52,7 +52,7 @@ class AnswerTests(unittest.TestCase):
         def rest(path, method="GET", data=None):
             if path == "rpc/mm_semantic_status":
                 return {"indexed": 500, "total_messages": 46000}
-            if path in ("rpc/mm_answer_search", "rpc/mm_answer_context"):
+            if path in ("rpc/mm_answer_search", "rpc/mm_answer_context", "rpc/mm_hybrid_answer_search"):
                 raise ValueError("Upstream request failed: 500")
             if path == "rpc/mm_semantic_search":
                 return [HIT]
@@ -100,7 +100,7 @@ class AnswerTests(unittest.TestCase):
             calls.append(path)
             if path == "rpc/mm_semantic_status":
                 return {"indexed": 1200, "total_messages": 46000}
-            if path == "rpc/mm_answer_search_dated":
+            if path == "rpc/mm_hybrid_answer_search":
                 self.assertEqual(data["sent_after"], date_scope["query_from"])
                 self.assertEqual(data["sent_before"], date_scope["query_to"])
                 return []
@@ -129,7 +129,7 @@ class AnswerTests(unittest.TestCase):
         def rest(path, method="GET", data=None):
             if path == "rpc/mm_semantic_status":
                 return {"indexed": 200, "total_messages": 500}
-            if path == "rpc/mm_answer_search_dated":
+            if path in ("rpc/mm_hybrid_answer_search","rpc/mm_answer_search_dated"):
                 raise ValueError("Upstream request failed: 404")
             raise AssertionError("Unexpected fallback: " + path)
         register_answer(app, lambda: True, rest,
@@ -147,7 +147,7 @@ class AnswerTests(unittest.TestCase):
         app=Flask("mock")
         def rest(path, method="GET", data=None):
             if path=="rpc/mm_semantic_status":return {"indexed":1200,"total_messages":46000}
-            if path=="rpc/mm_answer_search":return [HIT]
+            if path=="rpc/mm_hybrid_answer_search":return [HIT]
             if path=="rpc/mm_answer_context":return [dict(HIT,anchor_guid="guid-A"),NEAR]
             raise AssertionError(path)
         def api_request(url, method, body, headers):
