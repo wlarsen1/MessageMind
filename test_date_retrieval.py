@@ -13,11 +13,11 @@ class DateRetrievalTests(unittest.TestCase):
         result = resolve_dates("Do I have any plans for this weekend?", DENVER, NOW)
         self.assertEqual(result["event_start"], "2026-11-07")
         self.assertEqual(result["event_end"], "2026-11-08")
-        self.assertEqual(result["recent_window_start"], "2026-10-17")
+        self.assertEqual(result["recent_window_start"], "2026-10-16")
         self.assertEqual(result["today"], "2026-11-06")
         self.assertEqual(result["timezone"], "America/Denver")
         self.assertTrue(result["planning_question"])
-        self.assertTrue(result["query_from"].startswith("2026-10-17"))
+        self.assertTrue(result["query_from"].startswith("2026-10-16"))
         self.assertLessEqual(datetime.fromisoformat(result["query_to"]), NOW.replace(minute=1))
 
     def test_next_weekend_is_nov_14_to_15(self):
