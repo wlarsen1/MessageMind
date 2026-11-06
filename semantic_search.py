@@ -31,8 +31,8 @@ def safe_error(stage, error):
             advice = "OpenAI rejected the embedding request. Check model access and API key settings."
         else:
             advice = "OpenAI embedding request failed. Check Render logs and API status."
-    elif stage == "supabase_retrieval":
-        advice = "AI answer retrieval failed. Run ai_answer_schema.sql in Supabase SQL Editor, then check service-role permissions."
+    elif stage == "supabase_answer_search":
+        advice = "AI answer search failed inside Supabase. The SQL can install successfully but fail when called. Run the safe mm_answer_search diagnostic query in Supabase."
     else:
         advice = "Supabase request failed. Confirm database migrations and service key permissions are correct."
     # Log only stage and HTTP status, never exception content (which could contain data).
