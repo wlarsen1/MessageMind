@@ -1,6 +1,7 @@
 """Opt-in semantic search. No message text sent to OpenAI unless owner indexes it."""
 import math
 import os
+import hmac
 from flask import jsonify, request
 
 EMBED_MODEL = "text-embedding-3-small"
@@ -63,22 +64,18 @@ def register_semantic(app, allowed, rest, request_json):
             data = rest("rpc/mm_semantic_status", "POST", {})
             return jsonify(configured=configured(), indexed=data["indexed"],
                            total_messages=data["total_messages"],
-                           indexing_cap=max(0,min(100000,int(os.getenv("MESSAGEMIND_SEMANTIC_MAX_INDEXED","100")))))
+                           indexing_cap=max(0,min(100000,int(os.getenv("MESSAGEMIND_SEMANTIC_MAX_INDEXED","100")))),
+                           background_enabled=os.getenv("MESSAGEMIND_BACKGROUND_INDEX_ENABLED", "").lower() == "true")
         except (ValueError, TypeError, KeyError):
             return jsonify(error="Semantic database migration not yet installed"), 503
 
-    @app.post("/api/semantic/index")
-    def semantic_index():
-        if not allowed():
-            return jsonify(error="Unauthorized"), 401
-        d = request.get_json(silent=True)
-        if not isinstance(d, dict) or d.get("consent") is not True:
-            return jsonify(error="Explicit consent is required before sending messages to OpenAI"), 400
+    def background_enabled():
+        return os.getenv("MESSAGEMIND_BACKGROUND_INDEX_ENABLED", "").lower() == "true"
+
+    def index_batch(count, is_background=False):
+        """Each call processes at most 10 unindexed messages; database is the resume ledger."""
         if not configured():
             return jsonify(error="OpenAI API key is not configured"), 503
-        count = d.get("limit", 10)
-        if type(count) is not int or not 1 <= count <= 10:
-            return jsonify(error="Limit must be 1 to 10"), 400
         try:
             cap = max(0, min(100000, int(os.getenv("MESSAGEMIND_SEMANTIC_MAX_INDEXED", "100"))))
         except ValueError:
@@ -87,12 +84,15 @@ def register_semantic(app, allowed, rest, request_json):
             stats = rest("rpc/mm_semantic_status", "POST", {})
             remaining_cap = cap - int(stats["indexed"])
             if remaining_cap <= 0:
-                return jsonify(error="Pilot indexing cap reached. Review privacy and costs before increasing it."), 429
-            records = rest("rpc/mm_next_unindexed", "POST", {"p_limit": min(count, remaining_cap)}) or []
+                if is_background:
+                    return jsonify(indexed_now=0, complete=True, reason="cap_reached"), 200
+                return jsonify(error="Indexing safety cap reached. Raise it only after reviewing costs and privacy."), 409
+            records = rest("rpc/mm_next_unindexed", "POST",
+                           {"p_limit": min(count, remaining_cap)}) or []
         except (ValueError, TypeError, KeyError) as e:
             return safe_error("supabase_fetch", e)
         if not records:
-            return jsonify(indexed_now=0, tokens_used=0, complete=True)
+            return jsonify(indexed_now=0, complete=True, reason="no_unindexed_messages"), 200
         try:
             texts = [r["body"][:4000] for r in records]
             vectors, tokens = embedding_request(texts)
@@ -105,7 +105,35 @@ def register_semantic(app, allowed, rest, request_json):
                  {"Prefer": "resolution=merge-duplicates,return=minimal"})
         except (ValueError, KeyError, TypeError) as e:
             return safe_error("supabase_store", e)
-        return jsonify(indexed_now=len(rows), tokens_used=tokens, complete=False)
+        return jsonify(indexed_now=len(rows), tokens_used=tokens, complete=False), 200
+
+    @app.post("/api/semantic/index")
+    def semantic_index():
+        if not allowed():
+            return jsonify(error="Unauthorized"), 401
+        if background_enabled():
+            return jsonify(error="Background indexing is enabled. Pause it before running browser indexing."), 409
+        d = request.get_json(silent=True)
+        if not isinstance(d, dict) or d.get("consent") is not True:
+            return jsonify(error="Explicit consent is required before sending messages to OpenAI"), 400
+        count = d.get("limit", 10)
+        if type(count) is not int or not 1 <= count <= 10:
+            return jsonify(error="Limit must be 1 to 10"), 400
+        return index_batch(count)
+
+    @app.post("/api/semantic/background-step")
+    def background_index_step():
+        # This endpoint cannot read/search messages, only index the next bounded batch.
+        key = os.getenv("MESSAGEMIND_BACKGROUND_INDEX_KEY", "")
+        supplied = request.headers.get("X-Background-Index-Key", "")
+        if not background_enabled() or len(key) < 40:
+            return jsonify(error="Background indexing is disabled"), 403
+        if not hmac.compare_digest(key, supplied):
+            return jsonify(error="Unauthorized"), 401
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or data.get("acknowledge_cloud_processing") is not True:
+            return jsonify(error="Explicit processing acknowledgement required"), 400
+        return index_batch(10, is_background=True)
 
     @app.post("/api/semantic/search")
     def semantic_search():
