@@ -13,7 +13,7 @@ CHAT_MODEL = "gpt-4.1-mini"
 MAX_EVIDENCE = 24
 MAX_EXCERPT = 700
 MAX_PROMPT_CHARS = 16500
-CITE = re.compile(r"\[(M[1-9][0-9]?)\]")
+CITE = re.compile(r"\[(M\d+)\]")
 
 def local_stamp(value, timezone):
     try:
