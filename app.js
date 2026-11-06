@@ -129,6 +129,15 @@ $("aiAnswerForm").onsubmit=async e=>{
    });
    const title=node("h3","Answer");
    output.append(title);
+   if(r.date_scope){
+     const scope=r.date_scope;
+     const label=scope.event_start===scope.event_end?scope.event_start:
+       scope.event_start+" through "+scope.event_end;
+     const note="Interpreted \""+scope.label+"\" as "+label+
+       " ("+scope.timezone+"). Searched messages sent from "+scope.recent_window_start+
+       " through the current date / selected event period. A message's send time is not proof of an event date.";
+     output.append(node("p",note,"ai-date-scope"));
+   }
    const answer=node("div","","ai-answer-text");
    const sourceRefs=new Set(r.sources.map(x=>x.ref));
    for(const part of r.answer.split(/(\[M\d+\])/g)){
