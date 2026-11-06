@@ -257,7 +257,10 @@ async function submitAIChatTurn(isFollowup){
      answer:String(r.answer||"").slice(0,2600),
      source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
    });
-   aiChatTurns=aiChatTurns.slice(-3);
+   // Preserve the original topic/date plus the two latest turns.
+   if(aiChatTurns.length>3){
+     aiChatTurns=[aiChatTurns[0],...aiChatTurns.slice(-2)];
+   }
    $("aiAnswerForm").hidden=true;
    $("aiFollowupPanel").hidden=false;
    feedback.textContent="Answer ready. You can ask a follow-up or open a cited conversation.";
