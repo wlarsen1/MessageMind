@@ -140,15 +140,22 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 "query_embedding": vectors[0], "match_count": 6,
                 "contact_filter": contact or None
             }) or []
-            if hits:
+        except (ValueError, KeyError, TypeError) as e:
+            return safe_error("supabase_answer_search", e)
+
+        context = []
+        context_warning = False
+        if hits:
+            try:
                 context = rest("rpc/mm_answer_context", "POST", {
                     "p_guids": [r["guid"] for r in hits if r.get("guid")][:6],
                     "p_radius": 2
                 }) or []
-            else:
-                context = []
-        except (ValueError, KeyError, TypeError) as e:
-            return safe_error("supabase_retrieval", e)
+            except (ValueError, KeyError, TypeError):
+                # A failed expansion must not prevent grounding in the original hits.
+                # Do not log exception text: some upstream errors contain sensitive data.
+                app.logger.warning("message_context_unavailable")
+                context_warning = True
 
         if not hits:
             return jsonify(answer="I couldn't find relevant indexed messages for this question and filter.",
@@ -212,4 +219,5 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        insufficient_evidence=insufficient,
                        context_count=len(evidence),
                        indexed=indexed, total_messages=total,
+                       context_warning=context_warning,
                        disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
