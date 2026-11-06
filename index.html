@@ -13,7 +13,7 @@
 <div id="aiAnswerOutput" aria-live="polite"></div>
 <div id="aiFollowupPanel" hidden>
  <h3>Continue the conversation</h3>
- <p class="meta">Ask a follow-up such as “Where was that?” or “Who was going?”. The latest three questions, previous AI responses, and limited re-verified source messages may be sent to OpenAI when you approve each turn. Previous AI responses are treated as context, not evidence.</p>
+ <p class="meta">Ask a follow-up such as “Where was that?” or “Who was going?”. The original question and up to two recent follow-up turns, their AI responses, and limited re-verified source messages may be sent to OpenAI when you approve each turn. Previous AI responses are treated as context, not evidence.</p>
  <form id="aiFollowupForm">
   <label>Follow-up question<textarea id="aiFollowupQuestion" maxlength="500" required placeholder="What time did we decide?"></textarea></label>
   <div class="consent"><label><input id="aiFollowupConsent" type="checkbox"> I agree to send this follow-up, recent questions and answers, and relevant message excerpts to OpenAI. API charges may apply.</label></div>
