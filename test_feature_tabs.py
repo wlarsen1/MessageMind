@@ -17,7 +17,7 @@ REQUIRED={
     "keyword":("searchForm","keyword","contact","results"),
     "smart":("retrieveForm","retrieveQuestion","retrieveResults"),
     "semantic":("semanticCard","semanticSearchForm","semanticStatusButton","batchIndexStart"),
-    "legacy":("askForm","askConsent","askKeyword","answer"),
+    "legacy":("askForm","question","askKeyword","answer"),
     "insights":("insightsCard","insightsForm","insightsMonthly","advancedInsightsForm","advancedInsightsOutput"),
 }
 VOID_TAGS={"area","base","br","col","embed","hr","img","input","link","meta",
@@ -85,6 +85,29 @@ class FeatureTabTests(unittest.TestCase):
         self.assertFalse(duplicates,duplicates)
         self.assertIn('id="featureTabs" role="tablist"',self.html)
         self.assertIn('id="status" role="status" aria-live="polite"',self.html)
+
+    def test_ai_searches_need_no_consent_checkbox(self):
+        # Search and AI invocation are the deliberate user action.
+        checkbox_ids={
+            "aiAnswerConsent","aiFollowupConsent","semanticConsent",
+            "askConsent","indexConsent"
+        }
+        self.assertTrue(checkbox_ids.isdisjoint(self.parser.ids))
+        self.assertNotIn("I agree to send",self.html)
+        self.assertNotIn("Ask about plans, decisions, or past conversations.",self.html)
+        self.assertIn("AI answers may send your question",self.html)
+        self.assertIn("Indexing sends selected private message texts",self.html)
+        for obsolete in checkbox_ids:
+            self.assertNotIn(obsolete,self.js)
+        # Explicit clicks submit to the existing server endpoints with a
+        # consent flag, while backend guards remain intact.
+        self.assertIn('api("/api/assistant/answer"',self.js)
+        self.assertIn('api("/api/semantic/search"',self.js)
+        self.assertIn('api("/api/semantic/index"',self.js)
+        self.assertIn('api("/api/ask"',self.js)
+        self.assertGreaterEqual(self.js.count("consent:true"),5)
+        # A larger, irreversible indexing batch still requires confirmation.
+        self.assertIn('confirm("Send up to "',self.js)
 
     def test_tab_switching_does_not_reset_forms(self):
         start=self.js.index("function showFeatureTab(")
