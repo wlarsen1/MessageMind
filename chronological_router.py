@@ -32,7 +32,13 @@ def route(question):
     return "unsupported_latest"
 
 def explicit_name(question):
-    """Only extract a clearly named person in simple last-message wording."""
+    """Extract an explicit name, including from a quoted natural-language question.
+
+    Browsers and speech-to-text may wrap the whole query in straight or
+    typographic quotation marks. Strip ONLY those outer wrappers, never
+    internal punctuation that might belong to a contact's actual name.
+    """
+    question = question.strip().strip(' \\t\\r\\n"“”‘’\u2019')
     matched=_FROM.search(question)
     if matched:
         text=matched.group(1).strip(" .?!")
