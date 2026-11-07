@@ -43,6 +43,43 @@
     <div id="insightsWords"></div>
    </section>
   </div>
+  <section class="insights-subsection insights-advanced" id="advancedInsightsSection">
+   <h3>Advanced Texting Insights</h3>
+   <p class="meta">Explore your busiest hours and days, estimated response times and who tends to start a new texting session. Counts are computed from stored timestamps, not AI guesses.</p>
+   <form id="advancedInsightsForm">
+    <div class="insights-filter-grid">
+     <label>Compare contact A (optional)<input id="advancedCompareA" maxlength="100" placeholder="Lydia"></label>
+     <label>Compare contact B (optional)<input id="advancedCompareB" maxlength="100" placeholder="Adrian"></label>
+    </div>
+    <p class="meta">Both comparison names are required to compare. Comparison counts use the date range above but search all chats independently of the main contact filter. Text matches may include group chats.</p>
+    <button id="advancedInsightsLoad" type="submit">Load advanced insights</button>
+   </form>
+   <div id="advancedInsightsStatus" role="status" aria-live="polite"></div>
+   <div id="advancedInsightsOutput" hidden>
+     <div id="advancedInsightsKpis" class="insights-kpis" aria-label="Response time and initiation estimates"></div>
+     <p class="meta">Response times are estimates from a received→sent or sent→received switch within 6 hours in the same stored conversation. This does not confirm an actual reply; groups and missing messages can affect results. The median is usually more useful than the average.</p>
+     <div class="insights-two-col">
+      <section class="insights-subsection">
+       <h4>Messages by hour</h4>
+       <div id="advancedHourly" class="insights-ranks" aria-label="Local hour of day counts"></div>
+      </section>
+      <section class="insights-subsection">
+       <h4>Messages by day</h4>
+       <div id="advancedWeekdays" class="insights-ranks" aria-label="Day of week counts"></div>
+      </section>
+     </div>
+     <section class="insights-subsection">
+       <h4>Who starts texting sessions?</h4>
+       <p class="meta">Approximate: a new session is counted after more than 12 hours without a message in that stored conversation. The first visible message in each selected date range is excluded, and group chats may include many people.</p>
+       <div id="advancedStarts"></div>
+       <div id="advancedStartChats"></div>
+     </section>
+     <section class="insights-subsection">
+       <h4>Compare contacts</h4>
+       <div id="advancedComparisons"></div>
+     </section>
+   </div>
+  </section>
   <p class="meta">All totals reflect your synchronized Supabase database, not necessarily every iMessage on every device. Month labels use your browser's timezone.</p>
  </div>
 </section><section class="card" id="aiAssistantCard">
