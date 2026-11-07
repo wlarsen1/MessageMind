@@ -79,9 +79,42 @@ def register_insights(app,allowed,rest):
         required=("total","sent","received","monthly","top_chats","top_words_all","top_words_meaningful")
         if any(key not in data for key in required):
             return jsonify(error="Incomplete insights response; verify SQL function."),503
-        return jsonify(**data,filters={
-            "contact":filters["p_contact"] or "",
-            "start_date":request.json.get("start_date") or "",
-            "end_date":request.json.get("end_date") or "",
-            "timezone":filters["p_timezone"]
-        })
+        try:
+            # Explicitly return only expected aggregate fields, never arbitrary
+            # database payload keys, GUIDs, or raw message bodies.
+            result={
+                "total":max(0,int(data["total"])),
+                "sent":max(0,int(data["sent"])),
+                "received":max(0,int(data["received"])),
+                "first_message":data.get("first_message"),
+                "last_message":data.get("last_message"),
+                "monthly":[{
+                    "month":str(row["month"])[:7],
+                    "total":max(0,int(row["total"])),
+                    "sent":max(0,int(row["sent"])),
+                    "received":max(0,int(row["received"]))
+                } for row in data["monthly"][:240]],
+                "top_chats":[{
+                    "label":str(row["label"])[:160],
+                    "total":max(0,int(row["total"])),
+                    "sent":max(0,int(row["sent"])),
+                    "received":max(0,int(row["received"]))
+                } for row in data["top_chats"][:12]],
+                "top_words_all":[{
+                    "word":str(row["word"])[:32],
+                    "count":max(0,int(row["count"]))
+                } for row in data["top_words_all"][:15]],
+                "top_words_meaningful":[{
+                    "word":str(row["word"])[:32],
+                    "count":max(0,int(row["count"]))
+                } for row in data["top_words_meaningful"][:15]],
+                "filters":{
+                    "contact":filters["p_contact"] or "",
+                    "start_date":request.json.get("start_date") or "",
+                    "end_date":request.json.get("end_date") or "",
+                    "timezone":filters["p_timezone"]
+                }
+            }
+        except (TypeError,ValueError,KeyError,AttributeError):
+            return jsonify(error="Invalid insights response; verify SQL function."),503
+        return jsonify(**result)
