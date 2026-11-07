@@ -38,7 +38,7 @@ def explicit_name(question):
     typographic quotation marks. Strip ONLY those outer wrappers, never
     internal punctuation that might belong to a contact's actual name.
     """
-    question = question.strip().strip('"“”‘’').strip()
+    question = question.strip().strip("\"'“”‘’").strip()
     matched=_FROM.search(question)
     if matched:
         text=matched.group(1).strip(" .?!")
