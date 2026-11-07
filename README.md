@@ -761,3 +761,67 @@ months may not appear in this first version.
 This covers owner authorization, input validation, daylight-saving
 boundary conversions, empty results, missing SQL migration and
 defense against accidentally returning raw message text.
+
+## Stage 2: Advanced Texting Insights (November 2026)
+
+**Setup:** In Supabase SQL Editor, run `insights_advanced_schema.sql`.
+The Stage 1 `insights_schema.sql` function should already be installed.
+Then deploy the latest commit on Render and refresh MessageMind. No new
+OpenAI API key, Mac sync changes, embeddings, or permissions are needed.
+The migration is a read-only, service-role-only RPC, and neither SQL
+nor the dashboard sends messages to OpenAI.
+
+Under **Message Insights → Advanced Texting Insights**, select the main
+dashboard's optional date range and contact filter and click **Load
+advanced insights**. The advanced section loads *on demand*, separately
+from the original dashboard, so the existing summary remains usable if
+the advanced computation takes longer. Select two comparison names
+(optional) to view side-by-side sent/received counts and estimated
+response delays for each; comparison counts use the same date range,
+but search all chats independently of the main contact filter.
+
+**Definitions and limitations:**
+- **Busiest hour/day:** Count all synced messages by local hour (0–23)
+  and local weekday (Monday–Sunday), using the validated IANA timezone.
+  These counts include sent and received messages.
+- **Your estimated reply delay:** Time from a **Received** message to the
+  next **Sent** message in the same stored conversation label, only if
+  greater than zero and no more than **six hours** apart.
+  **Others' estimated reply delay** is the reverse **Sent → Received**
+  switch. We show mean and median, plus sample counts. No samples means
+  *not enough data*, never zero minutes. Multiple consecutive messages
+  in one direction are treated as one turn; messages in groups may come
+  from different people and can distort results.
+- **Who started texting:** A new candidate "session" begins after
+  **more than twelve hours** without another message in the same
+  stored conversation label; the first observed message is attributed
+  to Sent or Received. The first row in each selected date range has
+  no prior row and is deliberately excluded. This does **not** prove
+  who initiated a real conversation or relationship.
+- **Top session conversations:** Number of these >12-hour gaps grouped
+  by the stored conversation label, which may be reused or represent a
+  group chat, not a unique canonical person.
+- **Contact comparison:** Two independent text matches against stored
+  conversation, contact or sender labels. The same group chat can
+  appear in both comparisons. Results are not guaranteed to identify
+  unique people and should not be used to make personal judgments.
+
+All calculations run on the synced database, never from a small AI
+retrieval sample. The API returns only counts, bounded labels, and
+aggregate timings, not message bodies, GUIDs, or message-by-message
+reply pairs. Only the existing authenticated owner can call it. The
+server validates parameters and strips unrecognized fields before
+returning a response. No automatic background scanning is introduced.
+Closing the browser clears the dashboard; sign-out actively clears
+the in-tab state.
+
+**Performance:** Two optional comparison labels increase database
+work. On very large histories, use a shorter date range if the query
+takes too long. Neither Stage 1 nor Stage 2 creates persistent
+statistics tables or modifies message records.
+
+**Tests:** `python -m unittest -v test_insights_api.py
+test_insights_advanced.py`; the GitHub Actions workflow runs both.
+The tests use only synthetic data and do not validate the SQL against
+the real Supabase instance, so check the live dashboard after running
+the migration.
