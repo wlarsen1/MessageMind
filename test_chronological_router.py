@@ -115,6 +115,32 @@ class ChronologicalTests(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.get_json())
         self.assertEqual(response.get_json()["sources"][0]["guid"],"june-new")
 
+    def test_selected_sender_only_from_verified_choices(self):
+        app=Flask("contact-selection")
+        def rest(path,method="GET",data=None):
+            if path=="rpc/mm_last_received_candidates":
+                return [NEW,dict(NEW,guid="other",sender="+15550009999",
+                                 identity_key="+15550009999")]
+            if path=="rpc/mm_last_received_by_candidate":
+                self.assertEqual(data["p_candidate_guid"],"june-new")
+                return [NEW]
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":5,"total_messages":5}
+            raise AssertionError(path)
+        def forbidden(*args,**kwargs):
+            raise AssertionError("Selection must not call OpenAI")
+        register_answer(app,lambda:True,rest,forbidden,forbidden,forbidden)
+        client=app.test_client()
+        payload={"question":"What was the last message from Adrian?",
+                 "consent":True,"selected_sender_guid":"june-new"}
+        yes=client.post("/api/assistant/answer",json=payload)
+        self.assertEqual(yes.status_code,200,yes.get_json())
+        self.assertEqual(yes.get_json()["sources"][0]["guid"],"june-new")
+        no=client.post("/api/assistant/answer",json=dict(payload,selected_sender_guid="wrong-guid"))
+        self.assertEqual(no.status_code,200,no.get_json())
+        self.assertTrue(no.get_json()["insufficient_evidence"])
+        self.assertEqual(no.get_json()["sources"],[])
+
     def test_no_contact_is_clarification_not_guess(self):
         app=Flask("need-contact")
         def rest(path,method,data):
@@ -147,7 +173,8 @@ class ChronologicalTests(unittest.TestCase):
         self.assertEqual(r.status_code,200,r.get_json())
         self.assertTrue(r.get_json()["insufficient_evidence"])
         self.assertEqual(r.get_json()["sources"],[])
-        self.assertIn("More than one sender",r.get_json()["answer"])
+        self.assertIn("several matching sender",r.get_json()["answer"])
+        self.assertEqual(len(r.get_json()["contact_choices"]),2)
 
 if __name__=="__main__":
     unittest.main()
