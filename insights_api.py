@@ -118,3 +118,105 @@ def register_insights(app,allowed,rest):
         except (TypeError,ValueError,KeyError,AttributeError):
             return jsonify(error="Invalid insights response; verify SQL function."),503
         return jsonify(**result)
+
+    @app.post("/api/insights/advanced")
+    def advanced_message_insights():
+        if not allowed():
+            return jsonify(error="Unauthorized"),401
+        payload=request.get_json(silent=True)
+        try:
+            filters=parse_filters(payload)
+            def compare_name(field):
+                name=payload.get(field,"")
+                if not isinstance(name,str) or len(name)>100 or any(ord(ch)<32 for ch in name):
+                    raise ValueError("Comparison contacts must be at most 100 characters")
+                return name.strip()
+            a=compare_name("compare_a")
+            b=compare_name("compare_b")
+            if bool(a) != bool(b):
+                raise ValueError("Enter both comparison contacts, or leave both blank")
+            if a and a.casefold()==b.casefold():
+                raise ValueError("Choose two different contact filters")
+        except (ValueError,OverflowError) as exc:
+            return jsonify(error=str(exc)),400
+
+        args=dict(filters,p_compare_a=a or None,p_compare_b=b or None)
+        try:
+            data=rest("rpc/mm_insights_advanced","POST",args)
+        except (ValueError,TypeError,KeyError) as exc:
+            code=re.search(r"Upstream request failed: (\\d{3})",str(exc))
+            current_app.logger.warning("advanced_insights_rpc_failed upstream_http=%s",
+                code.group(1) if code else "unknown")
+            return jsonify(error="Advanced insights unavailable. Run insights_advanced_schema.sql in Supabase SQL Editor, then refresh."),503
+
+        def count(n):
+            return max(0,int(n))
+        def minutes(n):
+            return None if n is None else max(0,round(float(n),1))
+        try:
+            if not isinstance(data,dict):
+                raise TypeError("Expected aggregate JSON")
+            response=data["response_times"]
+            starts=data["conversation_starts"]
+            hourly=data["hourly"]
+            weekdays=data["weekdays"]
+            chats=data["top_initiated_chats"]
+            comparisons=data["comparisons"]
+            if not (isinstance(hourly,list) and len(hourly)==24 and
+                    isinstance(weekdays,list) and len(weekdays)==7 and
+                    isinstance(chats,list) and isinstance(comparisons,list) and
+                    isinstance(response,dict) and isinstance(starts,dict)):
+                raise TypeError("Missing aggregate data")
+            # Allowlist response so private rows cannot leak via an
+            # unexpected Supabase function change.
+            result={
+                "method":"direction_switch_estimates_v1",
+                "reply_window_hours":6,"conversation_gap_hours":12,
+                "hourly":[{
+                    "hour":int(row["hour"]),"total":count(row["total"])
+                } for row in hourly],
+                "weekdays":[{
+                    "day":int(row["day"]),"total":count(row["total"])
+                } for row in weekdays],
+                "response_times":{
+                    "my_samples":count(response["my_samples"]),
+                    "their_samples":count(response["their_samples"]),
+                    "my_avg_minutes":minutes(response["my_avg_minutes"]),
+                    "their_avg_minutes":minutes(response["their_avg_minutes"]),
+                    "my_median_minutes":minutes(response["my_median_minutes"]),
+                    "their_median_minutes":minutes(response["their_median_minutes"])
+                },
+                "conversation_starts":{
+                    "by_me":count(starts["by_me"]),
+                    "by_others":count(starts["by_others"])
+                },
+                "top_initiated_chats":[{
+                    "label":str(row["label"])[:160],
+                    "by_me":count(row["by_me"]),
+                    "by_others":count(row["by_others"]),
+                    "total":count(row["total"])
+                } for row in chats[:10]],
+                "comparisons":[{
+                    "slot":str(row["slot"])[:1],
+                    "label":str(row["label"])[:100],
+                    "total":count(row["total"]),
+                    "sent":count(row["sent"]),
+                    "received":count(row["received"]),
+                    "my_avg_minutes":minutes(row["my_avg_minutes"]),
+                    "my_median_minutes":minutes(row["my_median_minutes"]),
+                    "my_samples":count(row["my_samples"])
+                } for row in comparisons[:2]],
+                "filters":{
+                    "contact":filters["p_contact"] or "",
+                    "start_date":payload.get("start_date") or "",
+                    "end_date":payload.get("end_date") or "",
+                    "timezone":filters["p_timezone"],
+                    "compare_a":a,"compare_b":b
+                }
+            }
+            if ([row["hour"] for row in result["hourly"]] != list(range(24))
+                or [row["day"] for row in result["weekdays"]] != list(range(1,8))):
+                raise ValueError("Unexpected activity buckets")
+        except (TypeError,ValueError,KeyError,AttributeError,OverflowError):
+            return jsonify(error="Invalid advanced insights response; verify SQL function."),503
+        return jsonify(**result)
