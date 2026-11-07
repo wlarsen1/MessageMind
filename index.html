@@ -1,4 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"><title>MessageMind</title></head><body><main><header><h1>MessageMind</h1><span>Private cloud beta</span></header><section id="loginPanel" class="card"><h2>Sign in</h2><form id="loginForm"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form></section><section id="appPanel" hidden><div class="toolbar"><button id="logout" class="secondary">Sign out</button><span>Private message search</span></div><section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button>Search</button></form><div id="results"></div></section><section class="card"><h2>Smart search preview</h2><p>Find potentially relevant messages using words from a question. No AI provider receives your messages.</p><form id="retrieveForm"><label>Search in everyday language<input id="retrieveQuestion" placeholder="What did we say about golfing Saturday?" required maxlength="400"></label><label>Contact name or number (optional)<input id="retrieveContact" placeholder="Optional"></label><button>Find messages</button></form><div id="retrieveResults"></div></section><section class="card" id="aiAssistantCard">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"><title>MessageMind</title></head><body><main><header><h1>MessageMind</h1><span>Private cloud beta</span></header><section id="loginPanel" class="card"><h2>Sign in</h2><form id="loginForm"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form></section><section id="appPanel" hidden><div class="toolbar"><button id="logout" class="secondary">Sign out</button><span>Private message search</span></div><section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button>Search</button></form><div id="results"></div></section><section class="card"><h2>Smart search preview</h2><p>Find potentially relevant messages using words from a question. No AI provider receives your messages.</p><form id="retrieveForm"><label>Search in everyday language<input id="retrieveQuestion" placeholder="What did we say about golfing Saturday?" required maxlength="400"></label><label>Contact name or number (optional)<input id="retrieveContact" placeholder="Optional"></label><button>Find messages</button></form><div id="retrieveResults"></div></section><section class="card" id="insightsCard">
+ <h2>📊 Message Insights</h2>
+ <p class="meta">Explore statistics calculated directly from your synchronized messages. No messages are sent to OpenAI.</p>
+ <form id="insightsForm">
+  <div class="insights-filter-grid">
+   <label>Year (optional)<select id="insightsYear"><option value="">All years / custom dates</option></select></label>
+   <label>Start date<input id="insightsStart" type="date"></label>
+   <label>End date (inclusive)<input id="insightsEnd" type="date"></label>
+   <label>Contact or conversation contains<input id="insightsContact" maxlength="100" placeholder="All contacts"></label>
+  </div>
+  <div class="insights-actions">
+   <button id="insightsLoad" type="submit">Load statistics</button>
+   <button id="insightsAllTime" type="button" class="secondary">All time</button>
+   <button id="insightsThisYear" type="button" class="secondary">This year</button>
+  </div>
+ </form>
+ <div id="insightsStatus" role="status" aria-live="polite">Choose filters and click Load statistics.</div>
+ <div id="insightsDashboard" hidden>
+  <p id="insightsScope" class="meta"></p>
+  <div id="insightsKpis" class="insights-kpis" aria-label="Message totals"></div>
+  <section class="insights-subsection">
+   <div class="insights-subsection-head">
+    <h3>Message activity by month</h3>
+    <label>Show <select id="insightsSeries">
+     <option value="total">All messages</option>
+     <option value="sent">Sent</option>
+     <option value="received">Received</option>
+    </select></label>
+   </div>
+   <p class="meta">Click a month to filter the whole dashboard to that month.</p>
+   <div id="insightsMonthly" class="insights-monthly" aria-label="Monthly message counts"></div>
+  </section>
+  <div class="insights-two-col">
+   <section class="insights-subsection">
+    <h3>Top conversations</h3>
+    <p class="meta">Includes group chats and stored contact labels. Names may not uniquely identify a chat.</p>
+    <div id="insightsTopChats"></div>
+   </section>
+   <section class="insights-subsection">
+    <h3>Your most-used words</h3>
+    <p class="meta">Counts words in sent messages only. Apostrophes are removed; numbers and emoji are excluded.</p>
+    <label class="insights-toggle"><input id="insightsMeaningful" type="checkbox"> Hide common words (the, and, etc.)</label>
+    <div id="insightsWords"></div>
+   </section>
+  </div>
+  <p class="meta">All totals reflect your synchronized Supabase database, not necessarily every iMessage on every device. Month labels use your browser's timezone.</p>
+ </div>
+</section><section class="card" id="aiAssistantCard">
 <h2>Ask MessageMind ✨</h2>
 <p>Ask about plans, decisions, or past conversations. Most questions use hybrid search and nearby messages. Questions like “What was the last message I received from Adrian?” use an exact chronological database lookup rather than relevance ranking.</p>
 <form id="aiAnswerForm">
