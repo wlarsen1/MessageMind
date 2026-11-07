@@ -94,12 +94,12 @@ start_chat as (
   from starts group by chat_label
 ),
 hourly as (
-  select extract(hour from ("timestamp" at time zone p_timezone))::int hour,
+  select extract(hour from ("timestamp" at time zone p_timezone))::int as hour_of_day,
          count(*)::bigint total
   from scoped group by 1
 ),
 weekdays as (
-  select extract(isodow from ("timestamp" at time zone p_timezone))::int day,
+  select extract(isodow from ("timestamp" at time zone p_timezone))::int as day_of_week,
          count(*)::bigint total
   from scoped group by 1
 ),
@@ -154,16 +154,16 @@ select jsonb_build_object(
   'reply_window_hours',6,
   'conversation_gap_hours',12,
   'hourly',coalesce((
-    select jsonb_agg(jsonb_build_object('hour',h.hour,'total',coalesce(v.total,0))
-                     order by h.hour)
-    from generate_series(0,23) h(hour)
-    left join hourly v on v.hour=h.hour
+    select jsonb_agg(jsonb_build_object('hour',h.hour_of_day,'total',coalesce(v.total,0))
+                     order by h.hour_of_day)
+    from generate_series(0,23) as h(hour_of_day)
+    left join hourly v on v.hour_of_day=h.hour_of_day
   ),'[]'::jsonb),
   'weekdays',coalesce((
-    select jsonb_agg(jsonb_build_object('day',d.day,'total',coalesce(v.total,0))
-                     order by d.day)
-    from generate_series(1,7) d(day)
-    left join weekdays v on v.day=d.day
+    select jsonb_agg(jsonb_build_object('day',d.day_of_week,'total',coalesce(v.total,0))
+                     order by d.day_of_week)
+    from generate_series(1,7) as d(day_of_week)
+    left join weekdays v on v.day_of_week=d.day_of_week
   ),'[]'::jsonb),
   'response_times',(select to_jsonb(r) from reply_totals r),
   'conversation_starts',(select to_jsonb(t) from start_totals t),
