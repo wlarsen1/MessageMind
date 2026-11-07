@@ -9,10 +9,10 @@
 
 <form id="aiAnswerForm">
 <label>Your question<textarea id="aiAnswerQuestion" maxlength="500" required placeholder="What did we decide about dinner on Saturday?"></textarea></label>
-<label>Contact or conversation (optional)<input id="aiAnswerContact" maxlength="100" placeholder="Lydia"></label>
 
-<button id="aiAnswerButton" type="submit">Ask MessageMind</button>
-<p class="meta provider-note">AI answers may send your question and relevant message excerpts to OpenAI. API charges may apply.</p>
+
+<button id="aiAnswerButton" type="submit" class="ask-primary-button">Ask MessageMind</button>
+
 </form>
 
 <div id="aiAnswerStatus" role="status" aria-live="polite"></div>
@@ -128,6 +128,10 @@
  <section class="card" id="settingsCard">
   <h2>⚙️ Settings</h2>
   <p class="meta">Manage indexing and optional diagnostic tools. Your AI searches and texting statistics remain available in the main tabs.</p>
+  <details class="tool-drawer" id="privacyNoticeDrawer">
+    <summary>Privacy &amp; API use</summary>
+    <p class="meta">AI questions and relevant message excerpts may be sent to OpenAI to generate answers. API charges may apply. Exact chronological lookups do not send new message texts to OpenAI.</p>
+  </details>
   <div class="settings-sync-note">
    <h3>iMessage synchronization</h3>
    <p>Your Mac handles automatic message synchronization independently of this website. To verify that its scheduled job is running, open Terminal in your MessageMind folder and run <code>python3 setup_auto_sync.py status</code>.</p>
