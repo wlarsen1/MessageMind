@@ -38,7 +38,7 @@ class InsightsTests(unittest.TestCase):
             {"timezone":77},
             {"contact":12},
             {"contact":"a"*101},
-            {"contact":"bad\\ncontact"},
+            {"contact":"bad"+chr(10)+"contact"},
         ]:
             r=app.test_client().post("/api/insights",json=body)
             self.assertEqual(r.status_code,400,(body,r.get_json()))
