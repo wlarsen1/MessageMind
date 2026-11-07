@@ -172,10 +172,24 @@ function displayAIAnswer(r,question,turnNumber){
    }
  }
  output.append(answer);
+ if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
+   const picker=node("section","","contact-choice-picker");
+   picker.append(node("h4","Which contact did you mean?"));
+   for(const choice of r.contact_choices){
+     const b=node("button","","secondary");
+     b.type="button";
+     b.textContent=(choice.label||"Unknown")+
+        (choice.sender?" · "+choice.sender:"")+
+        (choice.latest_timestamp?" · latest "+displayTime(choice.latest_timestamp):"");
+     b.addEventListener("click",()=>chooseChronologicalSender(choice.candidate_guid));
+     picker.append(b);
+   }
+   output.append(picker);
+ }
  if(r.retrieval_mode==="chronological"){
    output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
-   if(r.insufficient_evidence){
-     output.append(node("p","If the contact was ambiguous, start a new conversation and specify the full name, phone number, or email in the Contact field.","meta"));
+   if(r.insufficient_evidence&&!r.contact_choices?.length){
+     output.append(node("p","Specify a contact if the person cannot be resolved from conversation context.","meta"));
    }
  }else{
    const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
@@ -219,6 +233,36 @@ function displayAIAnswer(r,question,turnNumber){
  }
 }
 
+async function chooseChronologicalSender(candidateGuid){
+ if(aiQuestionInFlight||!aiChatTurns.length)return;
+ const q=aiChatTurns[aiChatTurns.length-1].question;
+ const history=aiChatTurns.slice(0,-1);
+ const version=aiChatEpoch;
+ aiQuestionInFlight=true;
+ const status=$("aiAnswerStatus");
+ status.textContent="Checking the newest message from the selected sender…";
+ try{
+   const r=await api("/api/assistant/answer",{
+     method:"POST",
+     body:JSON.stringify({
+       question:q,contact:aiChatContact,history,consent:true,
+       selected_sender_guid:candidateGuid,
+       timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
+     })
+   });
+   if(version!==aiChatEpoch)return;
+   displayAIAnswer(r,q,aiTurnNumber);
+   aiChatTurns[aiChatTurns.length-1]={
+     question:q,answer:String(r.answer||"").slice(0,2600),
+     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
+   };
+   status.textContent="Answer ready. The selected sender was verified in Supabase.";
+ }catch(err){
+   if(version===aiChatEpoch)status.textContent="Could not verify contact: "+err.message;
+ }finally{
+   aiQuestionInFlight=false;
+ }
+}
 async function submitAIChatTurn(isFollowup){
  if(aiQuestionInFlight)return;
  const consentBox=$(isFollowup?"aiFollowupConsent":"aiAnswerConsent");
