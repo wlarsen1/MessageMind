@@ -117,3 +117,20 @@ button:disabled{opacity:.55;cursor:wait}
  .insights-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
  .insights-actions button{flex:1 1 140px}
 }
+
+
+/* Advanced Message Insights */
+.insights-advanced{margin-top:24px;border-color:#5275a1}
+.insights-advanced > h3{font-size:20px}
+.insights-advanced h4{font-size:16px;margin:0 0 12px}
+.insights-advanced #advancedInsightsStatus{margin:14px 0;color:#c5dcff;
+  font-size:13px;min-height:20px;line-height:1.55}
+.insights-advanced .insights-subsection{padding:14px;border-color:#2d4260}
+.insights-advanced .insights-ranks{max-height:780px;overflow-y:auto}
+.insights-advanced .insights-rank-row{margin:9px 0}
+.insights-compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.insights-compare-card{border-radius:12px;border:1px solid #3c5980;
+ background:#162944;padding:14px;overflow-wrap:anywhere}
+.insights-compare-card h5{font-size:16px;color:#eff6ff;margin:0 0 12px}
+.insights-compare-card p{font-size:13px;color:#c9dbf2;margin:8px 0}
+@media(max-width:680px){.insights-compare-grid{grid-template-columns:1fr}}
