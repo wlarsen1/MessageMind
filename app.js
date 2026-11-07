@@ -777,9 +777,21 @@ $("advancedInsightsForm").onsubmit=e=>{
  * Only the selected TAB NAME is stored in sessionStorage, never message
  * content, question text, results or statistics.
  */
-const featureNames=["ask","keyword","smart","semantic","legacy","insights"];
+const featureNames=["ask","insights","settings"];
 const featureTabNav=$("featureTabs");
 function showFeatureTab(name,{remember=true,focus=false,scroll=false}={}){
+ // Migrate saved tabs from the older six-tab layout to the closest
+ // discoverable tool without carrying over search text or private content.
+ if(name==="keyword"){
+  $("advancedSearchDrawer").open=true;
+  name="ask";
+ }else if(name==="semantic"){
+  $("indexingToolsDrawer").open=true;
+  name="settings";
+ }else if(name==="smart"||name==="legacy"){
+  $("legacyToolsDrawer").open=true;
+  name="settings";
+ }
  if(!featureNames.includes(name))name="ask";
  for(const key of featureNames){
   const selected=key===name;
@@ -833,6 +845,9 @@ function resetFeatureTabs(){
  }
  $("semanticProgress").value=0;
  $("semanticPercent").textContent="Progress will appear after checking status.";
+ $("advancedSearchDrawer").open=false;
+ $("legacyToolsDrawer").open=false;
+ $("indexingToolsDrawer").open=true;
  showFeatureTab("ask",{remember:false});
 }
-showFeatureTab(token?sessionStorage.getItem("mm_active_tab"):"ask",{remember:false});
+showFeatureTab(token?sessionStorage.getItem("mm_active_tab"):"ask",{remember:!!token});
