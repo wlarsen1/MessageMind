@@ -61,7 +61,7 @@ by_chat as (
   from scoped
   group by chat_label
 ),
-words as materialized (
+words as (
   select w.word
   from scoped s
   cross join lateral regexp_split_to_table(
@@ -70,7 +70,7 @@ words as materialized (
   ) as w(word)
   where s.direction='Sent' and length(w.word) between 1 and 32
 ),
-word_counts as (
+word_counts as materialized (
   select word, count(*)::bigint uses from words group by word
 )
 select jsonb_build_object(
