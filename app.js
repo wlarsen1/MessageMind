@@ -108,7 +108,6 @@ setInterval(()=>{if(token){updateSemanticStatus()}},60000);
 // A chat lives in the active browser tab only; no previous conversation
 // transcripts are stored in localStorage, sessionStorage, or Supabase.
 let aiChatTurns=[];
-let aiChatContact="";
 let aiTurnNumber=0;
 let aiQuestionInFlight=false;
 let aiChatEpoch=0;
@@ -116,7 +115,6 @@ let aiChatEpoch=0;
 function clearAIChat(){
  aiChatEpoch++;
  aiChatTurns=[];
- aiChatContact="";
  aiTurnNumber=0;
  $("aiChatHistory").replaceChildren();
  $("aiAnswerOutput").replaceChildren();
@@ -124,7 +122,6 @@ function clearAIChat(){
  $("aiAnswerForm").hidden=false;
  $("aiFollowupPanel").hidden=true;
  $("aiAnswerQuestion").value="";
- $("aiAnswerContact").disabled=false;
  $("aiFollowupQuestion").value="";
 }
 
@@ -238,7 +235,7 @@ async function chooseChronologicalSender(candidateGuid){
    const r=await api("/api/assistant/answer",{
      method:"POST",
      body:JSON.stringify({
-       question:q,contact:aiChatContact,history,consent:true,
+       question:q,contact:"",history,consent:true,
        selected_sender_guid:candidateGuid,
        timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
      })
@@ -266,10 +263,12 @@ async function submitAIChatTurn(isFollowup){
    feedback.textContent="Enter a question of at least three characters.";
    return;
  }
- const contact=isFollowup?aiChatContact:$("aiAnswerContact").value.trim();
  const requestEpoch=aiChatEpoch;
  aiQuestionInFlight=true;
  button.disabled=true;
+ const originalButtonText=button.textContent;
+ button.textContent=isFollowup?"Searching…":"Thinking…";
+ button.setAttribute("aria-busy","true");
  feedback.textContent=isFollowup?"Retrieving evidence for your follow-up…":
    "Finding relevant messages and generating an answer…";
  try{
@@ -277,7 +276,7 @@ async function submitAIChatTurn(isFollowup){
    const r=await api("/api/assistant/answer",{
      method:"POST",
      body:JSON.stringify({
-       question:q,contact,timezone,consent:true,
+       question:q,contact:"",timezone,consent:true,
        history:isFollowup?aiChatTurns.slice(-3):[]
      })
    });
@@ -294,8 +293,6 @@ async function submitAIChatTurn(isFollowup){
    }else{
      $("aiChatHistory").replaceChildren();
      aiChatTurns=[];
-     aiChatContact=contact;
-     $("aiAnswerContact").disabled=true;
    }
    aiTurnNumber++;
    displayAIAnswer(r,q,aiTurnNumber);
@@ -317,6 +314,8 @@ async function submitAIChatTurn(isFollowup){
  }finally{
    aiQuestionInFlight=false;
    button.disabled=false;
+   button.textContent=originalButtonText;
+   button.removeAttribute("aria-busy");
  }
 }
 $("aiAnswerForm").onsubmit=async e=>{
