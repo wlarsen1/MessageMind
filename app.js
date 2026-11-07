@@ -165,15 +165,20 @@ function displayAIAnswer(r,question,turnNumber){
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
    const picker=node("section","","contact-choice-picker");
    picker.append(node("h4","Which contact did you mean?"));
+   const choices=node("div","","contact-choice-list");
    for(const choice of r.contact_choices){
-     const b=node("button","","secondary");
+     const b=node("button","","secondary contact-choice-option");
      b.type="button";
-     b.textContent=(choice.label||"Unknown")+
-        (choice.sender?" · "+choice.sender:"")+
-        (choice.latest_timestamp?" · latest "+displayTime(choice.latest_timestamp):"");
+     b.append(node("span",choice.label||"Unknown contact","contact-choice-name"));
+     const details=[
+       choice.sender||"",
+       choice.latest_timestamp?"Latest message: "+displayTime(choice.latest_timestamp):""
+     ].filter(Boolean).join(" · ");
+     if(details)b.append(node("span",details,"contact-choice-details"));
      b.addEventListener("click",()=>chooseChronologicalSender(choice.candidate_guid));
-     picker.append(b);
+     choices.append(b);
    }
+   picker.append(choices);
    output.append(picker);
  }
  if(r.retrieval_mode==="chronological"){
