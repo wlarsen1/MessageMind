@@ -34,6 +34,10 @@ class ChronologicalTests(unittest.TestCase):
     def test_explicit_contact_parsing(self):
         self.assertEqual(explicit_name("What was the last message I received from Adrian?"),"Adrian")
         self.assertEqual(explicit_name("What was the last message I received from her?"),None)
+        # Regression: user copied/typewrapped their entire question in quotes.
+        self.assertEqual(explicit_name('"What was the last message I received from Adrian?"'),"Adrian")
+        self.assertEqual(explicit_name('“What was the last message I received from Adrian?”'),"Adrian")
+        self.assertEqual(explicit_name("'What was the last message I received from Adrian?'"),"Adrian")
         self.assertEqual(explicit_name("What's the last message John Doe sent me?"),"John Doe")
 
     def test_followup_source_verified_not_ai_answer_text(self):
@@ -74,7 +78,7 @@ class ChronologicalTests(unittest.TestCase):
             raise AssertionError("Chronological results must not invoke OpenAI")
         register_answer(app,lambda:True,rest,forbidden,forbidden,forbidden)
         response=app.test_client().post("/api/assistant/answer",json={
-            "question":"What was the last message I received from Adrian?",
+            "question":'"What was the last message I received from Adrian?"',
             "contact":"","consent":True,"timezone":"America/Denver"
         })
         self.assertEqual(response.status_code,200,response.get_json())
