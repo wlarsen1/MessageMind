@@ -1,4 +1,67 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"><title>MessageMind</title></head><body><main><header><h1>MessageMind</h1><span>Private cloud beta</span></header><section id="loginPanel" class="card"><h2>Sign in</h2><form id="loginForm"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form></section><section id="appPanel" hidden><div class="toolbar"><button id="logout" class="secondary">Sign out</button><span>Private message search</span></div><section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button>Search</button></form><div id="results"></div></section><section class="card"><h2>Smart search preview</h2><p>Find potentially relevant messages using words from a question. No AI provider receives your messages.</p><form id="retrieveForm"><label>Search in everyday language<input id="retrieveQuestion" placeholder="What did we say about golfing Saturday?" required maxlength="400"></label><label>Contact name or number (optional)<input id="retrieveContact" placeholder="Optional"></label><button>Find messages</button></form><div id="retrieveResults"></div></section><section class="card" id="insightsCard">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"><title>MessageMind</title></head><body><main><header><h1>MessageMind</h1><span>Private cloud beta</span></header><p id="status" role="status" aria-live="polite"></p><section id="loginPanel" class="card"><h2>Sign in</h2><form id="loginForm"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form></section><section id="appPanel" hidden><div class="toolbar"><button id="logout" class="secondary">Sign out</button><span>Private message search</span></div><nav class="feature-tabs" id="featureTabs" role="tablist" aria-label="MessageMind features">
+<button type="button" class="feature-tab" id="tab-ask" role="tab" aria-controls="panel-ask" aria-selected="true" tabindex="0">Ask AI</button>
+<button type="button" class="feature-tab" id="tab-keyword" role="tab" aria-controls="panel-keyword" aria-selected="false" tabindex="-1">Keyword Search</button>
+<button type="button" class="feature-tab" id="tab-smart" role="tab" aria-controls="panel-smart" aria-selected="false" tabindex="-1">Smart Search</button>
+<button type="button" class="feature-tab" id="tab-semantic" role="tab" aria-controls="panel-semantic" aria-selected="false" tabindex="-1">Semantic Search</button>
+<button type="button" class="feature-tab" id="tab-legacy" role="tab" aria-controls="panel-legacy" aria-selected="false" tabindex="-1">Legacy Ask AI</button>
+<button type="button" class="feature-tab" id="tab-insights" role="tab" aria-controls="panel-insights" aria-selected="false" tabindex="-1">Texting Insights</button>
+</nav>
+<div class="feature-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" tabindex="0">
+<section class="card" id="aiAssistantCard">
+<h2>Ask MessageMind ✨</h2>
+<p>Ask about plans, decisions, or past conversations. Most questions use hybrid search and nearby messages. Questions like “What was the last message I received from Adrian?” use an exact chronological database lookup rather than relevance ranking.</p>
+<form id="aiAnswerForm">
+<label>Your question<textarea id="aiAnswerQuestion" maxlength="500" required placeholder="What did we decide about dinner on Saturday?"></textarea></label>
+<label>Contact or conversation (optional)<input id="aiAnswerContact" maxlength="100" placeholder="Lydia"></label>
+<div class="consent"><label><input type="checkbox" id="aiAnswerConsent"> I agree to send my question plus a limited number of relevant message excerpts, surrounding texts, timestamps, and contact labels to OpenAI for an answer. API charges may apply.</label></div>
+<button id="aiAnswerButton" type="submit">Ask MessageMind</button>
+</form>
+<p class="meta">For exact latest-received lookups, enter a person (not a group name) in Contact if their identity is unclear. These lookups do not send additional message text to OpenAI. For other questions, answers may be incomplete while indexing continues. Whole-history statistics (such as your most-used word) are not supported yet.</p>
+<div id="aiAnswerStatus" role="status" aria-live="polite"></div>
+<div id="aiChatHistory" aria-label="Previous questions and answers"></div>
+<div id="aiAnswerOutput" aria-live="polite"></div>
+<div id="aiFollowupPanel" hidden>
+ <h3>Continue the conversation</h3>
+ <p class="meta">Ask a follow-up such as “Where was that?” or “Who was going?”. The original question and up to two recent follow-up turns, their AI responses, and limited re-verified source messages may be sent to OpenAI when you approve each turn. Previous AI responses are treated as context, not evidence.</p>
+ <form id="aiFollowupForm">
+  <label>Follow-up question<textarea id="aiFollowupQuestion" maxlength="500" required placeholder="What time did we decide?"></textarea></label>
+  <div class="consent"><label><input id="aiFollowupConsent" type="checkbox"> I agree to send this follow-up, recent questions and answers, and relevant message excerpts to OpenAI. API charges may apply.</label></div>
+  <button type="submit" id="aiFollowupButton">Send follow-up</button>
+ </form>
+ <button type="button" id="aiNewChatButton" class="secondary">New conversation</button>
+ <p class="meta">Follow-up history stays in this browser tab's memory and is cleared on refresh, sign-out, or New conversation.</p>
+</div>
+</section>
+</div>
+<div class="feature-panel" id="panel-keyword" role="tabpanel" aria-labelledby="tab-keyword" tabindex="0" hidden>
+<section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button>Search</button></form><div id="results"></div></section>
+</div>
+<div class="feature-panel" id="panel-smart" role="tabpanel" aria-labelledby="tab-smart" tabindex="0" hidden>
+<section class="card"><h2>Smart search preview</h2><p>Find potentially relevant messages using words from a question. No AI provider receives your messages.</p><form id="retrieveForm"><label>Search in everyday language<input id="retrieveQuestion" placeholder="What did we say about golfing Saturday?" required maxlength="400"></label><label>Contact name or number (optional)<input id="retrieveContact" placeholder="Optional"></label><button>Find messages</button></form><div id="retrieveResults"></div></section>
+</div>
+<div class="feature-panel" id="panel-semantic" role="tabpanel" aria-labelledby="tab-semantic" tabindex="0" hidden>
+<section class="card" id="semanticCard">
+<h2>Semantic search — pilot</h2>
+<p>Find related messages by meaning, even when the words differ. Setup is required first; only messages you choose to index can appear in these results.</p>
+<button id="semanticStatusButton" type="button" class="secondary">Check indexing status</button>
+<div id="semanticStatus" role="status"></div><progress id="semanticProgress" value="0" max="100" aria-label="Indexed messages progress"></progress><div id="semanticPercent" class="meta">Progress will appear after checking status.</div>
+<div class="consent"><label><input id="indexConsent" type="checkbox"> I agree to send the selected batch of message texts to OpenAI to create embeddings. API charges may apply.</label></div>
+<button id="semanticIndexButton" type="button">Index next 10 messages</button><div class="consent"><label>Batch indexing target <select id="batchIndexTarget"><option value="50">50 messages</option><option value="100">100 messages</option><option value="250">250 messages</option><option value="500">500 messages</option><option value="1000">1,000 messages</option></select></label></div><button id="batchIndexStart" type="button">Start batch indexing</button> <button id="batchIndexPause" type="button" class="secondary" disabled>Pause</button><div id="batchIndexProgress" role="status" aria-live="polite">Batch indexing is off. Keep this page open during indexing.</div>
+<hr>
+<form id="semanticSearchForm">
+<label>Your question<input id="semanticQuestion" placeholder="When did we decide to grab dinner?" required maxlength="400"></label>
+<div class="consent"><label><input id="semanticConsent" type="checkbox"> I agree to send my question to OpenAI to find related messages.</label></div>
+<button>Search by meaning</button>
+</form>
+<p class="meta">Search results are not AI-generated answers yet. Original messages and dates are shown below.</p>
+<div id="semanticResults"></div>
+</section>
+</div>
+<div class="feature-panel" id="panel-legacy" role="tabpanel" aria-labelledby="tab-legacy" tabindex="0" hidden>
+<section class="card"><h2>Legacy keyword-based Ask AI</h2><form id="askForm"><label>Question<textarea id="question" placeholder="What did we decide about golfing?"></textarea></label><label>Search keyword<input id="askKeyword" placeholder="golf"></label><div class="consent"><label><input type="checkbox" id="askConsent"> I agree to send relevant message excerpts and my question to OpenAI for an answer.</label></div><button>Ask</button></form><div id="answer"></div></section>
+</div>
+<div class="feature-panel" id="panel-insights" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
+<section class="card" id="insightsCard">
  <h2>📊 Message Insights</h2>
  <p class="meta">Explore statistics calculated directly from your synchronized messages. No messages are sent to OpenAI.</p>
  <form id="insightsForm">
@@ -82,46 +145,9 @@
   </section>
   <p class="meta">All totals reflect your synchronized Supabase database, not necessarily every iMessage on every device. Month labels use your browser's timezone.</p>
  </div>
-</section><section class="card" id="aiAssistantCard">
-<h2>Ask MessageMind ✨</h2>
-<p>Ask about plans, decisions, or past conversations. Most questions use hybrid search and nearby messages. Questions like “What was the last message I received from Adrian?” use an exact chronological database lookup rather than relevance ranking.</p>
-<form id="aiAnswerForm">
-<label>Your question<textarea id="aiAnswerQuestion" maxlength="500" required placeholder="What did we decide about dinner on Saturday?"></textarea></label>
-<label>Contact or conversation (optional)<input id="aiAnswerContact" maxlength="100" placeholder="Lydia"></label>
-<div class="consent"><label><input type="checkbox" id="aiAnswerConsent"> I agree to send my question plus a limited number of relevant message excerpts, surrounding texts, timestamps, and contact labels to OpenAI for an answer. API charges may apply.</label></div>
-<button id="aiAnswerButton" type="submit">Ask MessageMind</button>
-</form>
-<p class="meta">For exact latest-received lookups, enter a person (not a group name) in Contact if their identity is unclear. These lookups do not send additional message text to OpenAI. For other questions, answers may be incomplete while indexing continues. Whole-history statistics (such as your most-used word) are not supported yet.</p>
-<div id="aiAnswerStatus" role="status" aria-live="polite"></div>
-<div id="aiChatHistory" aria-label="Previous questions and answers"></div>
-<div id="aiAnswerOutput" aria-live="polite"></div>
-<div id="aiFollowupPanel" hidden>
- <h3>Continue the conversation</h3>
- <p class="meta">Ask a follow-up such as “Where was that?” or “Who was going?”. The original question and up to two recent follow-up turns, their AI responses, and limited re-verified source messages may be sent to OpenAI when you approve each turn. Previous AI responses are treated as context, not evidence.</p>
- <form id="aiFollowupForm">
-  <label>Follow-up question<textarea id="aiFollowupQuestion" maxlength="500" required placeholder="What time did we decide?"></textarea></label>
-  <div class="consent"><label><input id="aiFollowupConsent" type="checkbox"> I agree to send this follow-up, recent questions and answers, and relevant message excerpts to OpenAI. API charges may apply.</label></div>
-  <button type="submit" id="aiFollowupButton">Send follow-up</button>
- </form>
- <button type="button" id="aiNewChatButton" class="secondary">New conversation</button>
- <p class="meta">Follow-up history stays in this browser tab's memory and is cleared on refresh, sign-out, or New conversation.</p>
+</section>
 </div>
-</section><section class="card" id="semanticCard">
-<h2>Semantic search — pilot</h2>
-<p>Find related messages by meaning, even when the words differ. Setup is required first; only messages you choose to index can appear in these results.</p>
-<button id="semanticStatusButton" type="button" class="secondary">Check indexing status</button>
-<div id="semanticStatus" role="status"></div><progress id="semanticProgress" value="0" max="100" aria-label="Indexed messages progress"></progress><div id="semanticPercent" class="meta">Progress will appear after checking status.</div>
-<div class="consent"><label><input id="indexConsent" type="checkbox"> I agree to send the selected batch of message texts to OpenAI to create embeddings. API charges may apply.</label></div>
-<button id="semanticIndexButton" type="button">Index next 10 messages</button><div class="consent"><label>Batch indexing target <select id="batchIndexTarget"><option value="50">50 messages</option><option value="100">100 messages</option><option value="250">250 messages</option><option value="500">500 messages</option><option value="1000">1,000 messages</option></select></label></div><button id="batchIndexStart" type="button">Start batch indexing</button> <button id="batchIndexPause" type="button" class="secondary" disabled>Pause</button><div id="batchIndexProgress" role="status" aria-live="polite">Batch indexing is off. Keep this page open during indexing.</div>
-<hr>
-<form id="semanticSearchForm">
-<label>Your question<input id="semanticQuestion" placeholder="When did we decide to grab dinner?" required maxlength="400"></label>
-<div class="consent"><label><input id="semanticConsent" type="checkbox"> I agree to send my question to OpenAI to find related messages.</label></div>
-<button>Search by meaning</button>
-</form>
-<p class="meta">Search results are not AI-generated answers yet. Original messages and dates are shown below.</p>
-<div id="semanticResults"></div>
-</section><section class="card"><h2>Legacy keyword-based Ask AI</h2><form id="askForm"><label>Question<textarea id="question" placeholder="What did we decide about golfing?"></textarea></label><label>Search keyword<input id="askKeyword" placeholder="golf"></label><div class="consent"><label><input type="checkbox" id="askConsent"> I agree to send relevant message excerpts and my question to OpenAI for an answer.</label></div><button>Ask</button></form><div id="answer"></div></section></section><p id="status" role="status"></p></main>
+</section></main>
 <dialog id="conversationDialog" aria-labelledby="conversationTitle">
  <div class="conversation-shell">
   <div class="conversation-header">
