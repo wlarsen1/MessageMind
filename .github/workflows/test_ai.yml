@@ -21,6 +21,10 @@ on:
       - "conversation_viewer.py"
       - "test_conversation_viewer.py"
       - "cloud_server.py"
+      - "insights_api.py"
+      - "insights_schema.sql"
+      - "test_insights_api.py"
+      - "style.css"
       - ".github/workflows/test_ai.yml"
   workflow_dispatch:
 
@@ -42,6 +46,6 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt
       - name: Check Python syntax
-        run: python -m py_compile ai_answers.py followup_context.py hybrid_retrieval.py chronological_router.py date_retrieval.py semantic_search.py conversation_viewer.py cloud_server.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_date_retrieval.py test_conversation_viewer.py
+        run: python -m py_compile ai_answers.py followup_context.py hybrid_retrieval.py chronological_router.py date_retrieval.py insights_api.py semantic_search.py conversation_viewer.py cloud_server.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_date_retrieval.py test_conversation_viewer.py
       - name: Offline AI answer/date tests
-        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_conversation_viewer.py
+        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_conversation_viewer.py test_insights_api.py
