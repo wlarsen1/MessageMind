@@ -807,7 +807,7 @@ function showFeatureTab(name,{remember=true,focus=false,scroll=false}={}){
  if(scroll){
   // Bring the start of the selected feature into view, even if the
   // previous feature contained a very long Insights chart.
-  featureTabNav.scrollIntoView({block:"start",behavior:"instant"});
+  featureTabNav.scrollIntoView({block:"start",behavior:"auto"});
   $("tab-"+name).scrollIntoView({block:"nearest",inline:"nearest"});
  }
 }
