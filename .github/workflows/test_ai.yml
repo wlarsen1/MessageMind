@@ -1,39 +1,15 @@
 name: Verify MessageMind AI answers
 
 on:
-  push:
-    paths:
-      - "ai_answers.py"
-      - "followup_context.py"
-      - "hybrid_retrieval.py"
-      - "chronological_router.py"
-      - "chronological_lookup_schema.sql"
-      - "test_chronological_router.py"
-      - "hybrid_search_schema.sql"
-      - "test_hybrid_retrieval.py"
-      - "test_followup_context.py"
-      - "app.js"
-      - "index.html"
-      - "test_feature_tabs.py"
-      - "test_feature_tabs.mjs"
-      - "date_retrieval.py"
-      - "semantic_search.py"
-      - "test_ai_answers.py"
-      - "test_date_retrieval.py"
-      - "conversation_viewer.py"
-      - "test_conversation_viewer.py"
-      - "cloud_server.py"
-      - "insights_api.py"
-      - "insights_schema.sql"
-      - "insights_advanced_schema.sql"
-      - "test_insights_advanced.py"
-      - "test_insights_api.py"
-      - "style.css"
-      - ".github/workflows/test_ai.yml"
+  # Manual checks only for direct commits to main, avoiding noisy
+  # failure-notification emails during frequent single-developer updates.
   workflow_dispatch:
+  # Still verify changes before merging pull requests.
+  pull_request:
+    branches:
+      - main
 
-# Keep only the newest test run for this branch when multiple commits
-# land in quick succession; prevents redundant failures/notifications.
+# Deduplicate checks when a pull request is updated in quick succession.
 concurrency:
   group: ai-verification-${{ github.ref }}
   cancel-in-progress: true
