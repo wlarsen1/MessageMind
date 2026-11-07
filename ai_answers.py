@@ -131,6 +131,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # or inherited date parsing. "Last received" requires database ordering,
         # not the highest-scoring matching excerpt.
         intent = route(q)
+        selected_guid=d.get("selected_sender_guid")
+        if selected_guid is not None and (not isinstance(selected_guid,str) or len(selected_guid)>250):
+            return jsonify(error="Invalid selected contact"), 400
+        if selected_guid is not None and not intent:
+            return jsonify(error="Contact selection is only available for chronological questions"), 400
         if intent:
             if intent == "unsupported_latest":
                 outcome = {
@@ -140,7 +145,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 }
             else:
                 try:
-                    outcome = chronological_answer(rest,q,contact,history,tz)
+                    outcome = chronological_answer(rest,q,contact,history,tz,selected_guid)
                 except (ValueError,KeyError,TypeError) as exc:
                     return safe_error("supabase_chronological",exc)
             try:
