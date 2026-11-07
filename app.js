@@ -179,7 +179,7 @@ function displayAIAnswer(r,question,turnNumber){
  if(r.retrieval_mode==="chronological"){
    output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
    if(r.insufficient_evidence&&!r.contact_choices?.length){
-     output.append(node("p","Specify a contact if the person cannot be resolved from conversation context.","meta"));
+     output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
    }
  }else{
    const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
