@@ -197,3 +197,38 @@ button:disabled{opacity:.55;cursor:wait}
  .tool-drawer>.card{margin:10px;padding:13px}
  .tool-drawer>summary{padding:13px}
 }
+
+/* Ask AI CTA — hover glow, press feedback, and visible loading state. */
+#aiAnswerButton{
+ background:#5795ef;
+ color:#081527;
+ box-shadow:0 3px 0 rgba(28,69,126,.75),0 0 0 transparent;
+ transform:translateY(0);
+ transition:background-color .15s ease,transform .12s ease,
+   box-shadow .15s ease,filter .15s ease;
+}
+#aiAnswerButton:hover:not(:disabled){
+ background:#79b2ff;
+ box-shadow:0 5px 0 rgba(27,64,112,.75),0 0 20px rgba(98,165,255,.4);
+ transform:translateY(-2px);
+ filter:brightness(1.06);
+}
+#aiAnswerButton:active:not(:disabled){
+ background:#397edb;
+ box-shadow:0 1px 0 rgba(27,64,112,.9),inset 0 2px 6px rgba(3,22,54,.22);
+ transform:translateY(2px) scale(.98);
+ filter:brightness(.95);
+}
+#aiAnswerButton:focus-visible{
+ outline:3px solid #a3cfff;outline-offset:4px;
+}
+#aiAnswerButton:disabled{
+ opacity:.75;cursor:progress;
+ box-shadow:0 1px 0 rgba(27,64,112,.6);
+ transform:none;
+}
+@media(prefers-reduced-motion:reduce){
+ #aiAnswerButton{transition:none}
+ #aiAnswerButton:hover:not(:disabled),
+ #aiAnswerButton:active:not(:disabled){transform:none}
+}
