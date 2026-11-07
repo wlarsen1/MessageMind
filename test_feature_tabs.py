@@ -1,0 +1,109 @@
+"""Verify MessageMind tab structure without external browser dependencies."""
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+import unittest
+
+FEATURES={
+    "ask":"Ask AI",
+    "keyword":"Keyword Search",
+    "smart":"Smart Search",
+    "semantic":"Semantic Search",
+    "legacy":"Legacy Ask AI",
+    "insights":"Texting Insights",
+}
+REQUIRED={
+    "ask":("aiAssistantCard","aiAnswerForm","aiFollowupForm","aiAnswerOutput","aiNewChatButton"),
+    "keyword":("searchForm","keyword","contact","results"),
+    "smart":("retrieveForm","retrieveQuestion","retrieveResults"),
+    "semantic":("semanticCard","semanticSearchForm","semanticStatusButton","batchIndexStart"),
+    "legacy":("askForm","askConsent","askKeyword","answer"),
+    "insights":("insightsCard","insightsForm","insightsMonthly","advancedInsightsForm","advancedInsightsOutput"),
+}
+VOID_TAGS={"area","base","br","col","embed","hr","img","input","link","meta",
+           "param","source","track","wbr"}
+
+class PageParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.stack=[]
+        self.ids=[]
+        self.tabs=[]
+        self.panels=[]
+        self.belongs={}
+    def handle_starttag(self,tag,attrs):
+        attributes=dict(attrs)
+        elem_id=attributes.get("id")
+        if elem_id:
+            self.ids.append(elem_id)
+            for parent_tag,parent_id in reversed(self.stack):
+                if parent_id and parent_id.startswith("panel-"):
+                    self.belongs[elem_id]=parent_id
+                    break
+        role=attributes.get("role")
+        if role=="tab":self.tabs.append(attributes)
+        if role=="tabpanel":self.panels.append(attributes)
+        if tag not in VOID_TAGS:self.stack.append((tag,elem_id))
+    def handle_endtag(self,tag):
+        # Ignore unrelated markup nesting details, but track panels accurately.
+        for i in range(len(self.stack)-1,-1,-1):
+            if self.stack[i][0]==tag:
+                del self.stack[i:]
+                return
+
+class FeatureTabTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html=Path("index.html").read_text()
+        cls.js=Path("app.js").read_text()
+        cls.parser=PageParser()
+        cls.parser.feed(cls.html)
+
+    def test_every_feature_has_one_accessible_tab_and_panel(self):
+        self.assertEqual([r["id"] for r in self.parser.tabs],
+                         ["tab-"+name for name in FEATURES])
+        self.assertEqual([r["id"] for r in self.parser.panels],
+                         ["panel-"+name for name in FEATURES])
+        for index,name in enumerate(FEATURES):
+            tab=self.parser.tabs[index]
+            panel=self.parser.panels[index]
+            self.assertEqual(tab["aria-controls"],"panel-"+name)
+            self.assertEqual(panel["aria-labelledby"],"tab-"+name)
+            self.assertEqual(tab["aria-selected"],"true" if index==0 else "false")
+            self.assertEqual(tab["tabindex"],"0" if index==0 else "-1")
+            self.assertEqual("hidden" in panel,index!=0)
+
+    def test_each_feature_preserves_its_form_and_results(self):
+        for feature,element_ids in REQUIRED.items():
+            for element in element_ids:
+                self.assertIn(element,self.parser.ids)
+                self.assertEqual(self.parser.belongs[element],"panel-"+feature,
+                                 f"{element} escaped the {feature} tab")
+
+    def test_unique_dom_ids_and_accessible_nav(self):
+        duplicates=[k for k,v in Counter(self.parser.ids).items() if v>1]
+        self.assertFalse(duplicates,duplicates)
+        self.assertIn('id="featureTabs" role="tablist"',self.html)
+        self.assertIn('id="status" role="status" aria-live="polite"',self.html)
+
+    def test_tab_switching_does_not_reset_forms(self):
+        start=self.js.index("function showFeatureTab(")
+        end=self.js.index("featureNames.forEach(",start)
+        switch=self.js[start:end]
+        self.assertNotIn(".reset()",switch)
+        self.assertNotIn(".replaceChildren(",switch)
+        self.assertIn("panel.hidden=!selected",switch)
+        self.assertIn("tab.setAttribute(\"aria-selected\"",switch)
+        self.assertIn('case "ArrowRight"',self.js)
+        self.assertIn('case "ArrowLeft"',self.js)
+        self.assertIn('case "Home"',self.js)
+        self.assertIn('case "End"',self.js)
+
+    def test_signout_expires_private_results_and_active_tab(self):
+        self.assertIn('resetFeatureTabs();token="";sessionStorage.removeItem("mm_token")',self.js)
+        self.assertIn('clearAIChat();clearInsights();resetFeatureTabs();view()',self.js)
+        self.assertIn('sessionStorage.removeItem("mm_active_tab")',self.js)
+        self.assertIn('const featureNames=["ask","keyword","smart","semantic","legacy","insights"]',self.js)
+
+if __name__=="__main__":
+    unittest.main()
