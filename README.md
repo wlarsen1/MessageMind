@@ -889,3 +889,29 @@ Render → Manual Deploy → Deploy latest commit. No SQL migration or Mac
 reconfiguration required. `test_feature_tabs.py` checks the absence
 of obsolete consent checkboxes and verifies that AI endpoints still
 send an explicit consent field on button submission.
+
+## Ask AI form simplification and button feedback (November 2026)
+
+The main **Ask MessageMind** form now contains only a question field and
+the primary submit button. The optional **Contact or conversation**
+filter has been removed from this form so AI search can infer matching
+contacts from the question and previous turns, and use the existing
+selectable-contact disambiguation when multiple senders match. Its
+request explicitly sends an empty contact filter; exact chronological
+lookup and follow-up history remain intact. Other filters in Advanced
+Keyword Search and Texting Insights have **not** been removed.
+
+The AI data-transfer sentence that previously appeared directly under
+the main button has moved to **Settings → Privacy & API use** so the
+main experience is cleaner without hiding the disclosure entirely.
+
+The Ask button now brightens and glows on hover, compresses while
+pressed, shows a visible keyboard-focus outline, and changes its label
+to **Thinking…** while a request is in flight; it restores the normal
+label and becomes clickable again after completion or an error.
+Reduced-motion settings suppress the transform animation.
+
+**Deploy:** Latest GitHub commit → Render Manual Deploy, then refresh.
+No SQL migration, indexing restart, or Mac-side changes are needed.
+The updated `test_feature_tabs.py` checks missing field references,
+the unfiltered request payload, notice location and hover/press states.
