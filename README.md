@@ -825,3 +825,42 @@ test_insights_advanced.py`; the GitHub Actions workflow runs both.
 The tests use only synthetic data and do not validate the SQL against
 the real Supabase instance, so check the live dashboard after running
 the migration.
+
+## Main feature tabs (November 2026)
+
+MessageMind is now organized into six dedicated tabs, with **Ask AI**
+selected by default:
+
+- **Ask AI** — Ask MessageMind, follow-up questions, sources and cited
+  conversation viewer.
+- **Keyword Search** — Direct text and contact searches.
+- **Smart Search** — Privacy-preserving, keyword-based natural-language
+  search preview (not an OpenAI-generated response).
+- **Semantic Search** — Embedding search, indexing status and indexing
+  controls.
+- **Legacy Ask AI** — Original keyword-filtered AI question workflow.
+- **Texting Insights** — Stage 1 and Stage 2 texting statistics and
+  contact comparisons.
+
+The navigation stays accessible while scrolling, and is horizontally
+scrollable on small screens. Keyboard controls: **left/right arrows**
+between tabs and **Home/End** for the first/last tab. Tabs retain their
+existing forms and results as long as the signed-in page stays open.
+Only the *name of the selected tab* is saved in sessionStorage to
+restore it after a refresh; message content and drafts are not added
+to browser storage. Signing out or session expiry clears legacy search
+results and inputs, the AI chat, insights, and active-tab preference.
+
+**Deployment:** No Supabase SQL migration or Mac-side update is needed.
+The changes are entirely to `index.html`, `style.css` and `app.js`.
+Deploy the latest GitHub commit in Render and hard-refresh MessageMind.
+Existing API routes, indexing, consent prompts and source citations
+remain unchanged.
+
+**Offline verification:**
+`python -m unittest -v test_feature_tabs.py`,
+`node --check app.js`, and `node --test test_feature_tabs.mjs`.
+GitHub Actions now runs all three. Verify a live session by entering a
+draft keyword, switching tabs and returning (draft should remain);
+signing out (draft/results should clear); and checking Ask AI citations
+and the Insights dashboard in their respective tabs.
