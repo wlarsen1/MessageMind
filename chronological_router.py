@@ -91,7 +91,16 @@ def last_verified_sender_source(history, rest):
         return None,"I couldn't identify a sender from the last cited messages. Please enter a contact name."
     return None,"I couldn't determine who you mean. Please enter their name in the Contact field."
 
-def chronological_answer(rest, question, contact, history, tz):
+def contact_choices(matches):
+    """Display-only alternatives. Never place raw message bodies in choices."""
+    return [{
+        "candidate_guid":row["guid"],
+        "label":row.get("contact_name") or row.get("sender") or "Unknown contact",
+        "sender":row.get("sender") or "",
+        "latest_timestamp":row.get("timestamp"),
+    } for row in matches[:20] if isinstance(row,dict) and row.get("guid")]
+
+def chronological_answer(rest, question, contact, history, tz, selected_guid=None):
     """Return formatted response or a safe clarification for latest received."""
     if needs_unsupported_time_filter(question):
         return {
@@ -114,11 +123,32 @@ def chronological_answer(rest, question, contact, history, tz):
                 "sources":[],"insufficient_evidence":True,
                 "retrieval_mode":"chronological","context_count":0}
     keys={str(r.get("identity_key") or "").strip() for r in matches if isinstance(r,dict)}
-    if len(keys)!=1:
-        return {"answer":"More than one sender matches that name. Please enter the contact's full name or exact phone number/email in the Contact field.",
+    if selected_guid is not None:
+        # A browser-supplied GUID is only accepted if it is one of the current
+        # server-computed candidates, preventing arbitrary message access.
+        choices={row["guid"] for row in matches if isinstance(row,dict)}
+        if selected_guid not in choices:
+            return {"answer":"That contact selection is no longer valid. Please choose from the displayed matches.",
+                    "sources":[],"insufficient_evidence":True,
+                    "retrieval_mode":"chronological","context_count":0,
+                    "contact_choices":contact_choices(matches)}
+        selected=rest("rpc/mm_last_received_by_candidate","POST",{
+            "p_candidate_guid":selected_guid
+        }) or []
+        if len(selected)!=1:
+            return {"answer":"I couldn't verify the selected sender. Please try again.",
+                    "sources":[],"insufficient_evidence":True,
+                    "retrieval_mode":"chronological","context_count":0}
+        row=selected[0]
+    elif len(keys)!=1:
+        # A known singular context can resolve identity only when the query
+        # matches one exact sender. Otherwise offer verified alternatives.
+        return {"answer":"I found several matching sender identities. Choose the person you mean:",
                 "sources":[],"insufficient_evidence":True,
-                "retrieval_mode":"chronological","context_count":0}
-    row=matches[0]  # SQL sorts per-sender newest message by timestamp DESC.
+                "retrieval_mode":"chronological","context_count":0,
+                "contact_choices":contact_choices(matches)}
+    else:
+        row=matches[0]  # SQL sorts per-sender newest message by timestamp DESC.
     from ai_answers import label_evidence
     source=label_evidence([{
         "guid":row["guid"], "timestamp":row.get("timestamp"),
