@@ -1,6 +1,8 @@
 -- MessageMind Insights · Stage 1 (read-only aggregate statistics).
 -- Run ONCE in Supabase SQL Editor, then deploy the newest GitHub commit.
--- No raw message bodies, GUIDs, phone numbers, or OpenAI API calls are returned.
+-- No raw message bodies, GUIDs, or OpenAI API calls are returned.
+-- Conversation labels can themselves contain phone numbers/handles; the
+-- owner-only endpoint intentionally displays these labels to the owner.
 -- The underlying Supabase messages table is NEVER modified by this function.
 --
 -- The function uses exact local-date boundaries provided by the authenticated
