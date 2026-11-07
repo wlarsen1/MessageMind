@@ -704,3 +704,60 @@ match, specify a narrower name/number.
 **Caveat:** Distinct sender identities can belong to the same person
 (they may have changed numbers) and saved contact labels aren't stable
 unique contact IDs. The chooser does not silently merge them.
+
+## Stage 1: Message Insights dashboard (November 2026)
+
+**What it provides:** Under **Message Insights** on the main page you can
+view total / sent / received messages, the sent-message share, monthly
+activity, top 12 conversation labels, and two rankings of your most-used
+words in *sent* messages: all words and excluding common English words.
+You can filter by an inclusive local start/end date, year, or matching
+contact/conversation label. Click a monthly bar to filter the entire
+dashboard to that month. Toggle All / Sent / Received to adjust the chart
+without a new database request. The summary is based on the entire
+synchronized database, not the subset with embeddings.
+
+**Deployment:** Run `insights_schema.sql` in **Supabase SQL Editor**,
+then deploy the newest GitHub commit through **Render → Manual Deploy →
+Deploy latest commit**. Refresh MessageMind and click **Load statistics**
+under **Message Insights**. You can leave both dates blank for all time
+or choose a year. Existing automatic sync, API keys and embedding worker
+are unchanged; no Mac-side setup is required.
+
+**Privacy and accuracy:** The SQL `public.mm_insights_dashboard` returns
+only aggregate numbers and bounded lists of conversation labels and
+words; it never returns raw message bodies or message IDs. The server
+restricts calls to the existing **single authenticated owner**, validates
+date/contact/timezone inputs, and calls the SQL RPC using its secret
+service-role credential. No statistics or message text are sent to
+OpenAI; no extra AI usage cost. Browser responses use no-store caching
+and are cleared from dashboard memory on sign-out or session expiration.
+The SQL operation only reads messages; it does not change stored data.
+
+**Definitions:** "Total" means all rows in Supabase `public.messages`
+matching the chosen filters. "Sent" and "Received" use the stored
+`direction` values. "Top conversations" groups by stored
+`conversation` label (fallback contact name/sender), so group chats
+can appear and two different chats with the same name may combine.
+Words are counted by splitting sent-message bodies into alphabetic
+tokens, ignoring case and removing apostrophes (e.g., `don't` becomes
+`dont`). Numbers and emoji do not count as words. The common-word
+toggle filters a fixed English stop-word list, not a language model.
+A month is grouped in your browser's IANA timezone. Date filters are
+inclusive *local calendar days* (end boundary is the next midnight).
+Missing messages, attachments, or unsynchronized devices are not included.
+Statistics are refreshed **only when requested** so the free database
+is not scanned continuously.
+
+**Performance note:** The word frequency calculation reads and
+tokenizes sent message bodies on the server. Over very large histories
+this can take longer than basic message counts. If the endpoint times
+out, narrow the date/contact filter and retry; a future iteration can
+cache or incrementally maintain these aggregate counts. The displayed
+monthly graph includes months with stored messages; zero-activity
+months may not appear in this first version.
+
+**Offline tests:** `python -m unittest -v test_insights_api.py`.
+This covers owner authorization, input validation, daylight-saving
+boundary conversions, empty results, missing SQL migration and
+defense against accidentally returning raw message text.
