@@ -678,3 +678,29 @@ a text body are reported as such, not skipped.
 test_chronological_router.py`. They verify that the June 19
 message beats a May 31 message, that pronouns rely on DB-verified
 sources, and that ambiguous names never produce fabricated facts.
+
+## Ambiguous contact chooser (November 2026)
+
+If an exact chronological question matches several sender identities,
+MessageMind now returns a list of matching identities with contact label,
+sender address and last-message date. The user can click the intended
+identity to verify its latest incoming message in the DB. If only a
+single verified sender identity matches (including a previous cited
+source used for pronouns), it responds directly. Nothing is silently
+selected from multiple matches.
+
+**Setup:** Run `contact_choice_schema.sql` in Supabase SQL Editor, then
+deploy the latest GitHub commit in Render. This adds an owner-server-only
+read-only SQL function. No extra OpenAI key, Mac update, or reindex is
+required. Choices don't send any new message text to OpenAI.
+
+**Security:** Browser-supplied candidate GUIDs are treated as untrusted.
+On selection, the server recomputes the matches for the original contact
+query and only accepts a GUID from the current candidate list. The exact
+sender-identity lookup rechecks the corresponding database message.
+The list is intentionally limited to 20 sender identities; if more
+match, specify a narrower name/number.
+
+**Caveat:** Distinct sender identities can belong to the same person
+(they may have changed numbers) and saved contact labels aren't stable
+unique contact IDs. The chooser does not silently merge them.
