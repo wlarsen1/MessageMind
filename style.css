@@ -232,3 +232,66 @@ button:disabled{opacity:.55;cursor:wait}
  #aiAnswerButton:hover:not(:disabled),
  #aiAnswerButton:active:not(:disabled){transform:none}
 }
+
+
+/* Individual contact choices must look like separate, clickable cards. */
+.contact-choice-picker{margin:24px 0}
+.contact-choice-picker>h4{margin:0 0 14px;font-size:17px}
+.contact-choice-list{
+ display:flex;
+ flex-direction:column;
+ align-items:stretch;
+ gap:14px;
+ max-width:850px;
+}
+.contact-choice-option{
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ gap:6px;
+ width:100%;
+ min-height:76px;
+ padding:16px 18px;
+ margin:0;
+ border:1px solid #4c668a;
+ border-radius:14px;
+ background:#2d405e;
+ color:#f3f6ff;
+ text-align:left;
+ line-height:1.4;
+ white-space:normal;
+ overflow-wrap:anywhere;
+ box-shadow:0 3px 8px rgba(0,0,0,.15);
+ transition:background-color .15s ease,border-color .15s ease,
+   transform .12s ease,box-shadow .15s ease;
+}
+.contact-choice-option:hover:not(:disabled){
+ background:#405b82;
+ border-color:#88b7ff;
+ box-shadow:0 5px 16px rgba(61,131,224,.22);
+ transform:translateY(-1px);
+}
+.contact-choice-option:active:not(:disabled){
+ transform:translateY(1px);
+ background:#2a4d77;
+}
+.contact-choice-option:focus-visible{
+ outline:3px solid #a3ceff;
+ outline-offset:3px;
+}
+.contact-choice-name{
+ display:block;
+ font-size:17px;
+ font-weight:750;
+}
+.contact-choice-details{
+ display:block;
+ color:#c5d7f2;
+ font-size:13px;
+ font-weight:500;
+}
+@media(prefers-reduced-motion:reduce){
+ .contact-choice-option{transition:none}
+ .contact-choice-option:hover:not(:disabled),
+ .contact-choice-option:active:not(:disabled){transform:none}
+}
