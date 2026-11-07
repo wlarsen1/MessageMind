@@ -66,3 +66,54 @@ button:disabled{opacity:.55;cursor:wait}
 #aiNewChatButton{margin-bottom:10px}
 #aiAnswerOutput h3{overflow-wrap:anywhere}
 #aiChatHistory details summary{cursor:pointer}
+
+
+/* MessageMind Insights: responsive text-first aggregate visualizations */
+#insightsCard{scroll-margin-top:18px}
+#insightsCard > p{line-height:1.5}
+.insights-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.insights-filter-grid input,.insights-filter-grid select,
+#insightsSeries{background:#0b1424;border:1px solid #456080;border-radius:10px;
+ color:#edf3ff;padding:12px;width:100%;font:inherit;font-size:15px;margin-top:7px}
+.insights-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+#insightsStatus{font-size:13px;min-height:21px;margin:12px 0;color:#c0d9fc}
+#insightsScope{overflow-wrap:anywhere;margin:12px 0}
+.insights-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0}
+.insights-kpi{border:1px solid #395476;background:#101b2f;border-radius:14px;
+ padding:16px;min-width:0}
+.insights-kpi strong{display:block;font-size:clamp(20px,2.5vw,28px);line-height:1.3;
+ overflow-wrap:anywhere;color:#f1f6ff}
+.insights-kpi small{display:block;margin-top:5px;color:#b0c5e3}
+.insights-subsection{margin:20px 0;padding:16px;background:#101b2f;
+ border:1px solid #324b69;border-radius:15px;min-width:0}
+.insights-subsection h3{font-size:17px;margin:0 0 9px}
+.insights-subsection-head{display:flex;justify-content:space-between;gap:10px;
+ align-items:center;flex-wrap:wrap}
+.insights-subsection-head label{margin:0;min-width:180px}
+.insights-monthly{max-width:100%;overflow-x:auto;padding:8px 0 14px}
+.insights-chart{display:flex;gap:8px;align-items:end;min-height:197px;min-width:max-content}
+.insights-month-button{display:flex;flex-direction:column;justify-content:end;align-items:center;
+ gap:6px;padding:6px 3px;border-radius:8px;background:transparent;color:#dce9ff;
+ min-width:48px;max-width:52px;font-size:11px;font-weight:500}
+.insights-month-button:hover,.insights-month-button:focus-visible{
+ background:#233854;outline:2px solid #7ab1ff}
+.insights-month-value{font-variant-numeric:tabular-nums;white-space:nowrap}
+.insights-month-column{width:31px;height:130px;display:flex;align-items:end;
+ background:#182c46;border-radius:6px;overflow:hidden}
+.insights-month-bar{background:linear-gradient(0deg,#347bdc,#7ab6ff);border-radius:6px 6px 0 0;
+ width:100%;display:block;min-height:2px}
+.insights-month-label{white-space:nowrap}
+.insights-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.insights-rank-row{margin:13px 0}
+.insights-rank-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13px}
+.insights-rank-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:78%}
+.insights-rank-head strong{font-variant-numeric:tabular-nums;color:#e8f1ff}
+.insights-track{height:9px;border-radius:9px;background:#1e3554;overflow:hidden;margin-top:5px}
+.insights-fill{height:100%;border-radius:9px;background:#5a9beb}
+.insights-toggle{display:flex;gap:8px;align-items:center;line-height:1.4;margin:14px 0}
+.insights-toggle input{width:18px;height:18px;min-width:18px;margin:0;accent-color:#5795ef}
+@media(max-width:680px){
+ .insights-filter-grid,.insights-two-col{grid-template-columns:1fr}
+ .insights-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .insights-actions button{flex:1 1 140px}
+}
