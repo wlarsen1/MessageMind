@@ -86,10 +86,10 @@ def last_verified_sender_source(history, rest):
         if len(identities)==1:
             return matches[next(iter(identities))],None
         if len(identities)>1:
-            return None,"The previous sources include messages from different senders. Please enter the person's contact name."
+            return None,"The previous sources include messages from different senders. Please mention the person's name in your question."
         # Do not scan earlier turns when the newest cited turn refers to no sender.
-        return None,"I couldn't identify a sender from the last cited messages. Please enter a contact name."
-    return None,"I couldn't determine who you mean. Please enter their name in the Contact field."
+        return None,"I couldn't identify a sender from the last cited messages. Ask again with the person's name."
+    return None,"I couldn't determine who you mean. Ask again with the person's name (for example, 'What was the last message from Adrian?')."
 
 def contact_choices(matches):
     """Display-only alternatives. Never place raw message bodies in choices."""
@@ -119,7 +119,7 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
         "p_contact":who or None, "p_reference_guid":reference
     }) or []
     if not matches:
-        return {"answer":"I couldn't find a received text for that contact in the synchronized database.",
+        return {"answer":"I couldn't find a received text for that name in the synchronized database. Check the spelling or include the full name in your question.",
                 "sources":[],"insufficient_evidence":True,
                 "retrieval_mode":"chronological","context_count":0}
     keys={str(r.get("identity_key") or "").strip() for r in matches if isinstance(r,dict)}
