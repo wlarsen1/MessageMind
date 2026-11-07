@@ -1,4 +1,4 @@
-let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();clearInsights();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";if(!$("askConsent").checked){status("Check the AI excerpt consent box first.");return}status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
+let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();clearInsights();resetFeatureTabs();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";if(!$("askConsent").checked){status("Check the AI excerpt consent box first.");return}status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
 async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
@@ -784,3 +784,69 @@ $("advancedInsightsForm").onsubmit=e=>{
  e.preventDefault();
  loadAdvancedInsights();
 };
+
+
+/* Main feature tabs: retain in-tab form drafts while switching tools.
+ * Only the selected TAB NAME is stored in sessionStorage, never message
+ * content, question text, results or statistics.
+ */
+const featureNames=["ask","keyword","smart","semantic","legacy","insights"];
+const featureTabNav=$("featureTabs");
+function showFeatureTab(name,{remember=true,focus=false,scroll=false}={}){
+ if(!featureNames.includes(name))name="ask";
+ for(const key of featureNames){
+  const selected=key===name;
+  const tab=$("tab-"+key);
+  const panel=$("panel-"+key);
+  tab.setAttribute("aria-selected",String(selected));
+  tab.tabIndex=selected?0:-1;
+  panel.hidden=!selected;
+ }
+ if(remember)sessionStorage.setItem("mm_active_tab",name);
+ if(focus)$("tab-"+name).focus();
+ if(scroll){
+  // Bring the start of the selected feature into view, even if the
+  // previous feature contained a very long Insights chart.
+  featureTabNav.scrollIntoView({block:"start",behavior:"instant"});
+  $("tab-"+name).scrollIntoView({block:"nearest",inline:"nearest"});
+ }
+}
+featureNames.forEach(name=>{
+ const tab=$("tab-"+name);
+ tab.addEventListener("click",()=>{
+  showFeatureTab(name,{scroll:true});
+  status("");
+ });
+});
+featureTabNav.addEventListener("keydown",event=>{
+ const name=event.target?.id?.replace(/^tab-/,"");
+ if(!featureNames.includes(name))return;
+ const current=featureNames.indexOf(name);
+ let next;
+ switch(event.key){
+  case "ArrowRight":next=(current+1)%featureNames.length;break;
+  case "ArrowLeft":next=(current-1+featureNames.length)%featureNames.length;break;
+  case "Home":next=0;break;
+  case "End":next=featureNames.length-1;break;
+  default:return;
+ }
+ event.preventDefault();
+ showFeatureTab(featureNames[next],{focus:true,scroll:true});
+ status("");
+});
+function resetFeatureTabs(){
+ sessionStorage.removeItem("mm_active_tab");
+ // Private search results and text inputs are never carried across
+ // sign-outs or an expired login. Switches between tabs do NOT clear them.
+ for(const formId of ["searchForm","retrieveForm","semanticSearchForm","askForm"]){
+  $(formId).reset();
+ }
+ for(const outId of ["results","retrieveResults","semanticResults","answer","semanticStatus"]){
+  $(outId).replaceChildren();
+ }
+ $("indexConsent").checked=false;
+ $("semanticProgress").value=0;
+ $("semanticPercent").textContent="Progress will appear after checking status.";
+ showFeatureTab("ask",{remember:false});
+}
+showFeatureTab(token?sessionStorage.getItem("mm_active_tab"):"ask",{remember:false});
