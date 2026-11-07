@@ -155,7 +155,7 @@ class ChronologicalTests(unittest.TestCase):
         self.assertEqual(r.status_code,200,r.get_json())
         self.assertTrue(r.get_json()["insufficient_evidence"])
         self.assertEqual(r.get_json()["sources"],[])
-        self.assertIn("Contact field",r.get_json()["answer"])
+        self.assertIn("person\'s name",r.get_json()["answer"])
 
     def test_ambiguous_contact_is_clarification_not_random_match(self):
         app=Flask("two-adrians")
