@@ -245,8 +245,10 @@ def ask():
 
 from semantic_search import register_semantic
 from conversation_viewer import register_conversation_viewer
+from insights_api import register_insights
 register_semantic(app, allowed, rest, request_json)
 register_conversation_viewer(app, allowed, rest)
+register_insights(app, allowed, rest)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1",port=8766)
