@@ -14,6 +14,8 @@ on:
       - "test_followup_context.py"
       - "app.js"
       - "index.html"
+      - "test_feature_tabs.py"
+      - "test_feature_tabs.mjs"
       - "date_retrieval.py"
       - "semantic_search.py"
       - "test_ai_answers.py"
@@ -50,4 +52,9 @@ jobs:
       - name: Check Python syntax
         run: python -m py_compile ai_answers.py followup_context.py hybrid_retrieval.py chronological_router.py date_retrieval.py insights_api.py semantic_search.py conversation_viewer.py cloud_server.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_date_retrieval.py test_conversation_viewer.py
       - name: Offline AI answer/date tests
-        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_conversation_viewer.py test_insights_api.py test_insights_advanced.py
+        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_conversation_viewer.py test_insights_api.py test_insights_advanced.py test_feature_tabs.py
+
+      - name: Verify frontend JavaScript syntax
+        run: node --check app.js
+      - name: Test feature tab navigation behavior
+        run: node --test test_feature_tabs.mjs
