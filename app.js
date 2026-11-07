@@ -1,4 +1,4 @@
-let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";if(!$("askConsent").checked){status("Check the AI excerpt consent box first.");return}status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
+let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();clearInsights();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";if(!$("askConsent").checked){status("Check the AI excerpt consent box first.");return}status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
 async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
@@ -460,3 +460,183 @@ conversationDialog.addEventListener("close",()=>{
  conversationState.rows.clear();
  conversationList.replaceChildren();
 });
+
+
+/* Insights dashboard: all server-side aggregates, no raw texts or AI calls. */
+let insightsData=null;
+let insightsEpoch=0;
+let insightsLoading=false;
+const insightNum=n=>new Intl.NumberFormat().format(Math.max(0,Number(n)||0));
+const insightMonthLabel=month=>{
+ const parts=String(month).split("-").map(Number);
+ if(parts.length!==2||!parts.every(Number.isFinite))return String(month);
+ return new Intl.DateTimeFormat(undefined,{month:"short",year:"2-digit"}).format(new Date(parts[0],parts[1]-1,1));
+};
+function clearInsights(){
+ insightsEpoch++;
+ insightsData=null;
+ insightsLoading=false;
+ $("insightsDashboard").hidden=true;
+ $("insightsKpis").replaceChildren();
+ $("insightsMonthly").replaceChildren();
+ $("insightsTopChats").replaceChildren();
+ $("insightsWords").replaceChildren();
+ $("insightsStatus").textContent="Choose filters and click Load statistics.";
+ $("insightsLoad").disabled=false;
+}
+function insightMetric(label,value,note=""){
+ const card=node("article","","insights-kpi");
+ card.append(node("div",label,"meta"),node("strong",value));
+ if(note)card.append(node("small",note));
+ return card;
+}
+function insightRankedList(target,items,labelKey,countKey){
+ target.replaceChildren();
+ if(!items.length){
+  target.append(node("p","No matching data for this filter.","meta"));
+  return;
+ }
+ const max=Math.max(1,...items.map(row=>Number(row[countKey])||0));
+ for(const row of items){
+  const wrap=node("div","","insights-rank-row");
+  const head=node("div","","insights-rank-head");
+  const label=node("span",String(row[labelKey]||"Unknown"),"insights-rank-label");
+  label.title=String(row[labelKey]||"Unknown");
+  head.append(label,node("strong",insightNum(row[countKey])));
+  const track=node("div","","insights-track");
+  const fill=node("div","","insights-fill");
+  fill.style.width=(100*(Number(row[countKey])||0)/max).toFixed(1)+"%";
+  track.append(fill);
+  wrap.append(head,track);
+  target.append(wrap);
+ }
+}
+function renderInsightsMonths(){
+ const dest=$("insightsMonthly");
+ dest.replaceChildren();
+ if(!insightsData)return;
+ const rows=Array.isArray(insightsData.monthly)?insightsData.monthly:[];
+ if(!rows.length){
+  dest.append(node("p","No activity in this date range.","meta"));
+  return;
+ }
+ const series=$("insightsSeries").value;
+ const max=Math.max(1,...rows.map(m=>Number(m[series])||0));
+ const chart=node("div","","insights-chart");
+ for(const m of rows){
+  const count=Number(m[series])||0;
+  const col=node("button","","insights-month-button");
+  col.type="button";
+  col.title=String(m.month)+": "+insightNum(count)+" "+series+" messages. Filter to month.";
+  col.setAttribute("aria-label",col.title);
+  const countLabel=node("span",insightNum(count),"insights-month-value");
+  const column=node("span","","insights-month-column");
+  const bar=node("span","","insights-month-bar");
+  bar.style.height=Math.max(2,Math.round(124*count/max))+"px";
+  column.append(bar);
+  col.append(countLabel,column,node("span",insightMonthLabel(m.month),"insights-month-label"));
+  col.addEventListener("click",()=>{
+   const [year,month]=String(m.month).split("-").map(Number);
+   if(!year||!month||month<1||month>12)return;
+   $("insightsYear").value="";
+   $("insightsStart").value=m.month+"-01";
+   $("insightsEnd").value=m.month+"-"+String(new Date(year,month,0).getDate()).padStart(2,"0");
+   loadInsights();
+  });
+  chart.append(col);
+ }
+ dest.append(chart);
+}
+function renderInsightsWords(){
+ if(!insightsData)return;
+ const key=$("insightsMeaningful").checked?"top_words_meaningful":"top_words_all";
+ const words=Array.isArray(insightsData[key])?insightsData[key]:[];
+ insightRankedList($("insightsWords"),words,"word","count");
+}
+function renderInsights(){
+ if(!insightsData)return;
+ const data=insightsData;
+ $("insightsDashboard").hidden=false;
+ const scope=data.filters||{};
+ const selectedDates=[scope.start_date||"beginning",scope.end_date||"latest"].join(" to ");
+ $("insightsScope").textContent="Range: "+selectedDates+
+   " · Contact filter: "+(scope.contact||"All chats")+
+   " · Timezone: "+(scope.timezone||"UTC");
+ const total=Number(data.total)||0,sent=Number(data.sent)||0,received=Number(data.received)||0;
+ const percent=(total?100*sent/total:0).toFixed(1)+"%";
+ $("insightsKpis").replaceChildren(
+   insightMetric("Total messages",insightNum(total)),
+   insightMetric("Sent",insightNum(sent)),
+   insightMetric("Received",insightNum(received)),
+   insightMetric("Sent share",percent),
+   insightMetric("Most-used sent word",data.top_words_all?.[0]?.word||"—")
+ );
+ insightRankedList($("insightsTopChats"),Array.isArray(data.top_chats)?data.top_chats:[],"label","total");
+ renderInsightsMonths();
+ renderInsightsWords();
+}
+async function loadInsights(){
+ if(insightsLoading||!token)return;
+ const current=++insightsEpoch;
+ const button=$("insightsLoad");
+ const where=$("insightsStatus");
+ insightsLoading=true;
+ button.disabled=true;
+ where.textContent="Calculating statistics from your synchronized messages…";
+ $("insightsDashboard").hidden=true;
+ const payload={
+   start_date:$("insightsStart").value,
+   end_date:$("insightsEnd").value,
+   contact:$("insightsContact").value.trim(),
+   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
+ };
+ try{
+   const response=await api("/api/insights",{
+     method:"POST",body:JSON.stringify(payload)
+   });
+   if(current!==insightsEpoch)return;
+   insightsData=response;
+   renderInsights();
+   where.textContent="Statistics loaded. Use the filters or click a month to explore.";
+ }catch(err){
+   if(current===insightsEpoch){
+     insightsData=null;
+     where.textContent="Couldn't load insights: "+err.message;
+   }
+ }finally{
+   if(current===insightsEpoch){
+     insightsLoading=false;
+     button.disabled=false;
+   }
+ }
+}
+$("insightsForm").onsubmit=e=>{e.preventDefault();loadInsights();};
+$("insightsSeries").onchange=renderInsightsMonths;
+$("insightsMeaningful").onchange=renderInsightsWords;
+const insightsYear=$("insightsYear");
+const currentInsightsYear=new Date().getFullYear();
+for(let year=currentInsightsYear;year>=currentInsightsYear-12;year--){
+ const option=node("option",String(year));
+ option.value=String(year);
+ insightsYear.append(option);
+}
+insightsYear.onchange=()=>{
+ if(!insightsYear.value)return;
+ $("insightsStart").value=insightsYear.value+"-01-01";
+ $("insightsEnd").value=insightsYear.value+"-12-31";
+};
+for(const field of ["insightsStart","insightsEnd"]){
+ $(field).addEventListener("change",()=>{insightsYear.value="";});
+}
+$("insightsAllTime").onclick=()=>{
+ insightsYear.value="";
+ $("insightsStart").value="";
+ $("insightsEnd").value="";
+ loadInsights();
+};
+$("insightsThisYear").onclick=()=>{
+ insightsYear.value=String(currentInsightsYear);
+ $("insightsStart").value=currentInsightsYear+"-01-01";
+ $("insightsEnd").value=currentInsightsYear+"-12-31";
+ loadInsights();
+};
