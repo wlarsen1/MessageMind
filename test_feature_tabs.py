@@ -6,19 +6,19 @@ import unittest
 
 FEATURES={
     "ask":"Ask AI",
-    "keyword":"Keyword Search",
-    "smart":"Smart Search",
-    "semantic":"Semantic Search",
-    "legacy":"Legacy Ask AI",
     "insights":"Texting Insights",
+    "settings":"Settings",
 }
 REQUIRED={
-    "ask":("aiAssistantCard","aiAnswerForm","aiFollowupForm","aiAnswerOutput","aiNewChatButton"),
-    "keyword":("searchForm","keyword","contact","results"),
-    "smart":("retrieveForm","retrieveQuestion","retrieveResults"),
-    "semantic":("semanticCard","semanticSearchForm","semanticStatusButton","batchIndexStart"),
-    "legacy":("askForm","question","askKeyword","answer"),
-    "insights":("insightsCard","insightsForm","insightsMonthly","advancedInsightsForm","advancedInsightsOutput"),
+    "ask":("aiAssistantCard","aiAnswerForm","aiFollowupForm","aiAnswerOutput",
+           "aiNewChatButton","advancedSearchDrawer","searchForm","keyword",
+           "contact","results"),
+    "insights":("insightsCard","insightsForm","insightsMonthly",
+                "advancedInsightsForm","advancedInsightsOutput"),
+    "settings":("settingsCard","indexingToolsDrawer","semanticCard",
+                "semanticSearchForm","semanticStatusButton","batchIndexStart",
+                "legacyToolsDrawer","retrieveForm","retrieveResults",
+                "askForm","askKeyword","answer"),
 }
 VOID_TAGS={"area","base","br","col","embed","hr","img","input","link","meta",
            "param","source","track","wbr"}
@@ -86,6 +86,27 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('id="featureTabs" role="tablist"',self.html)
         self.assertIn('id="status" role="status" aria-live="polite"',self.html)
 
+    def test_older_tools_are_optional_not_navigation_tabs(self):
+        for legacy in ("keyword","smart","semantic","legacy"):
+            self.assertNotIn("tab-"+legacy,self.parser.ids)
+            self.assertNotIn("panel-"+legacy,self.parser.ids)
+        for drawer_id in ("advancedSearchDrawer","indexingToolsDrawer","legacyToolsDrawer"):
+            self.assertIn(drawer_id,self.parser.ids)
+        self.assertIn("<summary>Advanced search",self.html)
+        self.assertIn("<summary>Indexing status",self.html)
+        self.assertIn("<summary>Older tools",self.html)
+        # Existing forms must remain in DOM for JS event wiring.
+        for required in ("searchForm","semanticSearchForm","retrieveForm","askForm"):
+            self.assertIn(required,self.parser.ids)
+
+    def test_previous_tab_preferences_migrate_safely(self):
+        self.assertIn('if(name==="keyword")',self.js)
+        self.assertIn('name==="smart"||name==="legacy"',self.js)
+        self.assertIn('name==="semantic"',self.js)
+        self.assertIn('$("advancedSearchDrawer").open=true',self.js)
+        self.assertIn('$("legacyToolsDrawer").open=true',self.js)
+        self.assertIn('name="settings"',self.js)
+
     def test_ai_searches_need_no_consent_checkbox(self):
         # Search and AI invocation are the deliberate user action.
         checkbox_ids={
@@ -126,7 +147,7 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('resetFeatureTabs();token="";sessionStorage.removeItem("mm_token")',self.js)
         self.assertIn('clearAIChat();clearInsights();resetFeatureTabs();view()',self.js)
         self.assertIn('sessionStorage.removeItem("mm_active_tab")',self.js)
-        self.assertIn('const featureNames=["ask","keyword","smart","semantic","legacy","insights"]',self.js)
+        self.assertIn('const featureNames=["ask","insights","settings"]',self.js)
 
 if __name__=="__main__":
     unittest.main()
