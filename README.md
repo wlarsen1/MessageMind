@@ -864,3 +864,32 @@ GitHub Actions now runs all three. Verify a live session by entering a
 draft keyword, switching tabs and returning (draft should remain);
 signing out (draft/results should clear); and checking Ask AI citations
 and the Insights dashboard in their respective tabs.
+
+## Streamlined AI search forms (November 2026)
+
+The Ask AI, follow-up, Semantic Search, manual semantic indexing, and
+Legacy Ask AI forms no longer require manually checking an "I agree"
+box before every action. **Clicking the corresponding Ask, Search,
+Index next 10, or Send follow-up button** now deliberately starts that
+operation and submits the existing `consent: true` value to the
+server. Backend consent validation is retained; no AI API requests are
+made simply by opening a page or switching tabs. Keyword Search, Smart
+Search, and Insights already ran without separate consent checkboxes.
+
+Short, non-interactive notices alongside AI-related buttons explain
+which data can be sent to OpenAI and that API charges may apply. For
+batch indexing of 50–1,000 private messages, the existing explicit
+confirmation dialog is kept to prevent accidental bulk transfers and
+unexpected billing. Background indexing on a Mac is unchanged.
+
+Removed the lengthy Ask MessageMind introductory explanation and the
+extra contact/whole-history paragraph to keep the primary screen
+compact. The AI retrieval algorithms, privacy of local-only search,
+citations, indexing safety cap, server authentication, and all Supabase
+database functions are unchanged.
+
+**Deployment:** Frontend-only changes to `index.html` and `app.js`.
+Render → Manual Deploy → Deploy latest commit. No SQL migration or Mac
+reconfiguration required. `test_feature_tabs.py` checks the absence
+of obsolete consent checkboxes and verifies that AI endpoints still
+send an explicit consent field on button submission.
