@@ -473,6 +473,7 @@ const insightMonthLabel=month=>{
  return new Intl.DateTimeFormat(undefined,{month:"short",year:"2-digit"}).format(new Date(parts[0],parts[1]-1,1));
 };
 function clearInsights(){
+ clearAdvancedInsights();
  insightsEpoch++;
  insightsData=null;
  insightsLoading=false;
@@ -577,6 +578,7 @@ function renderInsights(){
 }
 async function loadInsights(){
  if(insightsLoading||!token)return;
+ clearAdvancedInsights();
  const current=++insightsEpoch;
  const button=$("insightsLoad");
  const where=$("insightsStatus");
@@ -639,4 +641,146 @@ $("insightsThisYear").onclick=()=>{
  $("insightsStart").value=currentInsightsYear+"-01-01";
  $("insightsEnd").value=currentInsightsYear+"-12-31";
  loadInsights();
+};
+
+
+/* Advanced Insights: read-only statistics calculated in Supabase. */
+let advancedEpoch=0;
+let advancedLoading=false;
+let advancedData=null;
+function clearAdvancedInsights(){
+ advancedEpoch++;
+ advancedLoading=false;
+ advancedData=null;
+ $("advancedInsightsOutput").hidden=true;
+ $("advancedInsightsKpis").replaceChildren();
+ $("advancedHourly").replaceChildren();
+ $("advancedWeekdays").replaceChildren();
+ $("advancedStarts").replaceChildren();
+ $("advancedStartChats").replaceChildren();
+ $("advancedComparisons").replaceChildren();
+ $("advancedInsightsLoad").disabled=false;
+ $("advancedInsightsStatus").textContent="";
+}
+function insightHourLabel(hour){
+ return new Intl.DateTimeFormat(undefined,{hour:"numeric",hour12:true}).format(
+   new Date(2026,0,1,hour,0,0));
+}
+function insightDuration(minutes,samples){
+ if(!Number(samples))return "Not enough data";
+ if(minutes===null||minutes===undefined)return "—";
+ const n=Number(minutes);
+ if(!Number.isFinite(n))return "—";
+ return n<60?n.toFixed(1)+" min":(n/60).toFixed(1)+" hr";
+}
+function renderAdvancedInsights(){
+ if(!advancedData)return;
+ const data=advancedData;
+ $("advancedInsightsOutput").hidden=false;
+ const r=data.response_times||{};
+ const s=data.conversation_starts||{};
+ const myStarts=Number(s.by_me)||0,otherStarts=Number(s.by_others)||0;
+ $("advancedInsightsKpis").replaceChildren(
+  insightMetric("Your median reply delay",
+     insightDuration(r.my_median_minutes,r.my_samples),
+     insightNum(r.my_samples)+" direction switches sampled"),
+  insightMetric("Their median reply delay",
+     insightDuration(r.their_median_minutes,r.their_samples),
+     insightNum(r.their_samples)+" direction switches sampled"),
+  insightMetric("Your average reply delay",
+     insightDuration(r.my_avg_minutes,r.my_samples)),
+  insightMetric("Their average reply delay",
+     insightDuration(r.their_avg_minutes,r.their_samples)),
+  insightMetric("Sessions you started",insightNum(myStarts)),
+  insightMetric("Sessions others started",insightNum(otherStarts))
+ );
+ const hours=(data.hourly||[]).map(x=>({
+   label:insightHourLabel(x.hour),total:x.total
+ }));
+ insightRankedList($("advancedHourly"),hours,"label","total");
+ const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+ insightRankedList($("advancedWeekdays"),(data.weekdays||[]).map(x=>({
+   label:weekdays[x.day-1]||"Unknown",total:x.total
+ })),"label","total");
+ const totalSessions=myStarts+otherStarts;
+ const startSummary=node("p","","meta");
+ startSummary.textContent=totalSessions
+  ? ("You started "+(100*myStarts/totalSessions).toFixed(1)+
+     "% of identifiable sessions; others started "+
+     (100*otherStarts/totalSessions).toFixed(1)+"%.")
+  : "No session starts could be identified for these filters.";
+ $("advancedStarts").replaceChildren(startSummary);
+ insightRankedList($("advancedStartChats"),(data.top_initiated_chats||[]).map(c=>({
+   label:c.label+" (you "+insightNum(c.by_me)+
+    " / others "+insightNum(c.by_others)+")",total:c.total
+ })),"label","total");
+ const compares=$("advancedComparisons");
+ compares.replaceChildren();
+ const rows=data.comparisons||[];
+ if(rows.length!==2){
+   compares.append(node("p","Enter two contact names above to compare their messages and your estimated replies.","meta"));
+ }else{
+   const cards=node("div","","insights-compare-grid");
+   for(const row of rows){
+     const card=node("article","","insights-compare-card");
+     card.append(node("h5",row.label));
+     card.append(node("p","Total: "+insightNum(row.total)));
+     card.append(node("p","Sent: "+insightNum(row.sent)+
+       " · Received: "+insightNum(row.received)));
+     card.append(node("p","Your estimated median reply: "+
+       insightDuration(row.my_median_minutes,row.my_samples)));
+     card.append(node("p","Your estimated average reply: "+
+       insightDuration(row.my_avg_minutes,row.my_samples)));
+     card.append(node("p","Reply samples: "+insightNum(row.my_samples),"meta"));
+     cards.append(card);
+   }
+   compares.append(cards);
+ }
+}
+async function loadAdvancedInsights(){
+ if(advancedLoading||!token||!insightsData)return;
+ const a=$("advancedCompareA").value.trim(),b=$("advancedCompareB").value.trim();
+ if(Boolean(a)!==Boolean(b)){
+   $("advancedInsightsStatus").textContent="Enter both contact names to compare, or leave both blank.";
+   return;
+ }
+ if(a&&a.toLowerCase()===b.toLowerCase()){
+   $("advancedInsightsStatus").textContent="Choose two different contacts.";
+   return;
+ }
+ const epoch=++advancedEpoch;
+ advancedLoading=true;
+ $("advancedInsightsLoad").disabled=true;
+ $("advancedInsightsOutput").hidden=true;
+ $("advancedInsightsStatus").textContent="Analyzing activity and estimated response times…";
+ const payload={
+   start_date:$("insightsStart").value,
+   end_date:$("insightsEnd").value,
+   contact:$("insightsContact").value.trim(),
+   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
+   compare_a:a,compare_b:b
+ };
+ try{
+   const response=await api("/api/insights/advanced",{
+     method:"POST",body:JSON.stringify(payload)
+   });
+   if(epoch!==advancedEpoch)return;
+   advancedData=response;
+   renderAdvancedInsights();
+   $("advancedInsightsStatus").textContent="Advanced insights loaded. Estimates are based on message ordering, not verified replies.";
+ }catch(err){
+   if(epoch===advancedEpoch){
+     advancedData=null;
+     $("advancedInsightsStatus").textContent="Couldn't load advanced insights: "+err.message;
+   }
+ }finally{
+   if(epoch===advancedEpoch){
+     advancedLoading=false;
+     $("advancedInsightsLoad").disabled=false;
+   }
+ }
+}
+$("advancedInsightsForm").onsubmit=e=>{
+ e.preventDefault();
+ loadAdvancedInsights();
 };
