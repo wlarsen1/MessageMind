@@ -108,6 +108,19 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('$("legacyToolsDrawer").open=true',self.js)
         self.assertIn('name="settings"',self.js)
 
+    def test_ambiguous_contacts_are_separate_selectable_cards(self):
+        # Each matching identity is a distinct button inside a vertical
+        # list, rather than adjacent inline buttons that touch visually.
+        self.assertIn('node("div","","contact-choice-list")',self.js)
+        self.assertIn('node("button","","secondary contact-choice-option")',self.js)
+        self.assertIn('node("span",choice.label||"Unknown contact","contact-choice-name")',self.js)
+        self.assertIn('contact-choice-details',self.js)
+        self.assertIn('chooseChronologicalSender(choice.candidate_guid)',self.js)
+        for rule in (".contact-choice-list{", "flex-direction:column;",
+                     "gap:14px;", ".contact-choice-option{",
+                     "width:100%;", "border:1px solid #4c668a;"):
+            self.assertIn(rule,self.css)
+
     def test_ask_form_is_minimal_with_hover_click_and_busy_feedback(self):
         # Removing an optional contact filter must not leave a dangling
         # JavaScript reference that blocks questions and follow-up calls.
