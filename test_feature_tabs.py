@@ -56,6 +56,7 @@ class FeatureTabTests(unittest.TestCase):
     def setUpClass(cls):
         cls.html=Path("index.html").read_text()
         cls.js=Path("app.js").read_text()
+        cls.css=Path("style.css").read_text()
         cls.parser=PageParser()
         cls.parser.feed(cls.html)
 
@@ -106,6 +107,29 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('$("advancedSearchDrawer").open=true',self.js)
         self.assertIn('$("legacyToolsDrawer").open=true',self.js)
         self.assertIn('name="settings"',self.js)
+
+    def test_ask_form_is_minimal_with_hover_click_and_busy_feedback(self):
+        # Removing an optional contact filter must not leave a dangling
+        # JavaScript reference that blocks questions and follow-up calls.
+        self.assertNotIn("aiAnswerContact",self.parser.ids)
+        self.assertNotIn("aiAnswerContact",self.js)
+        self.assertNotIn("aiChatContact",self.js)
+        self.assertNotIn("Contact or conversation (optional)",self.html)
+        self.assertIn('id="aiAnswerButton" type="submit" class="ask-primary-button"',self.html)
+        self.assertNotIn('class="meta provider-note">AI answers may send',self.html)
+        self.assertIn("Privacy &amp; API use",self.html)
+        self.assertIn('question:q,contact:"",timezone,consent:true',self.js)
+        self.assertIn('question:q,contact:"",history,consent:true',self.js)
+        self.assertIn('button.textContent=isFollowup?"Searching…":"Thinking…";',self.js)
+        self.assertIn('button.textContent=originalButtonText;',self.js)
+        self.assertIn('button.disabled=true;',self.js)
+        self.assertIn('button.disabled=false;',self.js)
+        for rule in ("#aiAnswerButton:hover:not(:disabled)",
+                     "#aiAnswerButton:active:not(:disabled)",
+                     "#aiAnswerButton:focus-visible",
+                     "#aiAnswerButton:disabled",
+                     "prefers-reduced-motion:reduce"):
+            self.assertIn(rule,self.css)
 
     def test_ai_searches_need_no_consent_checkbox(self):
         # Search and AI invocation are the deliberate user action.
