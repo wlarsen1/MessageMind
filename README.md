@@ -826,44 +826,40 @@ The tests use only synthetic data and do not validate the SQL against
 the real Supabase instance, so check the live dashboard after running
 the migration.
 
-## Main feature tabs (November 2026)
+## Simplified navigation: Ask AI / Texting Insights / Settings (November 2026)
 
-MessageMind is now organized into six dedicated tabs, with **Ask AI**
-selected by default:
+The primary navigation now consists of **three tabs**:
 
-- **Ask AI** — Ask MessageMind, follow-up questions, sources and cited
-  conversation viewer.
-- **Keyword Search** — Direct text and contact searches.
-- **Smart Search** — Privacy-preserving, keyword-based natural-language
-  search preview (not an OpenAI-generated response).
-- **Semantic Search** — Embedding search, indexing status and indexing
-  controls.
-- **Legacy Ask AI** — Original keyword-filtered AI question workflow.
-- **Texting Insights** — Stage 1 and Stage 2 texting statistics and
-  contact comparisons.
+1. **💬 Ask AI** (default) — The current MessageMind assistant, follow-up
+   questions, verifiable citations and conversation viewer. An optional,
+   collapsed **Advanced search · exact keywords** drawer contains the
+   existing local keyword search for pinpointing literal message text.
+2. **📊 Texting Insights** — All Stage 1 and Stage 2 statistics, charts,
+   date/contact filters, response-delay estimates and comparisons.
+3. **⚙️ Settings** — Mac-sync instructions, plus an expandable
+   **Indexing status & semantic search tools** section containing the
+   original manual/indexing status and diagnostics. The older Smart
+   Search preview and Legacy Ask AI tools remain functional in a
+   collapsed **Older tools (optional)** drawer, not in main navigation.
 
-The navigation stays accessible while scrolling, and is horizontally
-scrollable on small screens. Keyboard controls: **left/right arrows**
-between tabs and **Home/End** for the first/last tab. Tabs retain their
-existing forms and results as long as the signed-in page stays open.
-Only the *name of the selected tab* is saved in sessionStorage to
-restore it after a refresh; message content and drafts are not added
-to browser storage. Signing out or session expiry clears legacy search
-results and inputs, the AI chat, insights, and active-tab preference.
+No underlying search APIs, automatic syncing, embeddings, citations,
+statistics, existing message data, or Supabase SQL functions are deleted
+or modified. Other than existing explicit OpenAI/indexing operations,
+switching tabs or expanding a drawer does not send any data to OpenAI.
 
-**Deployment:** No Supabase SQL migration or Mac-side update is needed.
-The changes are entirely to `index.html`, `style.css` and `app.js`.
-Deploy the latest GitHub commit in Render and hard-refresh MessageMind.
-Existing API routes, indexing, consent prompts and source citations
-remain unchanged.
+Tabs support keyboard left/right arrows plus Home/End, responsive/mobile
+layout, and in-page draft/result preservation when switching. Only the
+tab name is saved in sessionStorage; **old six-tab preferences** migrate
+to the closest new tab and expand the relevant drawer automatically.
+Sign-out and expired sessions clear private search results, chat history
+and Insights data, reset input forms, and reset the selected tab.
 
-**Offline verification:**
-`python -m unittest -v test_feature_tabs.py`,
-`node --check app.js`, and `node --test test_feature_tabs.mjs`.
-GitHub Actions now runs all three. Verify a live session by entering a
-draft keyword, switching tabs and returning (draft should remain);
-signing out (draft/results should clear); and checking Ask AI citations
-and the Insights dashboard in their respective tabs.
+**Deploy:** No SQL migration, new API key or Mac update. Use
+Render → Manual Deploy → Deploy latest commit, and refresh MessageMind.
+**Checks:** `python -m unittest -v test_feature_tabs.py`,
+`node --check app.js`, `node --test test_feature_tabs.mjs`.
+These are included in GitHub Actions. The previously documented
+six-tab navigation has been superseded by this section.
 
 ## Streamlined AI search forms (November 2026)
 
