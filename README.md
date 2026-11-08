@@ -1192,3 +1192,51 @@ unclassified chats and chats with conflicting received-sender
 identities are excluded. The database result is exact **within the
 eligible synced data**; this is not proof that every Mac message was
 uploaded. Tests: `python3 -m unittest -v test_message_extrema.py`.
+
+## Newest-message lookup now supports overall, sent, received, direct, and named (November 2026)
+
+Ask MessageMind:
+- **"What is my most recent message?"** — newest stored message,
+  sent or received, including groups.
+- **"What's the last message I sent?"** — newest outgoing message.
+- **"What's the last message I received?"** — newest incoming message,
+  including groups.
+- **"What's my most recent personal message?"** — newest message
+  from a Mac-verified direct chat only; excludes groups and unknowns.
+- **"What's the last personal message I received?"** — newest incoming
+  verified direct message.
+- **"What's my most recent message to Camden?"** or
+  **"What's the last text I sent Adrian?"** — newest outgoing message
+  from a verified one-to-one conversation with that person.
+- **"What's my last message with Camden?"** — newest sent or received
+  verified one-to-one message with that person.
+
+These questions run read-only database queries, not the AI's limited
+semantic retrieval window. They display the actual text, timestamp,
+direction, and a source card with **View surrounding conversation**.
+AI embeddings and OpenAI calls are not used by the lookup.
+
+**Deployment:** Deploy the latest commit in Render and refresh. Global
+newest-message questions require **no new Supabase SQL**; they read the
+existing `messages` table, ordered by `timestamp desc, guid desc`.
+For **named outgoing / named one-to-one** questions only, also run
+`latest_direct_message_schema.sql` once in Supabase SQL Editor. It
+installs a service-role-only, read-only RPC (no message mutations).
+Direct lookups require prior `chat_kind_schema.sql` migration and
+Mac chat-kind metadata backfill to be complete.
+
+Named matches remain distinct for different verified addresses; the
+user must select between candidates when ambiguous. Group and unknown
+chat-kind rows never appear in the direct-message lookup. A bare
+"my most recent message" means **most recent overall**, including
+received and group messages, not automatically most recent **sent**.
+Explicit date-filtered last-message questions are not yet supported;
+the server refuses them rather than silently returning an all-time
+result. Existing contact-specific received queries and pronoun
+follow-ups continue to use their previously installed RPCs.
+
+All results are relative to the synced records stored in Supabase:
+an older newest stored message can mean the Mac sync is behind.
+Run synthetic tests with
+`python3 -m unittest -v test_recent_message_lookup.py test_chronological_router.py`.
+No destructive operation or AI reindexing is needed.
