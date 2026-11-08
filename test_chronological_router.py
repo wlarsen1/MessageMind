@@ -3,7 +3,7 @@ Uses synthetic messages. Never calls a live database or AI provider.
 """
 import unittest
 from flask import Flask
-from chronological_router import route, explicit_name, last_verified_sender_source
+from chronological_router import route, explicit_name, last_verified_sender_source, is_direct_row
 from ai_answers import register_answer
 
 OLD = {
@@ -30,6 +30,121 @@ class ChronologicalTests(unittest.TestCase):
         self.assertEqual(route("What's the last text I sent Adrian?"),
                          "unsupported_latest")
         self.assertIsNone(route("What did we say about dinner?"))
+
+    def test_last_direct_and_last_talked_route_chronologically(self):
+        self.assertEqual(route("When was the last time I talked to Analee?"),
+                         "latest_direct_activity")
+        self.assertEqual(route("When was the last time I received a personal message from her?"),
+                         "latest_direct_received")
+        self.assertEqual(route("What was the most recent private text from Analee?"),
+                         "latest_direct_received")
+        # Content/aboutness questions should continue using regular AI retrieval.
+        self.assertIsNone(route("What did Analee say about the last game?"))
+
+    def test_group_labels_are_rejected_even_if_rpc_returns_them(self):
+        self.assertFalse(is_direct_row({"conversation":"Group: Chad the Dad, Analee"}))
+        self.assertFalse(is_direct_row({"conversation":"Group:Family"}))
+        self.assertFalse(is_direct_row({"conversation":"Group Chat"}))
+        self.assertFalse(is_direct_row({"conversation":"Dad, Mom, Analee"}))
+        self.assertFalse(is_direct_row({"conversation":""}))
+        self.assertTrue(is_direct_row({"conversation":"Analee"}))
+
+    def test_group_chat_newer_than_dm_never_wins_direct_lookup(self):
+        from unittest.mock import Mock
+        group={
+            "guid":"oct-group","timestamp":"2025-10-07T18:34:00+00:00",
+            "direction":"Received","sender":"+15550004444",
+            "contact_name":"Analee","conversation":"Group: Chad the Dad, Analee",
+            "body":"Ig*","identity_key":"group: chad the dad, analee"
+        }
+        direct={
+            "guid":"aug-direct","timestamp":"2025-08-11T20:00:00+00:00",
+            "direction":"Received","sender":"+15550004444",
+            "contact_name":"Analee","conversation":"Analee",
+            "body":"Hi in our private thread","identity_key":"analee"
+        }
+        app=Flask("direct-only")
+        calls=[]
+        def rest(path,method="GET",data=None):
+            calls.append(path)
+            if path=="rpc/mm_last_direct_candidates":
+                self.assertEqual(data["p_contact"],"Analee")
+                self.assertEqual(data["p_mode"],"received")
+                return [group,direct]  # Even a broken RPC cannot leak a group.
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":45659,"total_messages":45659}
+            raise AssertionError("Unexpected semantic/AI call "+path)
+        def forbidden(*args,**kwargs):
+            raise AssertionError("Latest direct messages must not call AI")
+        register_answer(app,lambda:True,rest,forbidden,forbidden,forbidden)
+        response=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I received a personal message from Analee?",
+            "consent":True
+        })
+        self.assertEqual(response.status_code,200,response.get_json())
+        result=response.get_json()
+        self.assertEqual(result["retrieval_mode"],"chronological")
+        self.assertIn("Aug 11, 2025",result["answer"])
+        self.assertNotIn("Oct 07",result["answer"])
+        self.assertEqual([s["guid"] for s in result["sources"]],["aug-direct"])
+        self.assertNotIn("rpc/mm_hybrid_answer_search",calls)
+
+    def test_last_talked_checks_both_sent_and_received_instead_of_semantics(self):
+        direct={
+            "guid":"newest-sent","timestamp":"2025-11-03T20:00:00+00:00",
+            "direction":"Sent","sender":"Me",
+            "contact_name":"Analee","conversation":"Analee",
+            "body":"Talk later","identity_key":"analee"
+        }
+        app=Flask("talked-direct")
+        def rest(path,method="GET",data=None):
+            if path=="rpc/mm_last_direct_candidates":
+                self.assertEqual(data["p_mode"],"either")
+                self.assertEqual(data["p_contact"],"Analee")
+                return [direct]
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":45659,"total_messages":45659}
+            raise AssertionError("Semantic lookup should not determine a newest date: "+path)
+        def forbidden(*args,**kwargs):
+            raise AssertionError("No OpenAI calls for exact latest")
+        register_answer(app,lambda:True,rest,forbidden,forbidden,forbidden)
+        response=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I talked to Analee?",
+            "consent":True
+        })
+        self.assertEqual(response.status_code,200,response.get_json())
+        result=response.get_json()
+        self.assertEqual(result["sources"][0]["guid"],"newest-sent")
+        self.assertIn("you sent",result["answer"])
+        self.assertIn("not establish when you last spoke",result["answer"])
+
+    def test_pronoun_personal_followup_uses_prior_user_question_not_group_answer(self):
+        direct={
+            "guid":"new-private","timestamp":"2025-09-18T20:00:00+00:00",
+            "direction":"Received","sender":"+15550004444",
+            "contact_name":"Analee","conversation":"Analee",
+            "body":"Private","identity_key":"analee"
+        }
+        app=Flask("direct-followup")
+        def rest(path,method="GET",data=None):
+            if path=="rpc/mm_last_direct_candidates":
+                self.assertEqual(data["p_contact"],"Analee")
+                self.assertIsNone(data["p_reference_guid"])
+                return [direct]
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":10,"total_messages":10}
+            raise AssertionError(path)
+        def forbidden(*args,**kwargs):raise AssertionError("No OpenAI")
+        register_answer(app,lambda:True,rest,forbidden,forbidden,forbidden)
+        response=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I received a personal message from her?",
+            "consent":True,
+            "history":[{"question":"When was the last time I talked to Analee?",
+                        "answer":"Incorrect old group claim [M1]",
+                        "source_guids":["old-group"]}]
+        })
+        self.assertEqual(response.status_code,200,response.get_json())
+        self.assertEqual(response.get_json()["sources"][0]["guid"],"new-private")
 
     def test_explicit_contact_parsing(self):
         self.assertEqual(explicit_name("What was the last message I received from Adrian?"),"Adrian")
