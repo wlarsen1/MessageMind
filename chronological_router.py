@@ -4,7 +4,7 @@ The model must never infer a superlative (last/newest) from a relevance sample.
 Unclear people are not guessed from previous AI text: only DB-verified sources.
 """
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 
 _LAST=re.compile(r"\b(last|latest|most\s+recent|newest)\b",re.I)
 _MSG=re.compile(r"\b(messages?|texts?|imessages?)\b",re.I)
@@ -103,6 +103,65 @@ def is_direct_row(row):
         return False
     return not bool(re.match(r"^group(?:\s|:)",conversation,re.I))
 
+def canonical_sender(sender):
+    """A verified address key, never just a potentially duplicated display name.
+
+    Number formatting can differ between iMessage conversations. Normalize
+    US local/1-prefixed numbers and case-insensitive email addresses, but
+    do not merge people solely because their contact names match.
+    """
+    if not isinstance(sender,str):
+        return None
+    value=sender.strip()
+    if re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+",value):
+        return "email:"+value.casefold()
+    # Only punctuation normally used for phone formatting may be removed.
+    if re.fullmatch(r"\\+?[\\d\\s().-]+",value):
+        digits=re.sub(r"\\D","",value)
+        if len(digits)==10:
+            digits="1"+digits
+        if 10<=len(digits)<=15:
+            return "phone:"+digits
+    return None
+
+
+def _newest_timestamp(row):
+    try:
+        value=datetime.fromisoformat(str(row.get("timestamp") or "").replace("Z","+00:00"))
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def unique_contact_candidates(matches, direct=False, received_identities=None):
+    """Group equivalent verified sender addresses; keep the newest citation.
+
+    Direct lookups are per THREAD in Supabase. In two saved threads a
+    contact can share the exact same phone number, despite different
+    identity_key values. For sent turns, "Me" isn't the contact's address;
+    the optional received_identities mapping associates that thread with
+    its independently observed received sender, without name-only guesses.
+    """
+    received_identities=received_identities or {}
+    best={}
+    for row in matches:
+        if not isinstance(row,dict) or not row.get("guid"):
+            continue
+        source_id=(str(row.get("identity_key") or row.get("conversation") or row["guid"])
+                   .strip().casefold())
+        sender_key=None
+        if row.get("direction")=="Received":
+            sender_key=canonical_sender(row.get("sender"))
+        elif direct:
+            sender_key=received_identities.get(source_id)
+        # An unverified address must NOT be conflated with a contact merely
+        # sharing a display name. Use the old thread/identity key instead.
+        group=("sender",sender_key) if sender_key else ("thread",source_id)
+        if group not in best or _newest_timestamp(row)>_newest_timestamp(best[group]):
+            best[group]=row
+    return sorted(best.values(),key=lambda row:(_newest_timestamp(row),str(row["guid"])),reverse=True)
+
+
 def contact_choices(matches):
     """Display-only alternatives. Never place raw message bodies in choices."""
     return [{
@@ -141,6 +200,22 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
     ) or []
     if direct:
         matches=[m for m in matches if isinstance(m,dict) and is_direct_row(m)]
+    received_identities={}
+    if direct and intent=="latest_direct_activity" and len(matches)>1:
+        # A sent row uses our own sender, not the contact's number. Resolve
+        # each thread against its received history before any deduplication.
+        received=rest("rpc/mm_last_direct_candidates","POST",{
+            "p_contact":who or None,"p_reference_guid":reference,
+            "p_mode":"received"
+        }) or []
+        for row in received:
+            if not isinstance(row,dict) or not is_direct_row(row):
+                continue
+            key=str(row.get("identity_key") or row.get("conversation") or "").strip().casefold()
+            sender_key=canonical_sender(row.get("sender"))
+            if key and sender_key:
+                received_identities[key]=sender_key
+    matches=unique_contact_candidates(matches,direct,received_identities)
     if not matches:
         missing=("I couldn't verify a one-to-one text with that person in the synchronized database. "
                  "Group chats were excluded; try the full contact name or check that the direct conversation was synced."
@@ -149,7 +224,6 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
         return {"answer":missing,
                 "sources":[],"insufficient_evidence":True,
                 "retrieval_mode":"chronological","context_count":0}
-    keys={str(r.get("identity_key") or "").strip() for r in matches if isinstance(r,dict)}
     if selected_guid is not None:
         # A browser-supplied GUID is only accepted if it is one of the current
         # server-computed candidates, preventing arbitrary message access.
@@ -172,9 +246,9 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
                     "sources":[],"insufficient_evidence":True,
                     "retrieval_mode":"chronological","context_count":0}
         row=selected[0]
-    elif len(keys)!=1:
-        # A known singular context can resolve identity only when the query
-        # matches one exact sender. Otherwise offer verified alternatives.
+    elif len(matches)!=1:
+        # Only distinct verified addresses or independently identifiable
+        # threads remain; never show two choices for the same phone number.
         return {"answer":"I found several matching sender identities. Choose the person you mean:",
                 "sources":[],"insufficient_evidence":True,
                 "retrieval_mode":"chronological","context_count":0,
