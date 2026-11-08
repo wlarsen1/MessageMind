@@ -9,11 +9,11 @@ def normalize_address(value):
     if value.lower().startswith("mailto:"):value=value[7:]
     if value.lower().startswith("tel:"):value=value[4:]
     value=value.strip()
-    if "@" in value:return "email:"+value.casefold()
+    if "@" in value:return value.casefold()
     digits=re.sub(r"\D","",value)
     if len(digits)==11 and digits.startswith("1"):digits=digits[1:]
     if len(digits)==10:return "us:"+digits
-    if 7<=len(digits)<=15:return "phone:"+digits
+    if digits:return "+"+digits
     return ""
 
 def _unescape(value):
