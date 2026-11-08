@@ -48,7 +48,7 @@ class ChronologicalTests(unittest.TestCase):
         self.assertFalse(is_direct_row({"conversation":"Group Chat"}))
         self.assertFalse(is_direct_row({"conversation":"Dad, Mom, Analee"}))
         self.assertFalse(is_direct_row({"conversation":""}))
-        self.assertTrue(is_direct_row({"conversation":"Analee"}))
+        self.assertTrue(is_direct_row({"conversation":"Analee","identity_key":"verified-direct:analee"}))\n        self.assertFalse(is_direct_row({"conversation":"Spotify 🎧","identity_key":"spotify 🎧"}))
 
     def test_group_chat_newer_than_dm_never_wins_direct_lookup(self):
         from unittest.mock import Mock
@@ -56,13 +56,13 @@ class ChronologicalTests(unittest.TestCase):
             "guid":"oct-group","timestamp":"2025-10-07T18:34:00+00:00",
             "direction":"Received","sender":"+15550004444",
             "contact_name":"Analee","conversation":"Group: Chad the Dad, Analee",
-            "body":"Ig*","identity_key":"group: chad the dad, analee"
+            "body":"Ig*","identity_key":"verified-direct:group: chad the dad, analee"
         }
         direct={
             "guid":"aug-direct","timestamp":"2025-08-11T20:00:00+00:00",
             "direction":"Received","sender":"+15550004444",
             "contact_name":"Analee","conversation":"Analee",
-            "body":"Hi in our private thread","identity_key":"analee"
+            "body":"Hi in our private thread","identity_key":"verified-direct:analee"
         }
         app=Flask("direct-only")
         calls=[]
@@ -95,7 +95,7 @@ class ChronologicalTests(unittest.TestCase):
             "guid":"newest-sent","timestamp":"2025-11-03T20:00:00+00:00",
             "direction":"Sent","sender":"Me",
             "contact_name":"Analee","conversation":"Analee",
-            "body":"Talk later","identity_key":"analee"
+            "body":"Talk later","identity_key":"verified-direct:analee"
         }
         app=Flask("talked-direct")
         def rest(path,method="GET",data=None):
@@ -124,7 +124,7 @@ class ChronologicalTests(unittest.TestCase):
             "guid":"new-private","timestamp":"2025-09-18T20:00:00+00:00",
             "direction":"Received","sender":"+15550004444",
             "contact_name":"Analee","conversation":"Analee",
-            "body":"Private","identity_key":"analee"
+            "body":"Private","identity_key":"verified-direct:analee"
         }
         app=Flask("direct-followup")
         def rest(path,method="GET",data=None):
@@ -160,13 +160,13 @@ class ChronologicalTests(unittest.TestCase):
             "guid":"september","timestamp":"2025-09-02T16:34:00+00:00",
             "direction":"Received","sender":"+12087577337",
             "contact_name":"Analee","conversation":"Analee",
-            "body":"Recent direct text","identity_key":"analee"
+            "body":"Recent direct text","identity_key":"verified-direct:analee"
         }
         older={
             "guid":"august","timestamp":"2025-08-30T19:16:00+00:00",
             "direction":"Received","sender":"(208) 757-7337",
             "contact_name":"Analee","conversation":"Analee (old thread)",
-            "body":"Older direct text","identity_key":"analee (old thread)"
+            "body":"Older direct text","identity_key":"verified-direct:analee (old thread)"
         }
         app=Flask("duplicate-contact")
         calls=[]
@@ -205,10 +205,10 @@ class ChronologicalTests(unittest.TestCase):
             "guid":"a","timestamp":"2025-09-02T16:34:00+00:00",
             "direction":"Received","sender":"+12087577337",
             "contact_name":"Analee","conversation":"Analee",
-            "body":"A","identity_key":"analee"
+            "body":"A","identity_key":"verified-direct:analee"
         }
         different=dict(base,guid="b",sender="+12087570000",
-                       conversation="Analee (other)",identity_key="analee other")
+                       conversation="Analee (other)",identity_key="verified-direct:analee other")
         choices=unique_contact_candidates([base,different],direct=True)
         self.assertEqual(len(choices),2)
         app=Flask("different-phones")
@@ -234,13 +234,13 @@ class ChronologicalTests(unittest.TestCase):
             "guid":"sent-sep","timestamp":"2025-09-03T12:00:00+00:00",
             "direction":"Sent","sender":"Me","contact_name":"Analee",
             "conversation":"Analee updated","body":"Newer sent text",
-            "identity_key":"analee updated"
+            "identity_key":"verified-direct:analee updated"
         }
         old_received={
             "guid":"received-aug","timestamp":"2025-08-30T12:00:00+00:00",
             "direction":"Received","sender":"+12087577337",
             "contact_name":"Analee","conversation":"Analee original",
-            "body":"Older received","identity_key":"analee original"
+            "body":"Older received","identity_key":"verified-direct:analee original"
         }
         same_thread_received=dict(latest_sent,
             guid="received-sep",timestamp="2025-08-28T12:00:00+00:00",
