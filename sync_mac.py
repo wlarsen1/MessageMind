@@ -194,7 +194,8 @@ def main(argv=None):
     modes.add_argument("--all", action="store_true", help="Scan entire history; use with care")
     parser.add_argument("--limit", type=int, default=20, help="Max rows to examine (default 20)")
     parser.add_argument("--batch-size", type=int, default=50, help="Upload 1-100 at a time")
-    parser.add_argument("--contacts", action="store_true", help="Match saved Contacts names")
+    parser.add_argument("--contacts", action="store_true", help="Legacy macOS Contacts helper")
+    parser.add_argument("--contacts-file", type=Path, default=None, help="Local exported vCard file")
     parser.add_argument("--upload", action="store_true", help="Actually upload; otherwise preview only")
     parser.add_argument("--acknowledge-cloud-storage", action="store_true",
                         help="Confirm third-party cloud copy of private conversations")
@@ -212,7 +213,13 @@ def main(argv=None):
     key = os.getenv("MESSAGEMIND_SYNC_KEY", "")
     if args.upload and (not url.startswith("https://") or len(key) < 32):
         parser.error("Configure MESSAGEMIND_CLOUD_URL (https) and MESSAGEMIND_SYNC_KEY first")
-    contacts = load_contacts() if args.contacts else {}
+    if args.contacts and args.contacts_file:
+        parser.error("Choose --contacts-file or --contacts, not both")
+    if args.contacts_file:
+        from vcf_contacts import load_vcf
+        contacts = load_vcf(args.contacts_file)
+    else:
+        contacts = load_contacts() if args.contacts else {}
     state_path = args.state.expanduser()
     last = json.loads(state_path.read_text()).get("last_id", 0) if state_path.exists() else 0
     db = args.db.expanduser()
@@ -231,7 +238,7 @@ def main(argv=None):
             raise RuntimeError("Database changed and saved cursor is ahead; won't reset automatically")
         print(("UPLOAD" if args.upload else "PREVIEW ONLY")
               + " | " + ("recent" if recent else "incremental")
-              + " | contact names " + ("on" if args.contacts else "off"))
+              + " | contact names " + ("on" if (args.contacts or args.contacts_file) else "off"))
         while args.all or examined < args.limit:
             remaining = args.limit - examined if not args.all else args.batch_size
             count = remaining if recent else min(args.batch_size, remaining)
