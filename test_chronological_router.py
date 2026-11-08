@@ -48,7 +48,8 @@ class ChronologicalTests(unittest.TestCase):
         self.assertFalse(is_direct_row({"conversation":"Group Chat"}))
         self.assertFalse(is_direct_row({"conversation":"Dad, Mom, Analee"}))
         self.assertFalse(is_direct_row({"conversation":""}))
-        self.assertTrue(is_direct_row({"conversation":"Analee","identity_key":"verified-direct:analee"}))\n        self.assertFalse(is_direct_row({"conversation":"Spotify 🎧","identity_key":"spotify 🎧"}))
+        self.assertTrue(is_direct_row({"conversation":"Analee","identity_key":"verified-direct:analee"}))
+        self.assertFalse(is_direct_row({"conversation":"Spotify 🎧","identity_key":"spotify 🎧"}))
 
     def test_group_chat_newer_than_dm_never_wins_direct_lookup(self):
         from unittest.mock import Mock
