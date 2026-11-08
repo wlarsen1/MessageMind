@@ -97,7 +97,15 @@ def last_verified_sender_source(history, rest):
     return None,"I couldn't determine who you mean. Ask again with the person's name (for example, 'What was the last message from Adrian?')."
 
 def is_direct_row(row):
-    """Fail closed for marked group chats, even if an RPC misbehaves."""
+    """Accept only membership-verified direct messages from the new SQL RPC.
+
+    A human-written label such as "Spotify 🎧" is NOT evidence of a DM.
+    Refuse results from the old label-guessing SQL function (no marker).
+    """
+    if not isinstance(row,dict):
+        return False
+    if not str(row.get("identity_key") or "").startswith("verified-direct:"):
+        return False
     conversation=str(row.get("conversation") or "").strip()
     if not conversation or "," in conversation:
         return False
@@ -217,8 +225,10 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
                 received_identities[key]=sender_key
     matches=unique_contact_candidates(matches,direct,received_identities)
     if not matches:
-        missing=("I couldn't verify a one-to-one text with that person in the synchronized database. "
-                 "Group chats were excluded; try the full contact name or check that the direct conversation was synced."
+        missing=("I couldn't verify a direct one-to-one message for that person. "
+                 "Group chats and unclassified conversations are excluded. "
+                 "If you haven't yet run the chat_kind_schema.sql migration and "
+                 "Mac metadata backfill, complete those steps first."
                  if direct else
                  "I couldn't find a received text for that name in the synchronized database. Check the spelling or include the full name in your question.")
         return {"answer":missing,
@@ -271,15 +281,15 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
     else:
         display="(No text body was stored for this message.)"
     if intent=="latest_direct_received":
-        answer=(f"The latest received message in a thread labeled as one-to-one with {contact_label} "
+        answer=(f"The latest received message in a membership-verified one-to-one thread with {contact_label} "
                 f"was on {when}: {display} [M1] "
                 "I interpreted 'personal' as an individual (non-group) thread, not a judgment "
-                "about the message's subject. Unmarked group threads may still be misclassified.")
+                "about the message's subject. Conversations without verified chat metadata are excluded.")
     elif intent=="latest_direct_activity":
         direction="you sent" if row.get("direction")=="Sent" else "you received"
-        answer=(f"The latest stored message exchanged in a thread labeled as one-to-one with {contact_label} "
+        answer=(f"The latest stored message exchanged in a membership-verified one-to-one thread with {contact_label} "
                 f"was on {when} ({direction}): {display} [M1] "
-                "Labeled group chats were excluded. An unmarked group may still appear; "
+                "Group chats and unverified threads were excluded; "
                 "this does not establish when you last spoke in person or by phone.")
     else:
         answer=(f"The most recent received message from {contact_label} "
