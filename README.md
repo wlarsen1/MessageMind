@@ -1082,3 +1082,21 @@ server validation and exact direct lookup. GitHub Actions remains
 manual/pull-request only to avoid routine email notifications. These
 offline tests do not validate the actual Mac chat.db or live Supabase
 migration, so check the verified results on MessageMind after backfill.
+
+## Consistent button feedback for common actions (November 7, 2026)
+
+**Search** (exact keyword search), **New conversation**, **View surrounding
+conversation**, **All time**, and **This year** now use the same hover
+glow, pressed state, visible keyboard focus and reduced-motion support
+as **Ask MessageMind**. Search shows `Searching…`; source conversation
+buttons show `Opening…`; and the quick Insights date presets show
+`Loading…` while their existing requests complete. Buttons guard
+against accidental repeated submissions and restore their normal label
+and enabled state after success or error. Switching to a new
+conversation remains immediate, so it does not display a fake loading
+state.
+
+**Deployment:** Only `index.html`, `style.css`, `app.js` and
+`test_feature_tabs.py` changed. Deploy latest GitHub commit to
+Render and refresh. No Supabase SQL or Mac syncing changes required.
+GitHub Actions remains manual/pull-request only.
