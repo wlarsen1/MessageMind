@@ -10,8 +10,8 @@ from date_retrieval import resolve_dates
 COUNT = re.compile(r"\b(how many|number of|count|total(?: number)?|most texted|text(?:ed|ing)? the most|who (?:do|did|have) i text(?:ed)? the most)\b", re.I)
 MESSAGE = re.compile(r"\b(message(?:s)?|text(?:s|ed|ing)?|imessages?|sent|received|exchanged|back and forth|conversations?)\b",re.I)
 LIST_TOP = re.compile(r"\b(who|which|top|most texted|text(?:ed|ing)? the most)\b",re.I)
-SENT = re.compile(r"\b(?:have i|did i|i have|i)\s+(?:sent|texted)\b|\bmessages?\s+i\s+sent\b",re.I)
-RECEIVED = re.compile(r"\b(?:have i|did i|i have|i)\s+(?:received|got)\b|\bmessages?\s+(?:from|received)\b",re.I)
+SENT = re.compile(r"\b(?:have i|did i|i have|i)\s+(?:send|sent|text|texted)\b|\bmessages?\s+i\s+sent\b",re.I)
+RECEIVED = re.compile(r"\b(?:have i|did i|i have|i)\s+(?:receive|received|got)\b|\bmessages?\s+(?:from|received)\b",re.I)
 WITH = re.compile(r"\b(?:with|to|from)\s+([a-z][a-z0-9 _.'-]{0,95}?)\s*(?:\?|!|\.|$|\b(?:in|during|last|this|on|between|before|after|since)\b)", re.I)
 COMMON = {"my friends","everyone","people","anyone","everybody","each person","all contacts","all my contacts","me"}
 YEAR = re.compile(r"\b(?:in|during|for)\s+(20\d{2})\b",re.I)
