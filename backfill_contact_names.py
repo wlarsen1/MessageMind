@@ -64,6 +64,10 @@ def main():
             page=con.execute("""
                 select m.rowid as apple_id,m.guid,m.is_from_me,
                        h.id as sender,c.chat_identifier,
+                       c.style as chat_style,
+                       (select count(distinct ch.handle_id) from chat_message_join j
+                        join chat_handle_join ch on ch.chat_id=j.chat_id
+                        where j.message_id=m.rowid) as remote_count,
                        (select h2.id from chat_message_join j
                         join chat_handle_join hch on hch.chat_id=j.chat_id
                         join handle h2 on h2.rowid=hch.handle_id
@@ -80,6 +84,9 @@ def main():
             if not page:break
             batch=[]
             for row in page:
+                if row["chat_style"]==43 or row["remote_count"]!=1:
+                    # Group or unknown membership: do not infer a recipient.
+                    continue
                 candidates=[row["sender"],row["participant"],row["chat_identifier"]]
                 resolved={contacts.get(normalize_address(x)) for x in candidates if x}
                 resolved.discard(None)
