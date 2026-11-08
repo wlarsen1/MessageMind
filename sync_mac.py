@@ -89,7 +89,9 @@ def fetch_page(conn, recent, limit, cursor):
         SELECT m.ROWID AS apple_id, m.guid, m.date, m.is_from_me, m.text,
                {attr} AS attributed_body, {tapback} AS tapback,
                h.id AS sender, c.ROWID AS chat_id, c.chat_identifier,
-               c.display_name, c.style AS chat_style
+               c.display_name, c.style AS chat_style,
+               (SELECT count(*) FROM chat_message_join cmj_count
+                WHERE cmj_count.message_id=m.ROWID) AS linked_chat_count
         FROM message m LEFT JOIN handle h ON m.handle_id=h.ROWID
         LEFT JOIN chat c ON c.ROWID=(
             SELECT cmj.chat_id FROM chat_message_join cmj
@@ -116,6 +118,21 @@ def participants_for(conn, chat_id, cache):
     return cache[chat_id]
 
 
+def classify_chat(chat_style, participants, linked_chat_count=1):
+    """Use Mac chat membership, never a human-edited conversation title.
+
+    Only exactly one linked chat with exactly one participant counts as
+    direct. Unknown is deliberately excluded by personal-message searches.
+    """
+    if linked_chat_count != 1:
+        return "unknown"
+    if chat_style == 43 or len(participants) > 1:
+        return "group"
+    if len(participants) == 1:
+        return "direct"
+    return "unknown"
+
+
 def to_payload(row, contacts, participants):
     if not row["guid"] or not row["date"] or row["tapback"] not in (None, 0):
         return None
@@ -140,7 +157,9 @@ def to_payload(row, contacts, participants):
     return {"guid": row["guid"], "apple_id": row["apple_id"],
             "timestamp": when, "direction": "Sent" if row["is_from_me"] else "Received",
             "sender": sender, "contact_name": contact, "conversation": label,
-            "body": body}
+            "body": body,
+            "chat_kind": classify_chat(row["chat_style"],participants,
+                                       row["linked_chat_count"])}
 
 
 def send_batch(url, key, batch):
