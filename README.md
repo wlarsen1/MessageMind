@@ -1168,3 +1168,27 @@ If the migration is missing, the app returns a migration error rather
 than inventing a count from AI search results.
 
 Offline routing tests: `python3 -m unittest -v test_statistics_router.py`.
+
+## Exact longest/shortest message answers (November 2026)
+
+"What's the longest message I've received from Camden?" now routes to
+an exact Supabase query rather than using 18 relevant AI snippets.
+It supports longest/shortest, sent/received, character length (default)
+or word count, and month/year filters. It displays the stored message,
+its timestamp and length, plus a source card with the surrounding
+conversation button. This does not require semantic/hybrid indexing
+or send text to OpenAI.
+
+**Install:** In Supabase SQL Editor, run the new
+`message_extrema_schema.sql` file. It creates a service-role-only,
+read-only function and changes no messages. Install
+`chat_kind_schema.sql` and run your Mac chat-kind backfill first;
+only verified one-to-one chats are eligible. Then deploy the latest
+GitHub commit in Render and refresh the page.
+
+If several different contact identities match a first name, the
+answer lists alternatives rather than combining them. Group chats,
+unclassified chats and chats with conflicting received-sender
+identities are excluded. The database result is exact **within the
+eligible synced data**; this is not proof that every Mac message was
+uploaded. Tests: `python3 -m unittest -v test_message_extrema.py`.
