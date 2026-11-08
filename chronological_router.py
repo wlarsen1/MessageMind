@@ -54,7 +54,7 @@ def route(question):
 
 def explicit_recipient(question):
     """Parse named recipients without interpreting pronouns as contact names."""
-    question=question.strip().strip("\\"'“”‘’").strip()
+    question=question.strip().strip('"').strip("'").strip("“”‘’").strip()
     matched=_RECIPIENT.search(question) or _WITH.search(question) or _SENT_TO.search(question)
     if not matched:
         return None
