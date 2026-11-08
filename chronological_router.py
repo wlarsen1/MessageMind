@@ -101,7 +101,7 @@ def is_direct_row(row):
     conversation=str(row.get("conversation") or "").strip()
     if not conversation or "," in conversation:
         return False
-    return not bool(re.match(r"^group(?:\\s|:)",conversation,re.I))
+    return not bool(re.match(r"^group(?:\s|:)",conversation,re.I))
 
 def contact_choices(matches):
     """Display-only alternatives. Never place raw message bodies in choices."""
