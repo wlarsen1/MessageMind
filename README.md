@@ -964,3 +964,43 @@ test_feature_tabs.py` plus `node --check app.js`. Because GitHub Actions
 is manual/pull-request only to avoid repeated notifications, run these
 tests manually before release. A live Supabase SQL smoke check is
 `select count(*) from public.mm_last_direct_candidates('Analee',null,'received');`.
+
+## Duplicate contact choices across saved iMessage threads (Nov 7, 2026)
+
+**Fix:** When two or more matching chronological candidates have a
+**verified identical sender address**, MessageMind consolidates them
+before prompting the user. US phone numbers with and without the
+leading country code, common phone-number punctuation, and email
+address casing are normalized. For instance, direct Analee messages
+from `+1 (208) 757-7337` in two distinct saved conversations are
+**one selectable identity**, and the most recent eligible message wins
+regardless of which thread it came from.
+
+Distinct **phone numbers/emails are never merged just because the saved
+display name is identical**. An unrecognized sender such as `Me`
+cannot establish a verified contact on its own; for latest *sent or
+received* direct activity across multiple threads, the backend also
+checks the most recent received sender in each thread to establish the
+corresponding address. A sent-only thread with no received sender
+verification may still require manual disambiguation.
+
+The chosen message's original GUID, thread and timestamp are retained
+for source citations. Server-side validation of any clicked contact
+choice uses the **current consolidated candidate list**, so a stale
+choice cannot force an older duplicate message to be returned.
+No messages are merged, deleted or changed in Supabase, and no new
+message text is sent to OpenAI.
+
+**Deployment:** Backend-only `chronological_router.py` change.
+Deploy the latest GitHub commit in Render and refresh MessageMind.
+**No new SQL migration or Mac-side changes are required**.
+Offline tests in `test_chronological_router.py` cover duplicate
+Analee numbers and out-of-order dates, separate people with the same
+name, stale selections, and newest sent messages across threads.
+CI remains manual/pull-request only to avoid extra failure emails.
+
+**Limit:** The existing Supabase direct lookup returns one latest
+message per stored conversation label and at most 20 candidates.
+When conversation labels themselves are unreliable or multiple people
+share one number, the system cannot perfectly reconstruct their
+identities; verify the cited original thread if something looks wrong.
