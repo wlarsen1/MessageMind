@@ -84,8 +84,15 @@ def newest_answer(rest, question, name, tz, selected_guid, intent):
         "conversation":str(row.get("conversation") or ""),
         "body":str(row.get("body") or "")[:700]
     }],tz)
-    label=(row.get("conversation") or row.get("contact_name") or
-           row.get("sender") or name or "an unknown conversation")
+    # Prefer resolved names to numeric identifiers, but preserve group titles.
+    conversation=str(row.get("conversation") or "").strip()
+    contact_name=str(row.get("contact_name") or "").strip()
+    is_group=(row.get("chat_kind")=="group" or conversation.casefold().startswith("group:"))
+    numeric_label=bool(re.fullmatch(r"[+\\d\\s().-]+", conversation))
+    label=(conversation if is_group else
+           contact_name if contact_name and (numeric_label or not conversation)
+           else conversation or contact_name or row.get("sender") or name
+           or "an unknown conversation")
     when=source[0]["local_time"]
     body=str(row.get("body") or "")
     preview=("“"+body[:700]+("…" if len(body)>700 else "")+"”"
