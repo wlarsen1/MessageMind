@@ -178,36 +178,6 @@ function displayAIAnswer(r,question,turnNumber){
  // Keep source records intact but omit the markers and inline links.
  const answer=node("div",cleanAnswerCitations(r.answer),"ai-answer-text");
  output.append(answer);
- if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
-   const picker=node("section","","contact-choice-picker");
-   picker.append(node("h4","Which contact did you mean?"));
-   const choices=node("div","","contact-choice-list");
-   for(const choice of r.contact_choices){
-     const b=node("button","","secondary contact-choice-option");
-     b.type="button";
-     b.append(node("span",choice.label||"Unknown contact","contact-choice-name"));
-     const details=[
-       choice.sender||"",
-       choice.latest_timestamp?"Latest message: "+displayTime(choice.latest_timestamp):""
-     ].filter(Boolean).join(" · ");
-     if(details)b.append(node("span",details,"contact-choice-details"));
-     b.addEventListener("click",()=>chooseChronologicalSender(choice.candidate_guid));
-     choices.append(b);
-   }
-   picker.append(choices);
-   output.append(picker);
- }
- if(r.retrieval_mode==="chronological"){
-   output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
-   if(r.insufficient_evidence&&!r.contact_choices?.length){
-     output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
-   }
- }else{
-   const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
-   output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
-     r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
-     (r.insufficient_evidence?" The evidence is incomplete.":""),"meta"));
- }
  if(r.sources&&r.sources.length){
    const details=document.createElement("details");details.open=true;
    details.append(node("summary","Sources ("+r.sources.length+")"));
@@ -238,6 +208,36 @@ function displayAIAnswer(r,question,turnNumber){
    output.append(details);
  }else{
    output.append(node("p","No supporting message citations were available.","meta"));
+ }
+ if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
+   const picker=node("section","","contact-choice-picker");
+   picker.append(node("h4","Which contact did you mean?"));
+   const choices=node("div","","contact-choice-list");
+   for(const choice of r.contact_choices){
+     const b=node("button","","secondary contact-choice-option");
+     b.type="button";
+     b.append(node("span",choice.label||"Unknown contact","contact-choice-name"));
+     const details=[
+       choice.sender||"",
+       choice.latest_timestamp?"Latest message: "+displayTime(choice.latest_timestamp):""
+     ].filter(Boolean).join(" · ");
+     if(details)b.append(node("span",details,"contact-choice-details"));
+     b.addEventListener("click",()=>chooseChronologicalSender(choice.candidate_guid));
+     choices.append(b);
+   }
+   picker.append(choices);
+   output.append(picker);
+ }
+ if(r.retrieval_mode==="chronological"){
+   output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
+   if(r.insufficient_evidence&&!r.contact_choices?.length){
+     output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
+   }
+ }else{
+   const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
+   output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
+     r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
+     (r.insufficient_evidence?" The evidence is incomplete.":""),"meta"));
  }
  if(r.context_warning){
    output.append(node("p","Note: The surrounding-conversation lookup failed; this answer uses individual matched messages only.","meta"));
