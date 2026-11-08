@@ -194,6 +194,32 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('resetInsightsQuickButtons();',self.js)
         self.assertIn('$("aiNewChatButton").onclick=clearAIChat',self.js)
 
+    def test_clean_ai_answer_sources_and_universal_button_feedback(self):
+        # Inline [M1] markers and raw GUIDs are internal references only.
+        # Keep actual source messages and conversation open actions.
+        self.assertIn("function cleanAnswerCitations(answer)",self.js)
+        self.assertIn('node("div",cleanAnswerCitations(r.answer),"ai-answer-text")',self.js)
+        self.assertNotIn('link.className="ai-citation"',self.js)
+        self.assertNotIn('Original message ID: ',self.js)
+        self.assertIn('node("h4","Source "+(index+1)',self.js)
+        self.assertIn('openConversation(s.guid)',self.js)
+        self.assertLess(
+            self.js.index("output.append(answer);"),
+            self.js.index("if(r.sources&&r.sources.length){")
+        )
+        self.assertNotIn("This viewer reads your Supabase messages directly.",self.html)
+        self.assertNotIn("Messages are grouped by exact conversation label",self.js)
+        self.assertIn('id="conversationNotice" class="meta" hidden',self.html)
+        self.assertIn('$("conversationNotice").hidden=false',self.js)
+        self.assertIn('$("conversationNotice").hidden=true',self.js)
+        self.assertIn('id="conversationClose"',self.html)
+        for state in ("button:hover:not(:disabled){",
+                      "button:active:not(:disabled){",
+                      "button:focus-visible{",
+                      "button:disabled{"):
+            self.assertIn(state,self.css)
+        self.assertIn('button:hover:not(:disabled),button:active:not(:disabled){transform:none}',self.css)
+
     def test_ai_searches_need_no_consent_checkbox(self):
         # Search and AI invocation are the deliberate user action.
         checkbox_ids={
