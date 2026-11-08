@@ -210,6 +210,13 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
     """Return the latest DB-verified message for the explicitly requested scope."""
     from recent_message_lookup import NEW_INTENTS, newest_answer
     if intent in NEW_INTENTS:
+        # Do not silently answer an all-time query when a date was requested.
+        if needs_unsupported_time_filter(question):
+            return {
+                "answer":"Date-filtered newest-message lookups aren't supported yet. Please ask for the newest stored message overall, or search a specific date.",
+                "sources":[], "insufficient_evidence":True,
+                "retrieval_mode":"chronological", "context_count":0
+            }
         who=contact or explicit_name(question) or explicit_recipient(question)
         return newest_answer(rest,question,who,tz,selected_guid,intent)
     if needs_unsupported_time_filter(question):
