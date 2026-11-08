@@ -145,7 +145,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 }
             else:
                 try:
-                    outcome = chronological_answer(rest,q,contact,history,tz,selected_guid)
+                    outcome = chronological_answer(rest,q,contact,history,tz,selected_guid,intent=intent)
                 except (ValueError,KeyError,TypeError) as exc:
                     return safe_error("supabase_chronological",exc)
             try:
