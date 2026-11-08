@@ -133,16 +133,31 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn("Privacy &amp; API use",self.html)
         self.assertIn('question:q,contact:"",timezone,consent:true',self.js)
         self.assertIn('question:q,contact:"",history,consent:true',self.js)
-        self.assertIn('button.textContent=isFollowup?"Searching…":"Thinking…";',self.js)
+        self.assertIn('button.textContent="Thinking…";',self.js)
         self.assertIn('button.textContent=originalButtonText;',self.js)
         self.assertIn('button.disabled=true;',self.js)
         self.assertIn('button.disabled=false;',self.js)
-        for rule in ("#aiAnswerButton:hover:not(:disabled)",
-                     "#aiAnswerButton:active:not(:disabled)",
-                     "#aiAnswerButton:focus-visible",
-                     "#aiAnswerButton:disabled",
+        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton)"
+        for rule in (selector+":hover:not(:disabled)",
+                     selector+":active:not(:disabled)",
+                     selector+":focus-visible",
+                     selector+":disabled",
                      "prefers-reduced-motion:reduce"):
             self.assertIn(rule,self.css)
+
+    def test_followup_stats_and_login_buttons_share_interactive_feedback(self):
+        for button in ("aiFollowupButton","insightsLoad","loginButton"):
+            self.assertIn('id="'+button+'"',self.html)
+        self.assertIn('button.setAttribute("aria-busy","true")',self.js)
+        self.assertIn('button.removeAttribute("aria-busy")',self.js)
+        self.assertIn('button.textContent="Signing in…"',self.js)
+        self.assertIn('button.textContent="Sign in"',self.js)
+        self.assertIn('button.textContent="Loading…"',self.js)
+        self.assertIn('button.textContent="Load statistics"',self.js)
+        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton)"
+        for state in ("",":hover:not(:disabled)",":active:not(:disabled)",
+                      ":focus-visible",":disabled"):
+            self.assertIn(selector+state+"{",self.css)
 
     def test_ai_searches_need_no_consent_checkbox(self):
         # Search and AI invocation are the deliberate user action.
@@ -153,7 +168,7 @@ class FeatureTabTests(unittest.TestCase):
         self.assertTrue(checkbox_ids.isdisjoint(self.parser.ids))
         self.assertNotIn("I agree to send",self.html)
         self.assertNotIn("Ask about plans, decisions, or past conversations.",self.html)
-        self.assertIn("AI answers may send your question",self.html)
+        self.assertIn("AI questions and relevant message excerpts may be sent to OpenAI",self.html)
         self.assertIn("Indexing sends selected private message texts",self.html)
         for obsolete in checkbox_ids:
             self.assertNotIn(obsolete,self.js)
