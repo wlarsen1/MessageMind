@@ -29,7 +29,7 @@ class ChronologicalTests(unittest.TestCase):
         self.assertEqual(route("What was the last message Adrian sent me?"),
                          "latest_received")
         self.assertEqual(route("What's the last text I sent Adrian?"),
-                         "unsupported_latest")
+                         "latest_sent")
         self.assertIsNone(route("What did we say about dinner?"))
 
     def test_last_direct_and_last_talked_route_chronologically(self):
