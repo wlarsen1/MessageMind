@@ -22,6 +22,8 @@ class RecentMessageTests(unittest.TestCase):
             "What's the latest text?":"latest_any",
             "What's the last message I sent?":"latest_sent",
             "What was my last outgoing message?":"latest_sent",
+            "What is the latest message I have sent?":"latest_sent",
+            "What is the latest message I’ve sent?":"latest_sent",
             "What was the last message I received?":"latest_global_received",
             "What is my most recent personal message?":"latest_direct_any",
             "What is my last one-on-one text?":"latest_direct_any",
