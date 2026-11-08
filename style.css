@@ -295,3 +295,33 @@ button:disabled{opacity:.55;cursor:wait}
  .contact-choice-option:hover:not(:disabled),
  .contact-choice-option:active:not(:disabled){transform:none}
 }
+
+
+/* Universal button feedback: preserve each button's existing role/color,
+   but give Close, source viewers, diagnostics, tabs and all other actions
+   the same visible hover lift, glow, pressed state and keyboard focus. */
+button{
+ transform:translateY(0);
+ transition:background-color .15s ease,color .15s ease,filter .15s ease,
+   transform .12s ease,box-shadow .15s ease,border-color .15s ease;
+}
+button:hover:not(:disabled){
+ filter:brightness(1.14);
+ transform:translateY(-2px);
+ box-shadow:0 5px 0 rgba(27,64,112,.72),0 0 20px rgba(98,165,255,.4);
+}
+button:active:not(:disabled){
+ filter:brightness(.95);
+ transform:translateY(2px) scale(.98);
+ box-shadow:0 1px 0 rgba(27,64,112,.85),
+   inset 0 2px 6px rgba(3,22,54,.25);
+}
+button:focus-visible{
+ outline:3px solid #a3cfff;
+ outline-offset:4px;
+}
+button:disabled{transform:none;cursor:wait}
+@media(prefers-reduced-motion:reduce){
+ button{transition:none}
+ button:hover:not(:disabled),button:active:not(:disabled){transform:none}
+}
