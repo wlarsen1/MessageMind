@@ -7,6 +7,7 @@ create table if not exists public.messages (
   sender text,
   contact_name text,
   conversation text,
+  chat_kind text check (chat_kind is null or chat_kind in ('direct','group','unknown')),
   body text not null
 );
 create index if not exists messages_timestamp_idx on public.messages(timestamp desc);
