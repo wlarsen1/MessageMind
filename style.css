@@ -199,7 +199,7 @@ button:disabled{opacity:.55;cursor:wait}
 }
 
 /* Primary calls to action share hover/press, focus and loading states. */
-:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton){
+:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button){
  background:#5795ef;
  color:#081527;
  box-shadow:0 3px 0 rgba(28,69,126,.75),0 0 0 transparent;
@@ -207,30 +207,30 @@ button:disabled{opacity:.55;cursor:wait}
  transition:background-color .15s ease,transform .12s ease,
    box-shadow .15s ease,filter .15s ease;
 }
-:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton):hover:not(:disabled){
+:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button):hover:not(:disabled){
  background:#79b2ff;
  box-shadow:0 5px 0 rgba(27,64,112,.75),0 0 20px rgba(98,165,255,.4);
  transform:translateY(-2px);
  filter:brightness(1.06);
 }
-:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton):active:not(:disabled){
+:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button):active:not(:disabled){
  background:#397edb;
  box-shadow:0 1px 0 rgba(27,64,112,.9),inset 0 2px 6px rgba(3,22,54,.22);
  transform:translateY(2px) scale(.98);
  filter:brightness(.95);
 }
-:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton):focus-visible{
+:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button):focus-visible{
  outline:3px solid #a3cfff;outline-offset:4px;
 }
-:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton):disabled{
+:is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button):disabled{
  opacity:.75;cursor:progress;
  box-shadow:0 1px 0 rgba(27,64,112,.6);
  transform:none;
 }
 @media(prefers-reduced-motion:reduce){
- :is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton){transition:none}
- :is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton):hover:not(:disabled),
- :is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton):active:not(:disabled){transform:none}
+ :is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button){transition:none}
+ :is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button):hover:not(:disabled),
+ :is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button):active:not(:disabled){transform:none}
 }
 
 
