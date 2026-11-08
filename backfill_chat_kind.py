@@ -131,6 +131,9 @@ def main(argv=None):
                 # Save AFTER server acknowledgement. Re-running a failed page
                 # is safe because SQL updates are idempotent.
                 save_cursor(state,last)
+                if seen % 1000 == 0:
+                    print("Metadata backfill: "+str(seen)+" scanned this run; "+
+                          str(uploaded)+" metadata records submitted.",flush=True)
     print(("UPLOADED METADATA" if args.upload else "PREVIEW (nothing sent)")+
           " | examined="+str(seen)+" | submitted="+str(uploaded)+
           " | modified="+str(updated))
