@@ -34,7 +34,7 @@ begin
     where jsonb_typeof(x) is distinct from 'object'
        or jsonb_typeof(x->'guid') is distinct from 'string'
        or length(x->>'guid') not between 1 and 250
-       or x->>'chat_kind' not in ('direct','group','unknown')
+       or coalesce(x->>'chat_kind','') not in ('direct','group','unknown')
   ) then
     raise exception 'Invalid metadata record';
   end if;
