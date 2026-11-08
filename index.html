@@ -27,14 +27,14 @@
   <button type="submit" id="aiFollowupButton">Send follow-up</button>
 <p class="meta provider-note">Follow-ups may send recent questions, answers and relevant message excerpts to OpenAI. API charges may apply.</p>
  </form>
- <button type="button" id="aiNewChatButton" class="secondary">New conversation</button>
+ <button type="button" id="aiNewChatButton" class="secondary mm-action-button">New conversation</button>
  <p class="meta">Follow-up history stays in this browser tab's memory and is cleared on refresh, sign-out, or New conversation.</p>
 </div>
 </section>
 <details class="tool-drawer" id="advancedSearchDrawer">
  <summary>Advanced search · exact keywords</summary>
  <p class="meta">Find messages containing specific words or phrases without sending them to OpenAI.</p>
- <section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button>Search</button></form><div id="results"></div></section>
+ <section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button id="keywordSearchButton" type="submit" class="mm-action-button">Search</button></form><div id="results"></div></section>
 </details>
 </div>
 <div class="feature-panel" id="panel-insights" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
@@ -50,8 +50,8 @@
   </div>
   <div class="insights-actions">
    <button id="insightsLoad" type="submit">Load statistics</button>
-   <button id="insightsAllTime" type="button" class="secondary">All time</button>
-   <button id="insightsThisYear" type="button" class="secondary">This year</button>
+   <button id="insightsAllTime" type="button" class="secondary mm-action-button">All time</button>
+   <button id="insightsThisYear" type="button" class="secondary mm-action-button">This year</button>
   </div>
  </form>
  <div id="insightsStatus" role="status" aria-live="polite">Choose filters and click Load statistics.</div>
