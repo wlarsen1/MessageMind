@@ -1,7 +1,6 @@
 """Exact longest/shortest messages from verified direct chats, never a semantic sample."""
 import re
 from statistics_router import statistics_dates
-from ai_answers import label_evidence
 
 EXTREME=re.compile(r"\b(longest|shortest)\b",re.I)
 TEXT=re.compile(r"\b(message|messages|text|texts|imessage|imessages)\b",re.I)
@@ -41,6 +40,7 @@ def extrema_answer(rest,q,contact,tz,intent):
         names=", ".join(str(r.get("display_name") or r.get("conversation") or "Unknown contact") for r in rows[:12])
         return _empty("Several separately identified contacts match "+target+": "+names+". Please use a full name or verified phone number; I won't combine them or choose one.")
     row=rows[0]
+    from ai_answers import label_evidence
     source=label_evidence([{
         "guid":row["guid"],"timestamp":row.get("timestamp"),
         "direction":row.get("direction"),"sender":row.get("sender") or "",
