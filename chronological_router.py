@@ -8,6 +8,9 @@ from datetime import datetime
 
 _LAST=re.compile(r"\b(last|latest|most\s+recent|newest)\b",re.I)
 _MSG=re.compile(r"\b(messages?|texts?|imessages?)\b",re.I)
+_DIRECT=re.compile(r"\b(personal|private|one[ -]?on[ -]?one|direct)\b",re.I)
+_TALKED=re.compile(r"\b(?:last|latest|most\s+recent)\s+time\s+(?:i|we)\s+(?:talked|texted|communicated|chatted)\s+(?:to|with)\b",re.I)
+_TALKED_TO=re.compile(r"\b(?:talked|texted|communicated|chatted)\s+(?:to|with)\s+([A-Za-z][A-Za-z0-9 ._'\-]{0,79})\s*[?.!]*$",re.I)
 _OUTBOUND=re.compile(r"\b(i\s+(?:sent|texted)|my\s+last\s+sent|i\s+wrote)\b",re.I)
 _RECEIVED=re.compile(r"\b(received?|got|from|sent\s+me|she\s+sent|he\s+sent|they\s+sent)\b",re.I)
 _FROM=re.compile(r"\bfrom\s+([A-Za-z][A-Za-z0-9 ._'\-]{0,79})\s*[?.!]*$",re.I)
@@ -22,13 +25,15 @@ _TIME_QUALIFIERS=re.compile(r"\b(yesterday|today|tomorrow|"
     r"\d{4}-\d{2}-\d{2})\b",re.I)
 
 def route(question):
-    """Returns 'latest_received', 'unsupported_latest', or None."""
+    """Route exact superlatives away from relevance-ranked semantic search."""
+    if _TALKED.search(question):
+        return "latest_direct_activity"
     if not _LAST.search(question) or not _MSG.search(question):
         return None
     if _OUTBOUND.search(question):
         return "unsupported_latest"
     if _RECEIVED.search(question):
-        return "latest_received"
+        return "latest_direct_received" if _DIRECT.search(question) else "latest_received"
     return "unsupported_latest"
 
 def explicit_name(question):
@@ -39,7 +44,7 @@ def explicit_name(question):
     internal punctuation that might belong to a contact's actual name.
     """
     question = question.strip().strip("\"'“”‘’").strip()
-    matched=_FROM.search(question)
+    matched=_FROM.search(question) or _TALKED_TO.search(question)
     if matched:
         text=matched.group(1).strip(" .?!")
         if text.casefold() not in _PRONOUNS and len(text)<=100:
@@ -100,8 +105,8 @@ def contact_choices(matches):
         "latest_timestamp":row.get("timestamp"),
     } for row in matches[:20] if isinstance(row,dict) and row.get("guid")]
 
-def chronological_answer(rest, question, contact, history, tz, selected_guid=None):
-    """Return formatted response or a safe clarification for latest received."""
+def chronological_answer(rest, question, contact, history, tz, selected_guid=None, intent="latest_received"):
+    """Return the latest DB-verified message for the explicitly requested scope."""
     if needs_unsupported_time_filter(question):
         return {
             "answer":"Date-restricted 'last message' lookups aren't supported yet. Ask for the latest received message overall, or use regular search for a specific day.",
@@ -115,11 +120,20 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
         if not reference:
             return {"answer":reason,"sources":[],"insufficient_evidence":True,
                     "retrieval_mode":"chronological","context_count":0}
-    matches=rest("rpc/mm_last_received_candidates","POST",{
-        "p_contact":who or None, "p_reference_guid":reference
-    }) or []
+    direct=intent in ("latest_direct_received","latest_direct_activity")
+    args={"p_contact":who or None,"p_reference_guid":reference}
+    if direct:
+        args["p_mode"]="either" if intent=="latest_direct_activity" else "received"
+    matches=rest(
+        "rpc/mm_last_direct_candidates" if direct else "rpc/mm_last_received_candidates",
+        "POST",args
+    ) or []
     if not matches:
-        return {"answer":"I couldn't find a received text for that name in the synchronized database. Check the spelling or include the full name in your question.",
+        missing=("I couldn't verify a one-to-one text with that person in the synchronized database. "
+                 "Group chats were excluded; try the full contact name or check that the direct conversation was synced."
+                 if direct else
+                 "I couldn't find a received text for that name in the synchronized database. Check the spelling or include the full name in your question.")
+        return {"answer":missing,
                 "sources":[],"insufficient_evidence":True,
                 "retrieval_mode":"chronological","context_count":0}
     keys={str(r.get("identity_key") or "").strip() for r in matches if isinstance(r,dict)}
@@ -132,9 +146,14 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
                     "sources":[],"insufficient_evidence":True,
                     "retrieval_mode":"chronological","context_count":0,
                     "contact_choices":contact_choices(matches)}
-        selected=rest("rpc/mm_last_received_by_candidate","POST",{
-            "p_candidate_guid":selected_guid
-        }) or []
+        if direct:
+            # A direct candidate already contains that conversation's newest
+            # matching message, and is verified against freshly re-queried results.
+            selected=[row for row in matches if row.get("guid")==selected_guid]
+        else:
+            selected=rest("rpc/mm_last_received_by_candidate","POST",{
+                "p_candidate_guid":selected_guid
+            }) or []
         if len(selected)!=1:
             return {"answer":"I couldn't verify the selected sender. Please try again.",
                     "sources":[],"insufficient_evidence":True,
@@ -164,8 +183,22 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
         display="“"+text+("…" if len(str(row.get("body") or ""))>700 else "")+"”"
     else:
         display="(No text body was stored for this message.)"
+    if intent=="latest_direct_received":
+        answer=(f"The latest received message in a one-to-one thread with {contact_label} "
+                f"was on {when}: {display} [M1] "
+                "I interpreted 'personal' as a direct (non-group) conversation, "
+                "not a judgment about whether the message content was personal.")
+    elif intent=="latest_direct_activity":
+        direction="you sent" if row.get("direction")=="Sent" else "you received"
+        answer=(f"The latest message exchanged in a one-to-one thread with {contact_label} "
+                f"was on {when} ({direction}): {display} [M1] "
+                "Group chats were excluded. This is the latest stored text, "
+                "not proof of the last verbal conversation.")
+    else:
+        answer=(f"The most recent received message from {contact_label} "
+                f"in your synchronized database was on {when}: {display} [M1]")
     return {
-        "answer":f"The most recent received message from {contact_label} in your synchronized database was on {when}: {display} [M1]",
+        "answer":answer,
         "sources":source, "insufficient_evidence":False,
         "retrieval_mode":"chronological","context_count":1,
         "candidate_count":len(matches),
