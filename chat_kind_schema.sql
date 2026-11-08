@@ -25,8 +25,10 @@ set search_path=public
 as $$
 declare modified integer;
 begin
-  if jsonb_typeof(p_items) is distinct from 'array'
-     or jsonb_array_length(p_items) not between 1 and 100 then
+  if jsonb_typeof(p_items) is distinct from 'array' then
+    raise exception 'Expected a metadata array';
+  end if;
+  if jsonb_array_length(p_items) not between 1 and 100 then
     raise exception 'Expected 1-100 metadata records';
   end if;
   if exists(
