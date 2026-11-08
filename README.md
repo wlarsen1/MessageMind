@@ -1129,3 +1129,42 @@ Only `index.html`, `app.js`, `style.css` and the offline frontend
 tests need updating. Deploy the latest GitHub commit in Render and
 refresh MessageMind. No Supabase SQL, Mac sync, or message reindexing
 is necessary.
+
+## Exact message counts in Ask MessageMind (November 2026)
+
+Questions such as **"How many messages have I sent back and forth with
+Camden?"**, **"How many messages did I send Camden?"** (use "to Camden"),
+**"How many messages did I receive from Camden?"**, and
+**"Who have I texted the most?"** now use direct database aggregation,
+**not** the 15-message semantic relevance sample. Supports month and
+year scopes such as "in October 2026", "last month", and "this year".
+Other questions continue to use the existing AI retrieval and
+chronological routes.
+
+**Required one-time migration:**
+1. Ensure `chat_kind_schema.sql` was installed and the local Mac
+   `backfill_chat_kind.py` metadata classification has been run.
+   Unclassified chat rows cannot be safely counted as direct texts.
+2. Open the repository's `message_statistics_schema.sql`, copy its
+   entire contents, and run it in **Supabase SQL Editor** once.
+   This installs a read-only, service-role-only aggregation function.
+   It does not upload, delete, reindex, or modify messages.
+3. In **Render**, deploy the latest GitHub commit and refresh the site.
+   No new API key or environment variable is necessary.
+4. Try "How many messages have I sent back and forth with Camden?"
+   and compare against Texting Insights. Different contact/group-chat
+   scope may lead to different counts.
+
+Privacy/accuracy: exact counts refer to verified direct-message records
+**currently saved in Supabase**, not unsynced or deleted local messages.
+A thread whose received sender addresses conflict is excluded; contacts
+sharing a first name are not automatically merged, and displayed labels
+do not establish unique identities. Counts may exclude direct messages
+that lack verified chat-kind metadata or sender identity; when detected,
+the answer explains the limitation. The new route sends no message text
+to OpenAI and includes no source GUIDs. Direct numerical answers don't
+show citation cards because aggregation produces no individual excerpts.
+If the migration is missing, the app returns a migration error rather
+than inventing a count from AI search results.
+
+Offline routing tests: `python3 -m unittest -v test_statistics_router.py`.
