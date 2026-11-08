@@ -151,6 +151,13 @@ function clearAIChat(){
  $("aiFollowupQuestion").value="";
 }
 
+function cleanAnswerCitations(answer){
+ return String(answer||"")
+   .replace(/[ \\t]*\\[M\\d+\\]/g,"")
+   .replace(/[ \\t]+([,.;!?])/g,"$1")
+   .replace(/ {2,}/g," ")
+   .trim();
+}
 function displayAIAnswer(r,question,turnNumber){
  const output=$("aiAnswerOutput");
  output.replaceChildren();
@@ -167,26 +174,9 @@ function displayAIAnswer(r,question,turnNumber){
      " through the current date / selected event period. Send dates do not prove event dates.";
    output.append(node("p",note,"ai-date-scope"));
  }
- const answer=node("div","","ai-answer-text");
- const sourceLookup=new Map((r.sources||[]).map(s=>[s.ref,s]));
- for(const part of String(r.answer||"").split(/(\[M\d+\])/g)){
-   const match=part.match(/^\[(M\d+)\]$/);
-   if(match&&sourceLookup.has(match[1])){
-     const source=sourceLookup.get(match[1]);
-     const link=document.createElement("a");
-     link.href="#ai-source-"+turnNumber+"-"+match[1];
-     link.textContent=part;
-     link.className="ai-citation";
-     link.title="Open original conversation for "+match[1];
-     link.addEventListener("click",event=>{
-       event.preventDefault();
-       openConversation(source.guid);
-     });
-     answer.append(link);
-   }else{
-     answer.append(document.createTextNode(part));
-   }
- }
+ // Internal [M1], [M2] citations map the AI answer to evidence below.
+ // Keep source records intact but omit the markers and inline links.
+ const answer=node("div",cleanAnswerCitations(r.answer),"ai-answer-text");
  output.append(answer);
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
    const picker=node("section","","contact-choice-picker");
@@ -221,13 +211,12 @@ function displayAIAnswer(r,question,turnNumber){
  if(r.sources&&r.sources.length){
    const details=document.createElement("details");details.open=true;
    details.append(node("summary","Sources ("+r.sources.length+")"));
-   for(const s of r.sources){
+   for(const [index,s] of r.sources.entries()){
      const card=node("article","","message ai-source");
      card.id="ai-source-"+turnNumber+"-"+s.ref;
-     card.append(node("h4","["+s.ref+"] "+(s.conversation||s.contact_name||s.sender||"Conversation"),"ai-source-head"),
+     card.append(node("h4","Source "+(index+1)+" · "+(s.conversation||s.contact_name||s.sender||"Conversation"),"ai-source-head"),
        node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
        node("div",s.body));
-     card.append(node("div","Original message ID: "+s.guid,"meta"));
      const openButton=node("button","View surrounding conversation","secondary mm-action-button");
      openButton.type="button";
      openButton.addEventListener("click",async()=>{
@@ -433,10 +422,12 @@ async function loadConversationPage(mode){
      $("conversationTitle").textContent=item.conversation||item.contact_name||item.sender||"Conversation";
      $("conversationSubtitle").textContent="Centered on "+displayTime(item.timestamp);
      if(!item.conversation||!item.conversation.trim()){
-       $("conversationNotice").textContent="This message has no conversation label. Only the cited message can be shown safely.";
+       $("conversationNotice").hidden=false;
+       $("conversationNotice").textContent="Conversation history can't be verified for this message.";
        conversationState.olderDone=true;conversationState.newerDone=true;
      }else{
-       $("conversationNotice").textContent="Messages are grouped by exact conversation label; similar or reused labels may mix chats. Verify participants and timestamps.";
+       $("conversationNotice").textContent="";
+     $("conversationNotice").hidden=true;
      }
    }else{
      if(msgs.length<r.page_size){
@@ -473,7 +464,8 @@ async function openConversation(guid){
  conversationList.replaceChildren();
  $("conversationTitle").textContent="Conversation";
  $("conversationSubtitle").textContent="Read-only message history";
- $("conversationNotice").textContent="Messages are limited to the same conversation label.";
+ $("conversationNotice").textContent="";
+ $("conversationNotice").hidden=true;
  $("conversationStatus").textContent="Opening cited message…";
  if(!conversationDialog.open)conversationDialog.showModal();
  await loadConversationPage("around");
