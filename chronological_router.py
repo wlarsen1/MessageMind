@@ -113,11 +113,11 @@ def canonical_sender(sender):
     if not isinstance(sender,str):
         return None
     value=sender.strip()
-    if re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+",value):
+    if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",value):
         return "email:"+value.casefold()
     # Only punctuation normally used for phone formatting may be removed.
-    if re.fullmatch(r"\\+?[\\d\\s().-]+",value):
-        digits=re.sub(r"\\D","",value)
+    if re.fullmatch(r"\+?[\d\s().-]+",value):
+        digits=re.sub(r"\D","",value)
         if len(digits)==10:
             digits="1"+digits
         if 10<=len(digits)<=15:
