@@ -3,7 +3,8 @@ Uses synthetic messages. Never calls a live database or AI provider.
 """
 import unittest
 from flask import Flask
-from chronological_router import route, explicit_name, last_verified_sender_source, is_direct_row
+from chronological_router import (route, explicit_name, last_verified_sender_source,
+                                  is_direct_row, canonical_sender, unique_contact_candidates)
 from ai_answers import register_answer
 
 OLD = {
@@ -145,6 +146,125 @@ class ChronologicalTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code,200,response.get_json())
         self.assertEqual(response.get_json()["sources"][0]["guid"],"new-private")
+
+    def test_phone_number_formatting_and_email_normalization(self):
+        self.assertEqual(canonical_sender("+12087577337"),"phone:12087577337")
+        self.assertEqual(canonical_sender("(208) 757-7337"),"phone:12087577337")
+        self.assertEqual(canonical_sender("208-757-7337"),"phone:12087577337")
+        self.assertEqual(canonical_sender("Person@Example.COM"),"email:person@example.com")
+        self.assertIsNone(canonical_sender("Me"))
+        self.assertIsNone(canonical_sender("Analee"))
+
+    def test_duplicate_analee_threads_auto_resolve_to_september_newest(self):
+        recent={
+            "guid":"september","timestamp":"2025-09-02T16:34:00+00:00",
+            "direction":"Received","sender":"+12087577337",
+            "contact_name":"Analee","conversation":"Analee",
+            "body":"Recent direct text","identity_key":"analee"
+        }
+        older={
+            "guid":"august","timestamp":"2025-08-30T19:16:00+00:00",
+            "direction":"Received","sender":"(208) 757-7337",
+            "contact_name":"Analee","conversation":"Analee (old thread)",
+            "body":"Older direct text","identity_key":"analee (old thread)"
+        }
+        app=Flask("duplicate-contact")
+        calls=[]
+        def rest(path,method="GET",data=None):
+            calls.append(path)
+            if path=="rpc/mm_last_direct_candidates":
+                self.assertEqual(data["p_mode"],"received")
+                return [older,recent]  # Deliberately out of chronological order
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":45659,"total_messages":45659}
+            raise AssertionError(path)
+        def forbidden(*args,**kwargs):
+            raise AssertionError("No AI or embedding calls")
+        register_answer(app,lambda:True,rest,forbidden,forbidden,forbidden)
+        result=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I received a personal message from Analee?",
+            "consent":True
+        })
+        self.assertEqual(result.status_code,200,result.get_json())
+        response=result.get_json()
+        self.assertFalse(response["insufficient_evidence"])
+        self.assertEqual(response["sources"][0]["guid"],"september")
+        self.assertIn("Sep 02, 2025",response["answer"])
+        self.assertNotIn("contact_choices",response)
+        self.assertEqual(response["candidate_count"],1)
+        # A stale browser choice cannot force the older duplicate to win.
+        stale=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I received a personal message from Analee?",
+            "selected_sender_guid":"august","consent":True
+        })
+        self.assertTrue(stale.get_json()["insufficient_evidence"])
+        self.assertEqual(stale.get_json()["sources"],[])
+
+    def test_distinct_numbers_with_same_name_remain_separate(self):
+        base={
+            "guid":"a","timestamp":"2025-09-02T16:34:00+00:00",
+            "direction":"Received","sender":"+12087577337",
+            "contact_name":"Analee","conversation":"Analee",
+            "body":"A","identity_key":"analee"
+        }
+        different=dict(base,guid="b",sender="+12087570000",
+                       conversation="Analee (other)",identity_key="analee other")
+        choices=unique_contact_candidates([base,different],direct=True)
+        self.assertEqual(len(choices),2)
+        app=Flask("different-phones")
+        def rest(path,method="GET",data=None):
+            if path=="rpc/mm_last_direct_candidates":
+                return [base,different]
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":2,"total_messages":2}
+            raise AssertionError(path)
+        def no_ai(*args,**kwargs):
+            raise AssertionError("no AI")
+        register_answer(app,lambda:True,rest,no_ai,no_ai,no_ai)
+        r=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I received a personal message from Analee?",
+            "consent":True
+        })
+        self.assertEqual(r.status_code,200,r.get_json())
+        self.assertTrue(r.get_json()["insufficient_evidence"])
+        self.assertEqual(len(r.get_json()["contact_choices"]),2)
+
+    def test_sent_and_received_threads_same_number_use_verified_contact(self):
+        latest_sent={
+            "guid":"sent-sep","timestamp":"2025-09-03T12:00:00+00:00",
+            "direction":"Sent","sender":"Me","contact_name":"Analee",
+            "conversation":"Analee updated","body":"Newer sent text",
+            "identity_key":"analee updated"
+        }
+        old_received={
+            "guid":"received-aug","timestamp":"2025-08-30T12:00:00+00:00",
+            "direction":"Received","sender":"+12087577337",
+            "contact_name":"Analee","conversation":"Analee original",
+            "body":"Older received","identity_key":"analee original"
+        }
+        same_thread_received=dict(latest_sent,
+            guid="received-sep",timestamp="2025-08-28T12:00:00+00:00",
+            direction="Received",sender="+12087577337")
+        app=Flask("sent-thread")
+        def rest(path,method="GET",data=None):
+            if path=="rpc/mm_last_direct_candidates":
+                if data["p_mode"]=="either":
+                    return [latest_sent,old_received]
+                if data["p_mode"]=="received":
+                    return [same_thread_received,old_received]
+            if path=="rpc/mm_semantic_status":
+                return {"indexed":10,"total_messages":10}
+            raise AssertionError(path)
+        def no_ai(*args,**kwargs):raise AssertionError("no AI call")
+        register_answer(app,lambda:True,rest,no_ai,no_ai,no_ai)
+        result=app.test_client().post("/api/assistant/answer",json={
+            "question":"When was the last time I talked to Analee?",
+            "consent":True
+        })
+        self.assertEqual(result.status_code,200,result.get_json())
+        self.assertEqual(result.get_json()["sources"][0]["guid"],"sent-sep")
+        self.assertNotIn("contact_choices",result.get_json())
+        self.assertEqual(result.get_json()["candidate_count"],1)
 
     def test_explicit_contact_parsing(self):
         self.assertEqual(explicit_name("What was the last message I received from Adrian?"),"Adrian")
