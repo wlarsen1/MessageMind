@@ -1004,3 +1004,81 @@ message per stored conversation label and at most 20 candidates.
 When conversation labels themselves are unreliable or multiple people
 share one number, the system cannot perfectly reconstruct their
 identities; verify the cited original thread if something looks wrong.
+
+## Critical fix: named group chats must never count as personal (Nov 7, 2026)
+
+The previous "personal"/"last talked to" search guessed that a
+conversation was direct if its label didn't contain "Group" or commas.
+This is incorrect for named groups such as **Spotify 🎧**. The Mac
+Messages database contains authoritative chat membership signals
+(`chat.style` and `chat_handle_join` participant count), but the old
+sync discarded them.
+
+### One-time installation (in this order)
+
+1. Open **Supabase SQL Editor** and run **`chat_kind_schema.sql`**
+   from GitHub. It adds an optional `chat_kind` column, an authenticated
+   metadata backfill RPC, and updates the direct-message lookup to
+   require **`chat_kind='direct'`**. It never deletes or alters message
+   bodies. Existing rows stay NULL until classified.
+2. On Render, **Manual Deploy → Deploy latest commit**. This supports
+   `chat_kind` on new sync uploads and adds `/api/sync/chat-kind`,
+   authenticated using the **existing Mac sync key**. No additional
+   credential or OpenAI API call is needed.
+3. **Update the files on your Mac** that run MessageMind syncing.
+   Copy the newest `sync_mac.py` and `backfill_chat_kind.py` into your
+   active MessageMind folder (download the latest repository ZIP, or
+   pull the latest Git commit if your local folder is a clone).
+   If you manually replace `sync_mac.py`, keep a backup of your copy.
+4. **Preview locally** (Mac Terminal, inside that folder):
+   `python3 backfill_chat_kind.py --limit 100`.
+   This reads only GUIDs and chat membership from macOS Messages
+   read-only, prints aggregate counts, and sends **nothing**.
+5. To classify your entire synced history and update Supabase with
+   *metadata only*, explicitly authorize the one-time transfer:
+   `python3 backfill_chat_kind.py --limit 100000 --upload --acknowledge-cloud-storage`
+   It uses the existing Mac Keychain sync key, works in bounded
+   100-record batches, and checkpoints safely at
+   `~/.messagemind-chat-kind-state.json`. If interrupted, run the
+   same command again to continue. It sends only `guid` and
+   `chat_kind` (direct/group/unknown), **not message contents,
+   names, participants or timestamps**.
+6. In Supabase SQL Editor, check metadata coverage **without reading
+   messages**:
+   `select coalesce(chat_kind,'unclassified') as kind, count(*)
+   from public.messages group by 1 order by 1;`
+   The count of unclassified rows should fall as backfill completes.
+   Some records may remain unclassified if they are absent from the
+   current Mac database. Backfill does **not** advance the normal
+   message-sync checkpoint or create duplicate messages.
+
+### Safety rules
+
+- A chat is marked **group** if macOS reports group-style chat (43)
+  or more than one remote participant.
+- A chat is marked **direct** only if exactly **one** chat is linked
+  to the message, exactly **one** remote participant exists, and
+  the chat is not group-style.
+- A record with missing/ambiguous membership is **unknown**.
+  **Unknown and group messages are excluded** from personal/direct
+  lookups, regardless of display name.
+- The SQL RPC adds a `verified-direct:` marker to the returned
+  identity key. The API rejects results lacking this marker, so an
+  outdated label-based SQL function fails closed rather than returning
+  a group message again. Normal keyword and general AI search still
+  include groups where appropriate; only queries asking about
+  **personal/direct** messages and the newest **direct** exchanged
+  text use this classification.
+- MessageMind cannot determine whether a direct message is emotionally
+  personal or the date of the last phone/in-person conversation. The
+  feature identifies one-to-one texts only, and citations link to
+  the original stored message.
+
+### Offline checks
+
+`python -m unittest -v test_chat_kind.py test_chronological_router.py`
+verifies a synthetic Spotify-named group, metadata-only backfill,
+server validation and exact direct lookup. GitHub Actions remains
+manual/pull-request only to avoid routine email notifications. These
+offline tests do not validate the actual Mac chat.db or live Supabase
+migration, so check the verified results on MessageMind after backfill.
