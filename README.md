@@ -1100,3 +1100,32 @@ state.
 `test_feature_tabs.py` changed. Deploy latest GitHub commit to
 Render and refresh. No Supabase SQL or Mac syncing changes required.
 GitHub Actions remains manual/pull-request only.
+
+## Compact AI sources and universal button feedback (November 7, 2026)
+
+The **Ask AI** answer is now displayed as clean prose: generated
+`[M1]`, `[M2]`, etc. evidence markers are stripped **in the display
+only**, rather than turned into inline buttons. The full **Sources**
+list appears immediately beneath the answer, with sequential human
+labels (Source 1, Source 2, ...) and the original text, timestamp and
+sender/conversation title. The raw GUID/Original message ID is not
+printed; it remains attached internally to the source so
+**View surrounding conversation** still loads the correct cited text.
+Source records and server-side provenance are unchanged.
+
+In the conversation viewer, remove the two repeated explanatory lines
+about Supabase/OpenAI and grouping by conversation label. A short
+warning still appears only if the conversation cannot be verified for
+the cited message; do not silently show unrelated history.
+
+All `button` elements now share hover glow/lift, pressed feedback and
+visible keyboard focus, with a reduced-motion fallback. This includes
+**Close**, all viewer controls, source conversation buttons, feature
+tabs, search, indexing actions and Insights controls. Loading labels
+and duplicate-click prevention remain on buttons that perform network
+requests; instantaneous actions still execute immediately.
+
+Only `index.html`, `app.js`, `style.css` and the offline frontend
+tests need updating. Deploy the latest GitHub commit in Render and
+refresh MessageMind. No Supabase SQL, Mac sync, or message reindexing
+is necessary.
