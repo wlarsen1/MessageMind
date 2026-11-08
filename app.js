@@ -153,8 +153,8 @@ function clearAIChat(){
 
 function cleanAnswerCitations(answer){
  return String(answer||"")
-   .replace(/[ \\t]*\\[M\\d+\\]/g,"")
-   .replace(/[ \\t]+([,.;!?])/g,"$1")
+   .replace(/[ \t]*\[M\d+\]/g,"")
+   .replace(/[ \t]+([,.;!?])/g,"$1")
    .replace(/ {2,}/g," ")
    .trim();
 }
