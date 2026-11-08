@@ -159,6 +159,41 @@ class FeatureTabTests(unittest.TestCase):
                       ":focus-visible",":disabled"):
             self.assertIn(selector+state+"{",self.css)
 
+    def test_search_new_chat_viewer_and_preset_buttons_respond_like_ask(self):
+        # The original Ask CTA animation must now cover every requested control.
+        for button_id in ("keywordSearchButton","aiNewChatButton",
+                          "insightsAllTime","insightsThisYear"):
+            self.assertIn(button_id,self.parser.ids)
+        self.assertIn('class="secondary mm-action-button"',self.html)
+        self.assertIn('id="keywordSearchButton" type="submit" class="mm-action-button"',self.html)
+        self.assertIn('node("button","View surrounding conversation","secondary mm-action-button")',
+                      self.js)
+        css_selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button)"
+        for selector in (css_selector+"{",
+                         css_selector+":hover:not(:disabled){",
+                         css_selector+":active:not(:disabled){",
+                         css_selector+":focus-visible{",
+                         css_selector+":disabled{"):
+            self.assertIn(selector,self.css)
+        self.assertIn('prefers-reduced-motion:reduce',self.css)
+        # Search and conversation source buttons show loading state and
+        # restore their label in a finally block after errors as well.
+        self.assertIn('button.textContent="Searching…";',self.js)
+        self.assertIn('button.textContent="Search";',self.js)
+        self.assertIn('openButton.textContent="Opening…";',self.js)
+        self.assertIn('openButton.textContent="View surrounding conversation";',self.js)
+        self.assertIn('openButton.removeAttribute("aria-busy")',self.js)
+        self.assertIn('async function openConversation(guid)',self.js)
+        self.assertIn('await loadConversationPage("around");',self.js)
+        # Date shortcuts pass their button to the existing stats loader;
+        # do not start another request while statistics are loading.
+        self.assertIn('return loadInsights($("insightsAllTime"))',self.js)
+        self.assertIn('return loadInsights($("insightsThisYear"))',self.js)
+        self.assertIn('if(insightsLoading)return;',self.js)
+        self.assertIn('function resetInsightsQuickButtons()',self.js)
+        self.assertIn('resetInsightsQuickButtons();',self.js)
+        self.assertIn('$("aiNewChatButton").onclick=clearAIChat',self.js)
+
     def test_ai_searches_need_no_consent_checkbox(self):
         # Search and AI invocation are the deliberate user action.
         checkbox_ids={
