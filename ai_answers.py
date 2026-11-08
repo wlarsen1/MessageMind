@@ -147,7 +147,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 try:
                     outcome = chronological_answer(rest,q,contact,history,tz,selected_guid,intent=intent)
                 except (ValueError,KeyError,TypeError) as exc:
-                    return safe_error("supabase_chronological",exc)
+                    return safe_error("supabase_direct" if intent in ("latest_direct_received","latest_direct_activity") else "supabase_chronological",exc)
             try:
                 counts=rest("rpc/mm_semantic_status","POST",{})
                 indexed,total=int(counts["indexed"]),int(counts["total_messages"])
