@@ -11,6 +11,7 @@ from followup_context import validated_history, resolve_followup_date, reused_gu
 from hybrid_retrieval import query_candidates
 from chronological_router import route, chronological_answer
 from statistics_router import route_statistics, statistics_answer
+from message_extrema_router import route_extrema, extrema_answer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -127,6 +128,20 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        extrema_intent = route_extrema(q)
+        if extrema_intent:
+            try:
+                outcome = extrema_answer(rest, q, contact, tz, extrema_intent)
+            except (ValueError, TypeError, KeyError) as exc:
+                if isinstance(exc, ValueError) and "date-range format" in str(exc):
+                    return jsonify(error=str(exc)), 400
+                return safe_error("supabase_extrema", exc)
+            outcome.update(indexed=0, total_messages=0, date_scope=None,
+                           inherited_date=False, reused_sources=0,
+                           context_warning=False, retrieval_fallback=False,
+                           keyword_only_anchors=0, candidate_count=0)
+            return jsonify(**outcome)
 
         # Exact whole-history metrics MUST NOT be invented from a retrieval sample.
         # Execute the read-only aggregate RPC without embeddings or OpenAI.
