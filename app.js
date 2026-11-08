@@ -1,4 +1,30 @@
-let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();clearInsights();resetFeatureTabs();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{e.preventDefault();const area=$("results");area.replaceChildren();status("Searching…");try{const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});const rows=await api("/api/messages?"+params);for(const m of rows){const card=node("article","","message");card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));area.append(card)}status(`${rows.length} results`)}catch(err){status(err.message)}};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
+let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();clearInsights();resetFeatureTabs();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{
+ e.preventDefault();
+ const button=$("keywordSearchButton");
+ if(button.disabled)return;
+ button.disabled=true;
+ button.textContent="Searching…";
+ button.setAttribute("aria-busy","true");
+ const area=$("results");
+ area.replaceChildren();
+ status("Searching…");
+ try{
+   const params=new URLSearchParams({q:$("keyword").value,contact:$("contact").value,limit:"75"});
+   const rows=await api("/api/messages?"+params);
+   for(const m of rows){
+     const card=node("article","","message");
+     card.append(node("div",`${displayTime(m.timestamp)} · ${m.direction} · ${m.contact_name||m.sender||m.conversation||"Unknown"}`,"meta"),node("div",m.body));
+     area.append(card);
+   }
+   status(`${rows.length} results`);
+ }catch(err){
+   status(err.message);
+ }finally{
+   button.disabled=false;
+   button.textContent="Search";
+   button.removeAttribute("aria-busy");
+ }
+};$("askForm").onsubmit=async e=>{e.preventDefault();$("answer").textContent="";status("Asking…");try{const r=await api("/api/ask",{method:"POST",body:JSON.stringify({question:$("question").value,keyword:$("askKeyword").value,consent:true})});$("answer").textContent=r.answer;status("Answer returned; verify against original texts.")}catch(err){status(err.message)}};$("retrieveForm").onsubmit=async e=>{e.preventDefault();const area=$("retrieveResults");area.replaceChildren();status("Finding relevant messages…");try{const params=new URLSearchParams({question:$("retrieveQuestion").value,contact:$("retrieveContact").value});const data=await api("/api/retrieve?"+params);area.append(node("p",data.matches.length+" potential matches · keyword matching (not AI analysis)","meta"));for(const m of data.matches){const card=node("article","","message");card.append(node("div",displayTime(m.timestamp)+" · "+m.direction+" · "+(m.contact_name||m.sender||m.conversation||"Unknown"),"meta"),node("div",m.body));area.append(card)}status(data.matches.length+" potential matches found")}catch(err){status(err.message)}};
 async function updateSemanticStatus(){
  const dest=$("semanticStatus");
  try{
@@ -202,9 +228,21 @@ function displayAIAnswer(r,question,turnNumber){
        node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
        node("div",s.body));
      card.append(node("div","Original message ID: "+s.guid,"meta"));
-     const openButton=node("button","View surrounding conversation","secondary");
+     const openButton=node("button","View surrounding conversation","secondary mm-action-button");
      openButton.type="button";
-     openButton.addEventListener("click",()=>openConversation(s.guid));
+     openButton.addEventListener("click",async()=>{
+       if(openButton.disabled)return;
+       openButton.disabled=true;
+       openButton.textContent="Opening…";
+       openButton.setAttribute("aria-busy","true");
+       try{
+         await openConversation(s.guid);
+       }finally{
+         openButton.disabled=false;
+         openButton.textContent="View surrounding conversation";
+         openButton.removeAttribute("aria-busy");
+       }
+     });
      card.append(openButton);
      details.append(card);
    }
@@ -424,7 +462,7 @@ async function loadConversationPage(mode){
    }
  }
 }
-function openConversation(guid){
+async function openConversation(guid){
  if(typeof guid!=="string"||!guid)return;
  conversationState.version++;
  conversationState.anchor=guid;
@@ -438,7 +476,7 @@ function openConversation(guid){
  $("conversationNotice").textContent="Messages are limited to the same conversation label.";
  $("conversationStatus").textContent="Opening cited message…";
  if(!conversationDialog.open)conversationDialog.showModal();
- loadConversationPage("around");
+ await loadConversationPage("around");
 }
 $("conversationClose").onclick=()=>conversationDialog.close();
 $("conversationEarlier").onclick=()=>loadConversationPage("older");
@@ -477,6 +515,15 @@ function clearInsights(){
  $("insightsLoad").disabled=false;
  $("insightsLoad").textContent="Load statistics";
  $("insightsLoad").removeAttribute("aria-busy");
+ resetInsightsQuickButtons();
+}
+function resetInsightsQuickButtons(){
+ for(const [id,label] of [["insightsAllTime","All time"],["insightsThisYear","This year"]]){
+   const button=$(id);
+   button.disabled=false;
+   button.textContent=label;
+   button.removeAttribute("aria-busy");
+ }
 }
 function insightMetric(label,value,note=""){
  const card=node("article","","insights-kpi");
@@ -569,7 +616,7 @@ function renderInsights(){
  renderInsightsMonths();
  renderInsightsWords();
 }
-async function loadInsights(){
+async function loadInsights(quickButton=null){
  if(insightsLoading||!token)return;
  clearAdvancedInsights();
  const current=++insightsEpoch;
@@ -579,6 +626,13 @@ async function loadInsights(){
  button.disabled=true;
  button.textContent="Loading…";
  button.setAttribute("aria-busy","true");
+ for(const id of ["insightsAllTime","insightsThisYear"]){
+   $(id).disabled=true;
+ }
+ if(quickButton){
+   quickButton.textContent="Loading…";
+   quickButton.setAttribute("aria-busy","true");
+ }
  where.textContent="Calculating statistics from your synchronized messages…";
  $("insightsDashboard").hidden=true;
  const payload={
@@ -606,6 +660,7 @@ async function loadInsights(){
      button.disabled=false;
      button.textContent="Load statistics";
      button.removeAttribute("aria-busy");
+     resetInsightsQuickButtons();
    }
  }
 }
@@ -628,16 +683,18 @@ for(const field of ["insightsStart","insightsEnd"]){
  $(field).addEventListener("change",()=>{insightsYear.value="";});
 }
 $("insightsAllTime").onclick=()=>{
+ if(insightsLoading)return;
  insightsYear.value="";
  $("insightsStart").value="";
  $("insightsEnd").value="";
- loadInsights();
+ return loadInsights($("insightsAllTime"));
 };
 $("insightsThisYear").onclick=()=>{
+ if(insightsLoading)return;
  insightsYear.value=String(currentInsightsYear);
  $("insightsStart").value=currentInsightsYear+"-01-01";
  $("insightsEnd").value=currentInsightsYear+"-12-31";
- loadInsights();
+ return loadInsights($("insightsThisYear"));
 };
 
 
