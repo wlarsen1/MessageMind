@@ -11,7 +11,10 @@ _MSG=re.compile(r"\b(messages?|texts?|imessages?)\b",re.I)
 _DIRECT=re.compile(r"\b(personal|private|one[ -]?on[ -]?one|direct)\b",re.I)
 _TALKED=re.compile(r"\b(?:last|latest|most\s+recent)\s+time\s+(?:i|we)\s+(?:talked|texted|communicated|chatted)\s+(?:to|with)\b",re.I)
 _TALKED_TO=re.compile(r"\b(?:talked|texted|communicated|chatted)\s+(?:to|with)\s+([A-Za-z][A-Za-z0-9 ._'\-]{0,79})\s*[?.!]*$",re.I)
-_OUTBOUND=re.compile(r"\b(i\s+(?:sent|texted)|my\s+last\s+sent|i\s+wrote)\b",re.I)
+_OUTBOUND=re.compile(r"\b(i\s+(?:sent|texted|wrote)|my\s+(?:(?:last|latest|most recent)\s+)?(?:sent|outgoing)|messages?\s+i\s+sent)\b",re.I)
+_RECIPIENT=re.compile(r"\bto\s+([A-Za-z][A-Za-z0-9 ._'/-]{0,79})\s*[?.!]*$",re.I)
+_WITH=re.compile(r"\bwith\s+([A-Za-z][A-Za-z0-9 ._'/-]{0,79})\s*[?.!]*$",re.I)
+_SENT_TO=re.compile(r"\bi\s+(?:sent|texted|wrote)\s+(?:to\s+)?([A-Za-z][A-Za-z0-9 ._'/-]{0,79})\s*[?.!]*$",re.I)
 _RECEIVED=re.compile(r"\b(received?|got|from|sent\s+me|she\s+sent|he\s+sent|they\s+sent)\b",re.I)
 _FROM=re.compile(r"\bfrom\s+([A-Za-z][A-Za-z0-9 ._'\-]{0,79})\s*[?.!]*$",re.I)
 _SENT_ME=re.compile(r"\b([A-Za-z][A-Za-z0-9 ._'\-]{0,65}?)\s+sent\s+me\b",re.I)
@@ -25,16 +28,40 @@ _TIME_QUALIFIERS=re.compile(r"\b(yesterday|today|tomorrow|"
     r"\d{4}-\d{2}-\d{2})\b",re.I)
 
 def route(question):
-    """Route exact superlatives away from relevance-ranked semantic search."""
+    """Route timestamp-superlative questions to whole-database lookups.
+
+    Named received lookups retain their existing verified-sender flow.
+    Global questions never implicitly inherit a person from chat history.
+    """
     if _TALKED.search(question):
         return "latest_direct_activity"
     if not _LAST.search(question) or not _MSG.search(question):
         return None
-    if _OUTBOUND.search(question):
-        return "unsupported_latest"
-    if _RECEIVED.search(question):
-        return "latest_direct_received" if _DIRECT.search(question) else "latest_received"
-    return "unsupported_latest"
+    named=explicit_name(question) or explicit_recipient(question)
+    direct=bool(_DIRECT.search(question))
+    outgoing=bool(_OUTBOUND.search(question) or _RECIPIENT.search(question))
+    incoming=bool(_RECEIVED.search(question))
+    if outgoing:
+        return "latest_direct_sent" if direct else "latest_sent"
+    if incoming:
+        if named or re.search(r"\b(?:from|sent\s+me)\s+(?:her|him|them|that\s+person)\b", question, re.I):
+            return "latest_direct_received" if direct else "latest_received"
+        return "latest_global_direct_received" if direct else "latest_global_received"
+    if direct or named:
+        return "latest_direct_any"
+    return "latest_any"
+
+
+def explicit_recipient(question):
+    """Parse named recipients without interpreting pronouns as contact names."""
+    question=question.strip().strip("\\"'“”‘’").strip()
+    matched=_RECIPIENT.search(question) or _WITH.search(question) or _SENT_TO.search(question)
+    if not matched:
+        return None
+    candidate=matched.group(1).strip(" .?!")
+    if candidate.casefold() in _PRONOUNS or len(candidate)>100:
+        return None
+    return candidate or None
 
 def explicit_name(question):
     """Extract an explicit name, including from a quoted natural-language question.
@@ -181,6 +208,10 @@ def contact_choices(matches):
 
 def chronological_answer(rest, question, contact, history, tz, selected_guid=None, intent="latest_received"):
     """Return the latest DB-verified message for the explicitly requested scope."""
+    from recent_message_lookup import NEW_INTENTS, newest_answer
+    if intent in NEW_INTENTS:
+        who=contact or explicit_name(question) or explicit_recipient(question)
+        return newest_answer(rest,question,who,tz,selected_guid,intent)
     if needs_unsupported_time_filter(question):
         return {
             "answer":"Date-restricted 'last message' lookups aren't supported yet. Ask for the latest received message overall, or use regular search for a specific day.",
