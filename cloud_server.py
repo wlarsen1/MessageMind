@@ -189,6 +189,31 @@ def sync():
     except ValueError: return jsonify(error="Sync failed"),503
 
 
+@app.post("/api/sync/contact-names")
+def sync_contact_names():
+    """Upload only GUID + contact name, under the existing Mac sync key."""
+    key=request.headers.get("X-Sync-Key","")
+    if not SYNC or len(SYNC)<32 or not hmac.compare_digest(key,SYNC):
+        return jsonify(error="Unauthorized"),401
+    batch=request.get_json(silent=True)
+    if not isinstance(batch,list) or not 1<=len(batch)<=100:
+        return jsonify(error="Expected 1-100 contact metadata records"),400
+    clean=[]
+    for row in batch:
+        if not isinstance(row,dict):return jsonify(error="Invalid metadata"),400
+        guid,name=row.get("guid"),row.get("contact_name")
+        if (not isinstance(guid,str) or not 1<=len(guid)<=250
+            or not isinstance(name,str) or not 1<=len(name.strip())<=160
+            or any(ord(ch)<32 for ch in name)):
+            return jsonify(error="Invalid metadata"),400
+        clean.append({"guid":guid,"contact_name":name.strip()})
+    try:
+        updated=rest("rpc/mm_backfill_contact_names","POST",{"p_items":clean})
+        return jsonify(submitted=len(clean),updated=int(updated))
+    except (ValueError,TypeError):
+        return jsonify(error="Contact name repair unavailable; run contact_names_schema.sql"),503
+
+
 @app.post("/api/sync/chat-kind")
 def backfill_chat_kind():
     """Metadata-only historical sync, authenticated by the existing Mac sync key."""
