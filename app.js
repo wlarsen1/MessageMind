@@ -184,7 +184,7 @@ function displayAIAnswer(r,question,turnNumber){
    for(const [index,s] of r.sources.entries()){
      const card=node("article","","message ai-source");
      card.id="ai-source-"+turnNumber+"-"+s.ref;
-     card.append(node("h4","Source "+(index+1)+" · "+(s.conversation||s.contact_name||s.sender||"Conversation"),"ai-source-head"),
+     card.append(node("h4","Source "+(index+1)+" · "+(((s.contact_name&&/^\\+?[\\d\\s().-]+$/.test(s.conversation||""))?s.contact_name:(s.conversation||s.contact_name||s.sender||"Conversation"))),"ai-source-head"),
        node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
        node("div",s.body));
      const openButton=node("button","View surrounding conversation","secondary mm-action-button");
