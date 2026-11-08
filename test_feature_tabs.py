@@ -137,7 +137,7 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('button.textContent=originalButtonText;',self.js)
         self.assertIn('button.disabled=true;',self.js)
         self.assertIn('button.disabled=false;',self.js)
-        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton)"
+        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button)"
         for rule in (selector+":hover:not(:disabled)",
                      selector+":active:not(:disabled)",
                      selector+":focus-visible",
@@ -154,7 +154,7 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('button.textContent="Sign in"',self.js)
         self.assertIn('button.textContent="Loading…"',self.js)
         self.assertIn('button.textContent="Load statistics"',self.js)
-        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton)"
+        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button)"
         for state in ("",":hover:not(:disabled)",":active:not(:disabled)",
                       ":focus-visible",":disabled"):
             self.assertIn(selector+state+"{",self.css)
