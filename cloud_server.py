@@ -177,11 +177,44 @@ def sync():
         try: datetime.fromisoformat(r["timestamp"].replace("Z","+00:00"))
         except (TypeError, ValueError, KeyError): return jsonify(error="Invalid date"), 400
         if r.get("direction") not in ("Sent","Received"): return jsonify(error="Invalid direction"), 400
-        clean.append({k:r.get(k) for k in ("guid","apple_id","timestamp","direction","sender","contact_name","conversation","body")})
+        item={k:r.get(k) for k in ("guid","apple_id","timestamp","direction","sender","contact_name","conversation","body")}
+        if "chat_kind" in r:
+            if r["chat_kind"] not in ("direct","group","unknown"):
+                return jsonify(error="Invalid chat kind"),400
+            item["chat_kind"]=r["chat_kind"]
+        clean.append(item)
     try:
         rest("messages?on_conflict=guid", "POST", clean, {"Prefer":"resolution=merge-duplicates,return=minimal"})
         return jsonify(upserted=len(clean))
     except ValueError: return jsonify(error="Sync failed"),503
+
+
+@app.post("/api/sync/chat-kind")
+def backfill_chat_kind():
+    """Metadata-only historical sync, authenticated by the existing Mac sync key."""
+    key=request.headers.get("X-Sync-Key","")
+    if not SYNC or len(SYNC)<32 or not hmac.compare_digest(key,SYNC):
+        return jsonify(error="Unauthorized"),401
+    batch=request.get_json(silent=True)
+    if not isinstance(batch,list) or not 1<=len(batch)<=100:
+        return jsonify(error="Expected 1-100 chat metadata records"),400
+    clean=[]
+    for row in batch:
+        if not isinstance(row,dict):
+            return jsonify(error="Invalid metadata"),400
+        guid=row.get("guid")
+        kind=row.get("chat_kind")
+        if not isinstance(guid,str) or not 1<=len(guid)<=250 or not isinstance(kind,str) or kind not in ("direct","group","unknown"):
+            return jsonify(error="Invalid metadata"),400
+        # Never forward body, contact names, or other unexpected fields.
+        clean.append({"guid":guid,"chat_kind":kind})
+    try:
+        updated=rest("rpc/mm_backfill_chat_kinds","POST",{"p_items":clean})
+        if not isinstance(updated,int) or not 0<=updated<=len(clean):
+            return jsonify(error="Unexpected metadata update result"),503
+        return jsonify(accepted=len(clean),updated=updated)
+    except ValueError:
+        return jsonify(error="Metadata sync unavailable. Apply chat_kind_schema.sql in Supabase."),503
 
 
 def maintenance_authorized():
