@@ -206,7 +206,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else{
+ }else if(r.retrieval_mode!=="statistics"){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
