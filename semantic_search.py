@@ -33,6 +33,8 @@ def safe_error(stage, error):
             advice = "OpenAI embedding request failed. Check Render logs and API status."
     elif stage == "supabase_chronological":
         advice = "Chronological message lookup is unavailable. Run chronological_lookup_schema.sql in Supabase SQL Editor, then verify the database function works."
+    elif stage == "supabase_direct":
+        advice = "One-to-one message lookup is unavailable. Run direct_message_lookup_schema.sql in Supabase SQL Editor, then verify the function works."
     elif stage == "supabase_dated_search":
         advice = "Date-aware message retrieval is not ready. Run date_aware_schema.sql in Supabase SQL Editor, then verify the function works."
     elif stage == "supabase_answer_search":
