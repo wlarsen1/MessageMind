@@ -96,6 +96,13 @@ def last_verified_sender_source(history, rest):
         return None,"I couldn't identify a sender from the last cited messages. Ask again with the person's name."
     return None,"I couldn't determine who you mean. Ask again with the person's name (for example, 'What was the last message from Adrian?')."
 
+def is_direct_row(row):
+    """Fail closed for marked group chats, even if an RPC misbehaves."""
+    conversation=str(row.get("conversation") or "").strip()
+    if not conversation or "," in conversation:
+        return False
+    return not bool(re.match(r"^group(?:\\s|:)",conversation,re.I))
+
 def contact_choices(matches):
     """Display-only alternatives. Never place raw message bodies in choices."""
     return [{
@@ -114,6 +121,10 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
             "context_count":0,
         }
     who=contact or explicit_name(question)
+    # The user's previous question (not an AI-generated answer) can
+    # disambiguate "her" without treating a group-chat citation as a DM.
+    if not who and history:
+        who=explicit_name(history[-1].get("question",""))
     reference=None
     if not who:
         reference,reason=last_verified_sender_source(history,rest)
@@ -128,6 +139,8 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
         "rpc/mm_last_direct_candidates" if direct else "rpc/mm_last_received_candidates",
         "POST",args
     ) or []
+    if direct:
+        matches=[m for m in matches if isinstance(m,dict) and is_direct_row(m)]
     if not matches:
         missing=("I couldn't verify a one-to-one text with that person in the synchronized database. "
                  "Group chats were excluded; try the full contact name or check that the direct conversation was synced."
@@ -176,7 +189,7 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
         "conversation":str(row.get("conversation") or ""),
         "body":str(row.get("body") or "")[:700]
     }],tz)
-    contact_label=(row.get("contact_name") or row.get("sender") or who or "that sender")
+    contact_label=((row.get("conversation") or row.get("contact_name") or who) if direct else (row.get("contact_name") or row.get("sender") or who or "that sender"))
     when=source[0]["local_time"]
     text=source[0]["body"].strip()
     if text:
@@ -184,16 +197,16 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
     else:
         display="(No text body was stored for this message.)"
     if intent=="latest_direct_received":
-        answer=(f"The latest received message in a one-to-one thread with {contact_label} "
+        answer=(f"The latest received message in a thread labeled as one-to-one with {contact_label} "
                 f"was on {when}: {display} [M1] "
-                "I interpreted 'personal' as a direct (non-group) conversation, "
-                "not a judgment about whether the message content was personal.")
+                "I interpreted 'personal' as an individual (non-group) thread, not a judgment "
+                "about the message's subject. Unmarked group threads may still be misclassified.")
     elif intent=="latest_direct_activity":
         direction="you sent" if row.get("direction")=="Sent" else "you received"
-        answer=(f"The latest message exchanged in a one-to-one thread with {contact_label} "
+        answer=(f"The latest stored message exchanged in a thread labeled as one-to-one with {contact_label} "
                 f"was on {when} ({direction}): {display} [M1] "
-                "Group chats were excluded. This is the latest stored text, "
-                "not proof of the last verbal conversation.")
+                "Labeled group chats were excluded. An unmarked group may still appear; "
+                "this does not establish when you last spoke in person or by phone.")
     else:
         answer=(f"The most recent received message from {contact_label} "
                 f"in your synchronized database was on {when}: {display} [M1]")
