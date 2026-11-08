@@ -82,7 +82,7 @@ with reference as (
 eligible as (
  select m.guid,m."timestamp",m.direction,m.sender,m.contact_name,
         m.conversation,m.body,
-        lower(btrim(m.conversation)) as identity_key
+        'verified-direct:' || lower(btrim(m.conversation)) as identity_key
  from public.messages m
  left join reference r on true
  where m."timestamp" is not null
