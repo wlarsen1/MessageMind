@@ -915,3 +915,52 @@ Reduced-motion settings suppress the transform animation.
 No SQL migration, indexing restart, or Mac-side changes are needed.
 The updated `test_feature_tabs.py` checks missing field references,
 the unfiltered request payload, notice location and hover/press states.
+
+## Accurate latest direct-message answers and consistent CTA buttons (Nov 7, 2026)
+
+**Why:** Exact latest-message answers had inconsistently used semantic hits
+for "when was the last time I talked to [person]" and the old received
+lookup could return a group chat for "last personal message". Neither is
+proof of the last one-to-one interaction.
+
+**Install:** Run `direct_message_lookup_schema.sql` in Supabase SQL
+Editor. The new `public.mm_last_direct_candidates` function is
+read-only and service-role-only. Deploy the newest GitHub commit via
+Render, refresh MessageMind and test:
+
+- `When was the last time I talked to Analee?` — deterministic
+  latest **sent or received direct text**, excluding labeled group chats.
+- `When was the last time I received a personal message from Analee?`
+  — deterministic latest **received direct text**, excluding labeled
+  group chats. It does **not** classify message content as personal
+  or meaningful.
+- Follow-ups like `When was the last time I received a personal message
+  from her?` can reuse a name stated in the previous **user-written
+  question**, not a potentially incorrect previous AI response.
+
+The database function conservatively excludes conversations whose
+labels start with `Group:` (or `Group `) or contain comma-separated
+participant labels, and excludes unlabelled conversations. The
+application also rejects these group rows even if a broken database
+function returns them. **A group chat without a recognizable group
+label could still be misclassified**; source citations let you inspect
+the conversation. With incomplete or conflicting data, MessageMind
+must ask for clarification or say it cannot verify a direct message.
+It cannot determine the last time you talked in person or by voice;
+this feature checks saved texts only. If multiple direct chats match,
+it offers selectable contacts and verifies the selected candidate in
+the current database result set. Non-personal "last received" questions
+retain their previous scope (which may include groups).
+
+**Frontend consistency:** **Send follow-up**, **Load statistics**, and
+**Sign in** share the Ask MessageMind hover glow, pressed state,
+keyboard focus and reduced-motion behavior. Their button labels change
+to `Thinking…`, `Loading…`, or `Signing in…` during requests,
+and restore on success/error. These changes require no additional SQL
+beyond the direct-message lookup above.
+
+**Verification:** `python -m unittest -v test_chronological_router.py
+test_feature_tabs.py` plus `node --check app.js`. Because GitHub Actions
+is manual/pull-request only to avoid repeated notifications, run these
+tests manually before release. A live Supabase SQL smoke check is
+`select count(*) from public.mm_last_direct_candidates('Analee',null,'received');`.
