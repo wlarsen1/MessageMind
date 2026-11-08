@@ -228,7 +228,9 @@ function displayAIAnswer(r,question,turnNumber){
    picker.append(choices);
    output.append(picker);
  }
- if(r.retrieval_mode==="chronological"){
+ if(r.retrieval_mode==="statistics"){
+   output.append(node("p","Calculated directly from stored, membership-verified one-to-one messages. Group chats and unverified direct chats are excluded. No message content was sent to OpenAI.","meta"));
+ }else if(r.retrieval_mode==="chronological"){
    output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
    if(r.insufficient_evidence&&!r.contact_choices?.length){
      output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
