@@ -1240,3 +1240,65 @@ an older newest stored message can mean the Mac sync is behind.
 Run synthetic tests with
 `python3 -m unittest -v test_recent_message_lookup.py test_chronological_router.py`.
 No destructive operation or AI reindexing is needed.
+
+## Restore contact names from local VCF (Nov 2026)
+
+Your 16 MB `~/Documents/MessageMind-contacts.vcf` export can resolve
+phone numbers without the missing `contacts_helper.swift`. Contact book
+contents stay on the Mac. Only the matched name on an individual message
+is uploaded with the normal synchronization, as before.
+
+### Safe local fix (preserves existing Mac customizations)
+
+Download **`vcf_contacts.py`** and **`install_vcf_sync_patch.py`** from
+this repository into your currently active
+`~/Downloads/MessageMind-main` folder; don't replace the local
+`sync_mac.py` or `sync_runner.py` with the repository copies.
+
+```bash
+cd ~/Downloads/MessageMind-main
+python3 install_vcf_sync_patch.py
+python3 -m py_compile sync_mac.py sync_runner.py vcf_contacts.py
+python3 sync_mac.py --incremental --limit 10 --contacts-file ~/Documents/MessageMind-contacts.vcf
+```
+
+The final command is a **read-only preview**: no messages are uploaded
+and the incremental sync checkpoint does not advance. The patcher also
+creates timestamped backup copies of both scripts. Once preview is
+successful, the already-installed 5-minute auto-sync will resume passing
+`--contacts-file` and matching names. Check
+`tail -n 25 ~/Library/Logs/MessageMind/sync.log` and
+`tail -n 25 ~/Library/Logs/MessageMind/errors.log`.
+
+### Repair already-synced messages without changing the sync checkpoint
+
+Run **`contact_names_schema.sql`** in the Supabase SQL Editor, then
+deploy the latest GitHub commit to Render to enable
+`/api/sync/contact-names`. Copy **`backfill_contact_names.py`** beside
+`vcf_contacts.py` in your local MessageMind folder. Preview:
+
+```bash
+python3 backfill_contact_names.py --limit 100
+```
+
+After confirming the preview, upload one small metadata-only batch:
+
+```bash
+python3 backfill_contact_names.py --limit 100 --upload --acknowledge-cloud-storage
+```
+
+You can then continue in bounded chunks with
+`--limit 1000 --upload --acknowledge-cloud-storage`, repeating until
+the Mac messages history is covered. The independent
+`~/.messagemind-contact-backfill-state.json` resumes after each
+acknowledged batch; it **does not reset or advance**
+`~/.messagemind-sync-state.json`. Only verified one-to-one
+conversation contact matches are included. Contact names already
+present are not overwritten; only blank or number-like contact labels
+are repaired. No message bodies or full contact export are transmitted
+by this repair endpoint. This process updates cached cloud metadata
+but does not rewrite embeddings. Do not manually remove the
+backfill-state file or reset the sync checkpoint.
+
+Synthetic offline checks:
+`python3 -m unittest -v test_vcf_contacts.py`
