@@ -20,16 +20,16 @@ FAKE={
 class WordMentionTests(unittest.TestCase):
     def test_natural_language_phrasings(self):
         cases={
-            "What personal conversations include the name Preston the most?":("Preston",True),
+            "What personal conversations include the name Preston the most?":("Preston",True,False),
             "Which direct conversations mention Preston most?":("Preston",True),
-            "Which chats mentioned Preston the most?":("Preston",False),
+            "Which chats mentioned Preston the most?":("Preston",False,False),
             "Which group chats mention Preston the most?":("Preston",False)
         }
-        for question,(word,direct_only) in cases.items():
+        for question,(word,direct_only,group_only) in cases.items():
             with self.subTest(question=question):
                 intent=route_word_mentions(question)
                 self.assertIsNotNone(intent)
-                self.assertEqual(intent,{"word":word,"direct_only":direct_only})
+                self.assertEqual(intent,{"word":word,"direct_only":direct_only,"group_only":group_only})
 
     def test_not_mistaken_for_contact_lookup(self):
         for q in (
@@ -49,6 +49,7 @@ class WordMentionTests(unittest.TestCase):
             self.assertEqual(path,"rpc/mm_conversation_word_mentions")
             self.assertEqual(data["p_word"],"Preston")
             self.assertTrue(data["p_direct_only"])
+            self.assertFalse(data["p_group_only"])
             self.assertEqual(data["p_limit"],10)
             return FAKE
         intent=route_word_mentions("What personal conversations include the name Preston the most?")
@@ -90,7 +91,7 @@ class WordMentionTests(unittest.TestCase):
         def rest(*_args):
             return {"matching_messages":0,"conversation_count":0,
                     "ranked_conversations":[]}
-        result=word_mentions_answer(rest,{"word":"Preston","direct_only":True})
+        result=word_mentions_answer(rest,{"word":"Preston","direct_only":True,"group_only":False})
         self.assertIn("no stored messages",result["answer"])
         self.assertIn("unsynchronized",result["answer"])
 
