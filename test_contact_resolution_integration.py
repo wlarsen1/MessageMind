@@ -28,13 +28,15 @@ class IntegrationTests(unittest.TestCase):
             if path=="rpc/mm_contact_directory":
                 return DIRECTORY
             if path=="rpc/mm_message_extrema":
-                self.assertEqual(payload["p_contact"],"+18015550101")
+                self.assertIn(payload["p_contact"],("+18015550101","+18015550303"))
+                trey=payload["p_contact"]=="+18015550101"
+                name="Treyden Hall" if trey else "Alex Smith"
                 return {
-                    "candidates":[{"guid":"real-guid-treyden",
+                    "candidates":[{"guid":"real-guid-treyden" if trey else "alex-example",
                         "timestamp":"2026-11-08T23:00:00+00:00",
-                        "direction":"Received","sender":"+18015550101",
-                        "contact_name":"Treyden Hall","conversation":"Treyden Hall",
-                        "display_name":"Treyden Hall",
+                        "direction":"Received","sender":payload["p_contact"],
+                        "contact_name":name,"conversation":name,
+                        "display_name":name,
                         "body":"A long synthetic message", "characters":24,"words":4}],
                     "candidate_count":1,"ambiguous_threads":0,
                     "unclassified_matching":0}
@@ -85,9 +87,11 @@ class IntegrationTests(unittest.TestCase):
         # Selection is always revalidated against fresh current identities.
         selected=self.ask("What's the longest message from Alex?",
                           selected_contact_key="phone:18015550303")
-        # The extrema mock is Trey-specific, so this proves the selection reached
-        # the proper exact lookup by expecting its assertion to fire.
-        self.assertNotEqual(selected["retrieval_mode"],"contact_resolution")
+        self.assertEqual(selected["retrieval_mode"],"extrema")
+        self.assertIn("Alex Smith",selected["answer"])
+        self.assertTrue(any(path=="rpc/mm_message_extrema" and
+                            payload["p_contact"]=="+18015550303"
+                            for path,payload in self.calls))
 
 if __name__=="__main__":
     unittest.main()
