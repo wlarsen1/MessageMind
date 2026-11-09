@@ -1,4 +1,55 @@
-let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};const response=await fetch(path,{...options,headers:{...headers,...(options.headers||{})}});const data=await response.json();if(!response.ok){if(response.status===401){if($("conversationDialog").open)$("conversationDialog").close();token="";sessionStorage.removeItem("mm_token");clearAIChat();clearInsights();resetFeatureTabs();view()}throw Error((data.error||"Request failed")+(data.upstream_status?" ("+(data.stage==="openai"?"OpenAI":"Supabase")+" HTTP "+data.upstream_status+")":""))}return data}$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{
+let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){
+ const {timeoutMs=0,...requestOptions}=options;
+ const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};
+ const controller=timeoutMs>0?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
+ try{
+   let response;
+   try{
+     response=await fetch(path,{...requestOptions,
+       headers:{...headers,...(requestOptions.headers||{})},
+       ...(controller?{signal:controller.signal}:{})});
+   }catch(err){
+     if(err?.name==="AbortError"){
+       throw new Error("MessageMind did not respond within "+Math.round(timeoutMs/1000)+
+                       " seconds. The server may be busy. You can retry your question.");
+     }
+     throw new Error("Could not connect to MessageMind. Check your connection and Render service, then try again.");
+   }
+   let data;
+   try{
+     const body=await response.text();
+     data=body?JSON.parse(body):{};
+   }catch(err){
+     throw new Error("MessageMind returned HTTP "+response.status+
+                     " without a valid JSON response. Check Render logs and try again.");
+   }
+   if(!response.ok){
+     if(response.status===401){
+       if($("conversationDialog").open)$("conversationDialog").close();
+       token="";sessionStorage.removeItem("mm_token");
+       clearAIChat();clearInsights();resetFeatureTabs();view();
+     }
+     let reason=String(data.error||"Request failed");
+     const stage=String(data.stage||"");
+     if(data.upstream_status){
+       const service=stage==="openai"?"OpenAI":stage.startsWith("supabase")?"Supabase":"upstream service";
+       reason+=" ("+service+" HTTP "+data.upstream_status+")";
+     }else if([502,503,504].includes(response.status)){
+       reason+=" (MessageMind/Render HTTP "+response.status+")";
+     }else if(response.status===429){
+       reason+=" (request limit reached)";
+     }else{
+       reason+=" (HTTP "+response.status+")";
+     }
+     throw new Error(reason);
+   }
+   return data;
+ }finally{
+   if(timer!==null)clearTimeout(timer);
+ }
+}
+$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{
  e.preventDefault();
  const button=$("keywordSearchButton");
  if(button.disabled)return;
