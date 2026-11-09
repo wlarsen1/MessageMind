@@ -12,6 +12,7 @@ from hybrid_retrieval import query_candidates
 from chronological_router import route, chronological_answer
 from statistics_router import route_statistics, statistics_answer
 from message_extrema_router import route_extrema, extrema_answer
+from activity_router import route_activity, activity_answer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -128,6 +129,27 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        # Questions about who texted whom on a date need a complete database
+        # scan of that window, not sampled semantic hits. No OpenAI request.
+        activity_intent = route_activity(q)
+        if activity_intent:
+            try:
+                outcome = activity_answer(rest, q, contact, tz, activity_intent)
+            except (ValueError, TypeError, KeyError, OverflowError) as exc:
+                if isinstance(exc, ValueError) and (
+                    "too many messages" in str(exc) or
+                    "specify yesterday" in str(exc) or
+                    "Unrecognized month" in str(exc)
+                ):
+                    return jsonify(error=str(exc)), 400
+                return safe_error("supabase_activity", exc)
+            outcome.update(indexed=0, total_messages=0, date_scope=None,
+                           inherited_date=False, reused_sources=0,
+                           context_warning=False, retrieval_fallback=False,
+                           keyword_only_anchors=0,
+                           candidate_count=outcome.get("activity",{}).get("direct_identities",0))
+            return jsonify(**outcome)
 
         extrema_intent = route_extrema(q)
         if extrema_intent:
