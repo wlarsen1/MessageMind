@@ -18,16 +18,19 @@ let store = CNContactStore()
 var status = CNContactStore.authorizationStatus(for: .contacts)
 
 if mode == "--authorize" && status == .notDetermined {
+    final class PermissionResult: @unchecked Sendable {
+        var approved = false
+    }
     let done = DispatchSemaphore(value: 0)
-    var approved = false
+    let permission = PermissionResult()
     store.requestAccess(for: .contacts) { granted, error in
-        approved = granted && error == nil
+        permission.approved = granted && error == nil
         done.signal()
     }
     if done.wait(timeout: .now() + .seconds(120)) == .timedOut {
         fail("Permission prompt timed out; open System Settings > Privacy & Security > Contacts")
     }
-    if !approved { fail("Access not granted; enable Contacts access in System Settings") }
+    if !permission.approved { fail("Access not granted; enable Contacts access in System Settings") }
     status = CNContactStore.authorizationStatus(for: .contacts)
 }
 
