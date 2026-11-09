@@ -1347,3 +1347,74 @@ Tests include the Peter November 8 boundary, named group exclusion,
 distinct contact counts, pagination past 500 records and a full Flask
 route with embedding/API calls forbidden. These are not live Supabase
 tests; verify against your own Messages after deployment.
+
+
+## Live macOS Contacts sync (November 2026)
+
+MessageMind can now automatically recognize new and renamed people after their
+contacts have synced to the Mac. The same five-minute LaunchAgent that
+synchronizes Messages queries Apple's authorized Contacts framework through
+the local contacts_helper.swift script. No new daemon or scheduled job is
+installed.
+
+Privacy and safety:
+- Contacts names, phone numbers and email addresses stay on the Mac. Only
+  per-message GUID + matched name reaches the existing cloud endpoint.
+- New messages still sync normally. A contact change triggers a targeted
+  metadata-only refresh of existing verified one-on-one Mac chat messages.
+- Group chats, unknown membership and shared/ambiguous address matches are
+  excluded. Contact deletions are not automatically propagated to cloud
+  history. The original Messages checkpoint is never changed by this repair.
+- A local state file with hashes (not the whole address book) and a resume
+  cursor is stored with user-only permissions in
+  ~/Library/Application Support/MessageMind/live-contact-refresh.json.
+- On the first run, the old VCF export is used only as a baseline for detecting
+  addresses added or renamed since that export. Future runs use Mac Contacts.
+
+One-time server deployment: in Supabase SQL Editor execute
+live_contact_names_schema.sql, then in Render deploy the latest GitHub commit.
+This upgrades the existing service-role-only contact metadata RPC to accept
+renamed direct-message labels without modifying any message body.
+
+One-time Mac preparation: Download the following three NEW files from
+this repository into the CURRENT ~/Downloads/MessageMind-main folder:
+contacts_helper.swift, live_contact_refresh.py,
+install_live_contacts_patch.py. Keep the existing local sync_mac.py,
+sync_runner.py and auto_sync.py files; the patcher makes dated backups of
+all three and preserves local changes. The existing vcf_contacts.py
+and backfill_contact_names.py must also be present.
+
+Run these commands in Terminal, one at a time:
+
+    cd ~/Downloads/MessageMind-main
+    python3 install_live_contacts_patch.py
+    swift contacts_helper.swift --authorize
+    swift contacts_helper.swift --check
+    python3 live_contact_refresh.py --limit 20
+
+The first two Swift commands ask for and confirm macOS Contacts permission.
+The preview command reads local metadata only; it does not upload or modify
+the checkpoint. Contacts authorization requires an interactive Mac session.
+In macOS System Settings > Privacy & Security > Contacts, check the
+permission for Terminal/the Contacts helper. macOS can apply different
+background LaunchAgent access restrictions.
+
+After the preview, to refresh currently missing names immediately, run:
+
+    python3 live_contact_refresh.py --limit 500 --upload --acknowledge-cloud-storage
+
+The five-minute background job will also apply bounded metadata updates
+automatically on contact changes, resuming any partially processed batch.
+If background Contacts permission fails, the normal message upload
+falls back to the existing exported VCF and logs a warning; newly added
+names cannot update until full Mac Contacts access succeeds.
+
+Verify with:
+
+    python3 setup_auto_sync.py status
+    tail -n 30 ~/Library/Logs/MessageMind/sync.log
+    tail -n 20 ~/Library/Logs/MessageMind/errors.log
+
+Do not publish VCF exports, contact lists, message contents, or sync keys.
+Offline tests: python3 -m unittest -v test_live_contact_refresh.py.
+Actual macOS Contacts permission and launchd access require local testing.
