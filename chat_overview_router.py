@@ -226,7 +226,8 @@ def chat_overview_answer(rest,intent,resolved,tz):
         descriptor=("you've sent messages to" if direction=="sent" else
                     "you've received messages from" if direction=="received" else
                     "you've exchanged messages with")
-        answer=(f"You have {selected_ids:,} verified one-to-one chat identities "
+        label="identity" if selected_ids==1 else "identities"
+        answer=(f"You have {selected_ids:,} verified one-to-one chat {label} "
                 f"{descriptor} in your synchronized MessageMind records. "
                 "This counts independently verified addresses, not necessarily "
                 f"unique human beings. Group chats ({groups:,} distinct labels) "
