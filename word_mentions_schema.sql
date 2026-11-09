@@ -9,6 +9,7 @@
 CREATE OR REPLACE FUNCTION public.mm_conversation_word_mentions(
   p_word text,
   p_direct_only boolean DEFAULT true,
+  p_group_only boolean DEFAULT false,
   p_limit integer DEFAULT 10
 )
 RETURNS jsonb
@@ -20,6 +21,9 @@ DECLARE
 BEGIN
   IF p_word IS NULL OR p_word !~ '^[A-Za-z]{2,40}$' THEN
     RAISE EXCEPTION 'Search word must be 2-40 letters';
+  END IF;
+  IF p_direct_only IS NULL OR p_group_only IS NULL OR (p_direct_only AND p_group_only) THEN
+    RAISE EXCEPTION 'Invalid chat scope';
   END IF;
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 20 THEN
     RAISE EXCEPTION 'Invalid result limit';
@@ -38,6 +42,7 @@ BEGIN
     FROM public.messages m
     WHERE m.chat_kind IN ('direct','group')
       AND (NOT p_direct_only OR m.chat_kind='direct')
+      AND (NOT p_group_only OR m.chat_kind='group')
       AND nullif(btrim(m.conversation),'') IS NOT NULL
       AND nullif(btrim(m.body),'') IS NOT NULL
       AND to_tsvector('simple'::regconfig,coalesce(m.body,''))
@@ -76,9 +81,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.mm_conversation_word_mentions(text,boolean,integer)
+REVOKE ALL ON FUNCTION public.mm_conversation_word_mentions(text,boolean,boolean,integer)
   FROM public,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.mm_conversation_word_mentions(text,boolean,integer)
+GRANT EXECUTE ON FUNCTION public.mm_conversation_word_mentions(text,boolean,boolean,integer)
   TO service_role;
 
 -- Optional index for larger histories. Build outside a transaction if needed:
@@ -86,4 +91,4 @@ GRANT EXECUTE ON FUNCTION public.mm_conversation_word_mentions(text,boolean,inte
 --   ON public.messages USING GIN (to_tsvector('simple'::regconfig,coalesce(body,'')));
 --
 -- Safe metadata-only diagnostic after installation:
--- SELECT (public.mm_conversation_word_mentions('Preston',true,10)->>'conversation_count')::integer;
+-- SELECT (public.mm_conversation_word_mentions('Preston',true,false,10)->>'conversation_count')::integer;
