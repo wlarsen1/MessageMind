@@ -1504,3 +1504,57 @@ Synthetic regression checks:
 UI timeout behavior should also be verified in the browser by checking that
 a failed follow-up leaves its input intact and displays an inline error and
 retry button; the client-specific tests have not been executed in-browser.
+
+
+## Exact personal-chat existence and conversation counts (November 2026)
+
+MessageMind can now respond to these questions without AI search:
+
+- Do I have a personal chat with Preston?
+- Have I ever texted Trey? (outgoing messages)
+- Has Trey texted me? (incoming messages)
+- Who have I exchanged messages with?
+- How many personal chats, group chats, or conversations do I have?
+- How many people have I texted?
+
+These questions use verified Supabase message metadata, not semantic
+embeddings or relevance-ranked AI samples. They return counts and latest
+message timestamps in the browser's timezone without sending new message
+contents to OpenAI.
+
+### One-time activation
+
+1. Run **direct_chat_overview_schema.sql** in Supabase SQL Editor.
+   This adds a service-role-only read-only RPC. No message data or secrets
+   should be copied into the SQL editor.
+2. In Render, deploy the latest MessageMind commit.
+3. Refresh MessageMind and ask "Do I have a personal chat with Preston?"
+
+This avoids the older AI answer search path for those questions, but
+it does not repair the underlying mm_answer_search HTTP 500 error that
+can still affect other general AI-search requests.
+
+### Identity and data-completeness rules
+
+Saved full names, commonly recognized nicknames, shortened names and
+normalized phone/email identifiers are resolved against the existing
+verified contact directory. Ambiguous matches ask the user to choose.
+
+Personal chats count only messages marked direct whose stored label has
+one independently verified received sender. Group chats are never
+counted as people. Conflicting sender labels, sent-only labels without a
+verified identity, and unclassified records are excluded and reported.
+A missing verified match means "couldn't verify", not proof no messages
+exist. Identity totals count independent verified addresses; identical
+real people using multiple numbers may be counted separately. Display
+labels can change, so conversation counts are approximate distinct
+stored labels, not immutable chat IDs.
+
+### Synthetic tests
+
+Run: python3 -m unittest -v test_chat_overview_router.py
+
+The regression tests cover contact aliases, Preston presence, count and
+latest timestamp, sent versus received, incomplete records, ambiguous
+names, group chat exclusion and no OpenAI calls. The tests have been
+committed, but live Supabase validation remains necessary after deployment.
