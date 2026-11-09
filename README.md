@@ -1460,3 +1460,47 @@ python3 -m unittest -v test_contact_resolution.py test_contact_resolution_integr
 
 These regression tests were added but have not yet been executed
 against the user's live Supabase account.
+
+
+## Visible follow-up errors, retries, and exact word-in-conversation rankings
+
+The Ask MessageMind follow-up form now displays request progress and error
+details **directly below Send follow-up** instead of only above the answer
+history. It keeps the unfinished question and existing answer on failures and
+shows a Retry follow-up button. New questions receive the same behavior.
+Browser requests have a 90-second limit and distinguish timeouts, network
+failures, upstream HTTP errors, and invalid JSON/HTML error responses. The
+backend converts outbound transport timeouts to redacted application errors.
+
+### One-time SQL update for exact mention counts
+
+In Supabase SQL Editor, run **word_mentions_schema.sql** once, then deploy
+the latest GitHub commit to Render. Refresh MessageMind (hard refresh if its
+browser script is cached). No Mac sync changes, message upload, or reindex are
+required. The SQL function is restricted to the service role.
+
+Examples:
+- "What personal conversations include the name Preston the most?" counts
+  messages with the whole word Preston in chats marked direct, and ranks
+  the stored conversation labels.
+- "Which chats mention Preston most?" includes stored direct + group labels.
+- "Which group chats mention Preston the most?" uses only group chat labels.
+
+Counts are of **messages containing the word**, not total word occurrences
+in each message. The query uses the entire synchronized database, not a
+small AI relevance sample, and does not send new message contents to OpenAI.
+Unknown/unclassified chats are excluded; names can change and identical
+stored labels may combine distinct historical conversations. Only single
+English-alphabet word terms are currently recognized in this exact route.
+
+The database's full-text index is optional. If searches are slow as the
+message archive grows, the schema file includes an optional GIN-index
+command. For diagnostics, the answer route returns the stage name without
+returning message bodies, database details, or credentials.
+
+Synthetic regression checks:
+    python3 -m unittest -v test_word_mentions_router.py
+
+UI timeout behavior should also be verified in the browser by checking that
+a failed follow-up leaves its input intact and displays an inline error and
+retry button; the client-specific tests have not been executed in-browser.
