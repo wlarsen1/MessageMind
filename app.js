@@ -422,6 +422,10 @@ async function submitAIChatTurn(isFollowup){
      })
    });
    if(requestEpoch!==aiChatEpoch)return;
+   if(!r || typeof r.answer!=="string" || !r.answer.trim() ||
+      (r.sources!==undefined && !Array.isArray(r.sources))){
+     throw new Error("MessageMind returned an incomplete answer. The question was preserved; try again.");
+   }
    if(isFollowup){
      const previous=node("article","","ai-previous-turn");
      while($("aiAnswerOutput").firstChild){
