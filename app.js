@@ -206,7 +206,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(r.retrieval_mode!=="statistics"&&r.retrieval_mode!=="activity"){
+ }else if(!["statistics","activity","contact_resolution"].includes(r.retrieval_mode)){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
@@ -222,13 +222,15 @@ function displayAIAnswer(r,question,turnNumber){
        choice.latest_timestamp?"Latest message: "+displayTime(choice.latest_timestamp):""
      ].filter(Boolean).join(" · ");
      if(details)b.append(node("span",details,"contact-choice-details"));
-     b.addEventListener("click",()=>chooseChronologicalSender(choice.candidate_guid));
+     b.addEventListener("click",()=>choice.candidate_key ? chooseResolvedContact(choice.candidate_key) : chooseChronologicalSender(choice.candidate_guid));
      choices.append(b);
    }
    picker.append(choices);
    output.append(picker);
  }
- if(r.retrieval_mode==="activity"){
+ if(r.retrieval_mode==="contact_resolution"){
+   output.append(node("p","Contact identities are resolved from verified one-to-one messages. Similar names are never merged without an unambiguous match.","meta"));
+ }else if(r.retrieval_mode==="activity"){
    const checked=Number(r.activity?.messages_scanned||0);
    output.append(node("p","Checked "+checked+" stored messages in the requested date range using complete paginated database results. Only verified one-to-one conversations count toward individuals; groups are separate. Sources are examples, not the complete count. No message content was sent to OpenAI.","meta"));
  }else if(r.retrieval_mode==="extrema"){
@@ -259,6 +261,37 @@ function displayAIAnswer(r,question,turnNumber){
  if(r.reused_sources){
    output.append(node("p","Follow-up used "+r.reused_sources+
      " previously cited messages re-verified in Supabase, plus new retrieval.","meta"));
+ }
+}
+
+async function chooseResolvedContact(candidateKey){
+ if(aiQuestionInFlight||!aiChatTurns.length)return;
+ const q=aiChatTurns[aiChatTurns.length-1].question;
+ const history=aiChatTurns.slice(0,-1);
+ const version=aiChatEpoch;
+ aiQuestionInFlight=true;
+ const status=$("aiAnswerStatus");
+ status.textContent="Verifying the selected contact and answering…";
+ try{
+   const r=await api("/api/assistant/answer",{
+     method:"POST",
+     body:JSON.stringify({
+       question:q,contact:"",history,consent:true,
+       selected_contact_key:candidateKey,
+       timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
+     })
+   });
+   if(version!==aiChatEpoch)return;
+   displayAIAnswer(r,q,aiTurnNumber);
+   aiChatTurns[aiChatTurns.length-1]={
+     question:q,answer:String(r.answer||"").slice(0,2600),
+     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
+   };
+   status.textContent="Answer ready using the contact you selected.";
+ }catch(err){
+   if(version===aiChatEpoch)status.textContent="Could not verify selected contact: "+err.message;
+ }finally{
+   aiQuestionInFlight=false;
  }
 }
 
