@@ -25,15 +25,17 @@ def route_word_mentions(question):
             word=found.group(1)
             if word.casefold() in _RESERVED:
                 continue
-            direct_only=bool(re.search(
-                r"\b(?:personal|private|direct|one[ -]?on[ -]?one)\b",question,re.I))
-            return {"word":word,"direct_only":direct_only}
+            group_only=bool(re.search(r"\bgroup\s+chats?\b",question,re.I))
+            direct_only=(not group_only and bool(re.search(
+                r"\b(?:personal|private|direct|one[ -]?on[ -]?one)\b",question,re.I)))
+            return {"word":word,"direct_only":direct_only,"group_only":group_only}
     return None
 
 def word_mentions_answer(rest,intent):
     result=rest("rpc/mm_conversation_word_mentions","POST",{
         "p_word":intent["word"],
         "p_direct_only":intent["direct_only"],
+        "p_group_only":intent.get("group_only",False),
         "p_limit":10
     })
     if not isinstance(result,dict) or not isinstance(result.get("ranked_conversations"),list):
@@ -44,6 +46,7 @@ def word_mentions_answer(rest,intent):
     if total<0 or count<0 or len(matches)>10:
         raise ValueError("Invalid mention-count metadata")
     scope=("verified personal one-to-one conversations" if intent["direct_only"]
+           else "stored group conversations" if intent.get("group_only")
            else "stored direct and group conversation labels")
     if not matches:
         answer=(f'I found no stored messages containing the word "{intent["word"]}" '
@@ -68,5 +71,6 @@ def word_mentions_answer(rest,intent):
         "mention_stats":{"word":intent["word"],
                          "matching_messages":total,
                          "conversation_count":count,
-                         "direct_only":intent["direct_only"]}
+                         "direct_only":intent["direct_only"],
+                         "group_only":intent.get("group_only",False)}
     }
