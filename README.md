@@ -1418,3 +1418,45 @@ Verify with:
 Do not publish VCF exports, contact lists, message contents, or sync keys.
 Offline tests: python3 -m unittest -v test_live_contact_refresh.py.
 Actual macOS Contacts permission and launchd access require local testing.
+
+
+## Shared contact recognition (November 2026)
+
+MessageMind now resolves contact aliases in one common place BEFORE
+message statistics, longest/shortest, latest-message queries, dated
+texting activity, and semantic/AI answers.
+
+Deploy: run contact_directory_schema.sql in Supabase SQL Editor (once),
+then deploy the latest commit in Render. No Mac scripts or sync checkpoint
+changes, and no message reindexing, are required for this server feature.
+Newly added Mac contacts must finish syncing their names first.
+
+Examples:
+- Trey -> Treyden Hall by an unambiguous first-name prefix (3+ letters).
+- Bob -> Robert Wilson through a built-in common nickname family.
+- Ben (185th ward) -> full saved contact label.
+- 7639990017 and +17639990017 -> same normalized US number.
+- Alex matching multiple independently verified people -> choose a
+  person using the new verified identity-choice buttons.
+- Who does this phone number belong to: 17639990017? -> a database
+  contact lookup, not a semantic sample and not an inherited date.
+
+Only one-on-one chats with a verified received address enter the contact
+directory; group chats, ambiguous labels, and unverified sent-only threads
+are excluded. Identical first names or full contact display names on
+different verified addresses never cause automatic identity merging.
+
+Nickname coverage includes common English variants and safe first-name
+prefixes. It cannot infer arbitrary private nicknames never reflected in
+saved labels or the built-in nickname table.
+
+The server reads names and addresses already attached to synchronized
+one-on-one messages, not message bodies or the full Mac Contacts book.
+No extra OpenAI request is made to resolve names. Content questions
+continue to use the existing explicitly authorized AI retrieval flow.
+
+Synthetic tests:
+python3 -m unittest -v test_contact_resolution.py test_contact_resolution_integration.py
+
+These regression tests were added but have not yet been executed
+against the user's live Supabase account.
