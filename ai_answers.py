@@ -140,13 +140,13 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         prepared_chrono=route(q)
         from chronological_router import explicit_name, explicit_recipient
         phone_lookup=lookup_intent(q)
-        number_match=re.search(r"\\+?\\d[\\d\\s().-]{7,}",q) if phone_lookup else None
+        number_match=re.search(r"\+?\d[\d\s().-]{7,}",q) if phone_lookup else None
         raw_contact=(contact or
                      (number_match.group(0).strip() if number_match else None) or
                      (prepared_activity or {}).get("contact") or
                      (prepared_extrema or {}).get("contact") or
                      (prepared_statistics or {}).get("contact") or
-                     (explicit_name(q) or explicit_recipient(q)) if prepared_chrono else None)
+                     ((explicit_name(q) or explicit_recipient(q)) if prepared_chrono else None))
         # Without a chronological intent, try named subjects in content queries.
         if not raw_contact:
             raw_contact=contact or extract_contact(q)
