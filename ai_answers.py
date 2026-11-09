@@ -15,6 +15,7 @@ from message_extrema_router import route_extrema, extrema_answer
 from activity_router import route_activity, activity_answer
 from contact_resolution import resolve, as_target, extract_contact, lookup_intent
 from word_mentions_router import route_word_mentions, word_mentions_answer
+from chat_overview_router import route_chat_overview, chat_overview_answer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -150,6 +151,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # Resolve named contacts once for ALL question modes, before any AI
         # embeddings, semantic search or statistics/superlative lookups.
         # A first-name or nickname only resolves when one verified identity wins.
+        prepared_chat=route_chat_overview(q)
         prepared_activity=route_activity(q)
         prepared_extrema=route_extrema(q)
         prepared_statistics=route_statistics(q)
@@ -159,6 +161,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         number_match=re.search(r"\+?\d[\d\s().-]{7,}",q) if phone_lookup else None
         raw_contact=(contact or
                      (number_match.group(0).strip() if number_match else None) or
+                     (prepared_chat or {}).get("contact") or
                      (prepared_activity or {}).get("contact") or
                      (prepared_extrema or {}).get("contact") or
                      (prepared_statistics or {}).get("contact") or
@@ -211,6 +214,20 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 reused_sources=0,context_warning=False,retrieval_fallback=False,
                 keyword_only_anchors=0,candidate_count=int(bool(resolved))
             )
+
+        # Conversation-presence/list/count questions should query complete
+        # verified message metadata, not the AI semantic fallback.
+        if prepared_chat:
+            try:
+                outcome=chat_overview_answer(rest,prepared_chat,resolved,tz)
+            except (ValueError,TypeError,KeyError,OverflowError) as exc:
+                return safe_error("supabase_chat_overview",exc)
+            outcome.update(indexed=0,total_messages=0,date_scope=None,
+                           inherited_date=False,reused_sources=0,
+                           context_warning=False,retrieval_fallback=False,
+                           keyword_only_anchors=0,
+                           candidate_count=outcome.get("chat_overview",{}).get("identity_count",0))
+            return jsonify(**outcome)
 
         # Questions about who texted whom on a date need a complete database
         # scan of that window, not sampled semantic hits. No OpenAI request.
