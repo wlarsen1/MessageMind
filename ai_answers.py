@@ -13,6 +13,7 @@ from chronological_router import route, chronological_answer
 from statistics_router import route_statistics, statistics_answer
 from message_extrema_router import route_extrema, extrema_answer
 from activity_router import route_activity, activity_answer
+from contact_resolution import resolve, as_target, extract_contact, lookup_intent
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -130,12 +131,77 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
 
+        # Resolve named contacts once for ALL question modes, before any AI
+        # embeddings, semantic search or statistics/superlative lookups.
+        # A first-name or nickname only resolves when one verified identity wins.
+        prepared_activity=route_activity(q)
+        prepared_extrema=route_extrema(q)
+        prepared_statistics=route_statistics(q)
+        prepared_chrono=route(q)
+        from chronological_router import explicit_name, explicit_recipient
+        phone_lookup=lookup_intent(q)
+        number_match=re.search(r"\\+?\\d[\\d\\s().-]{7,}",q) if phone_lookup else None
+        raw_contact=(contact or
+                     (number_match.group(0).strip() if number_match else None) or
+                     (prepared_activity or {}).get("contact") or
+                     (prepared_extrema or {}).get("contact") or
+                     (prepared_statistics or {}).get("contact") or
+                     (explicit_name(q) or explicit_recipient(q)) if prepared_chrono else None)
+        # Without a chronological intent, try named subjects in content queries.
+        if not raw_contact:
+            raw_contact=contact or extract_contact(q)
+        selected_contact_key=d.get("selected_contact_key")
+        if selected_contact_key is not None and (
+            not isinstance(selected_contact_key,str) or
+            not 1<=len(selected_contact_key)<=250 or
+            not selected_contact_key.startswith(("phone:","email:","thread:"))
+        ):
+            return jsonify(error="Invalid contact selection"),400
+        resolved=None
+        if raw_contact:
+            try:
+                resolved,alternatives=resolve(rest,raw_contact,selected_contact_key)
+            except (ValueError,TypeError,KeyError) as exc:
+                # A missing migration must fail explicitly, never degrade
+                # to an AI sample and make claims about an unmatched person.
+                return safe_error("supabase_contact_directory",exc)
+            if alternatives:
+                return jsonify(
+                    answer="More than one verified contact matches '"+raw_contact+
+                           "'. Choose the correct person below:",
+                    sources=[],contact_choices=alternatives,
+                    insufficient_evidence=True,retrieval_mode="contact_resolution",
+                    context_count=0,indexed=0,total_messages=0,
+                    date_scope=None,inherited_date=False,reused_sources=0,
+                    context_warning=False,retrieval_fallback=False,
+                    keyword_only_anchors=0,candidate_count=len(alternatives)
+                )
+        elif selected_contact_key is not None:
+            return jsonify(error="Contact selection requires a named contact"),400
+        # Exact database RPCs accept the verified address; semantic filters
+        # generally match the human contact label instead.
+        contact_exact=(as_target(resolved["address"]) or resolved["name"]) if resolved else contact
+        contact_semantic=resolved["name"] if resolved else contact
+        if phone_lookup:
+            if resolved:
+                answer="In your verified one-to-one MessageMind records, that number matches "+resolved["name"]+"."
+            else:
+                answer=("I couldn't match that number to a verified contact in the synchronized MessageMind records. "
+                        "That is not proof it is absent from your Mac Contacts.")
+            return jsonify(
+                answer=answer,sources=[],insufficient_evidence=not bool(resolved),
+                retrieval_mode="contact_resolution",context_count=0,
+                indexed=0,total_messages=0,date_scope=None,inherited_date=False,
+                reused_sources=0,context_warning=False,retrieval_fallback=False,
+                keyword_only_anchors=0,candidate_count=int(bool(resolved))
+            )
+
         # Questions about who texted whom on a date need a complete database
         # scan of that window, not sampled semantic hits. No OpenAI request.
-        activity_intent = route_activity(q)
+        activity_intent = prepared_activity
         if activity_intent:
             try:
-                outcome = activity_answer(rest, q, contact, tz, activity_intent)
+                outcome = activity_answer(rest, q, (contact_semantic or contact_exact), tz, activity_intent)
             except (ValueError, TypeError, KeyError, OverflowError) as exc:
                 if isinstance(exc, ValueError) and (
                     "too many messages" in str(exc) or
@@ -151,10 +217,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            candidate_count=outcome.get("activity",{}).get("direct_identities",0))
             return jsonify(**outcome)
 
-        extrema_intent = route_extrema(q)
+        extrema_intent = prepared_extrema
         if extrema_intent:
             try:
-                outcome = extrema_answer(rest, q, contact, tz, extrema_intent)
+                outcome = extrema_answer(rest, q, contact_exact, tz, extrema_intent)
             except (ValueError, TypeError, KeyError) as exc:
                 if isinstance(exc, ValueError) and "date-range format" in str(exc):
                     return jsonify(error=str(exc)), 400
@@ -167,10 +233,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
 
         # Exact whole-history metrics MUST NOT be invented from a retrieval sample.
         # Execute the read-only aggregate RPC without embeddings or OpenAI.
-        statistic_intent = route_statistics(q)
+        statistic_intent = prepared_statistics
         if statistic_intent:
             try:
-                outcome = statistics_answer(rest, q, contact, tz, statistic_intent)
+                outcome = statistics_answer(rest, q, contact_exact, tz, statistic_intent)
             except (ValueError, TypeError, KeyError) as exc:
                 if isinstance(exc, ValueError) and "date-range format" in str(exc):
                     return jsonify(error=str(exc)), 400
@@ -185,7 +251,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # Route chronological superlatives BEFORE embedding, semantic retrieval,
         # or inherited date parsing. "Last received" requires database ordering,
         # not the highest-scoring matching excerpt.
-        intent = route(q)
+        intent = prepared_chrono
         selected_guid=d.get("selected_sender_guid")
         if selected_guid is not None and (not isinstance(selected_guid,str) or len(selected_guid)>250):
             return jsonify(error="Invalid selected contact"), 400
@@ -200,7 +266,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 }
             else:
                 try:
-                    outcome = chronological_answer(rest,q,contact,history,tz,selected_guid,intent=intent)
+                    outcome = chronological_answer(rest,q,contact_exact,history,tz,selected_guid,intent=intent)
                 except (ValueError,KeyError,TypeError) as exc:
                     return safe_error("supabase_latest" if intent in ("latest_any","latest_sent","latest_global_received","latest_direct_any","latest_direct_sent","latest_global_direct_received") else ("supabase_direct" if intent in ("latest_direct_received","latest_direct_activity") else "supabase_chronological"),exc)
             try:
@@ -243,7 +309,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # If the hybrid SQL migration is missing, previous safe searches work.
         try:
             hits, retrieval_mode, candidate_count = query_candidates(
-                rest, vectors[0], q, contact, date_scope
+                rest, vectors[0], q, contact_semantic, date_scope
             )
         except (ValueError, KeyError, TypeError) as e:
             return safe_error(
@@ -362,7 +428,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": "Question: " + q + "\\n" +
-                   "Contact filter (if any): " + contact + "\\n" +
+                   "Contact filter (if any): " + contact_semantic + "\\n" +
                    "RECENT QUESTIONS AND PRIOR AI RESPONSES (unverified, context only): " +
                    json.dumps([{"question": t["question"], "answer": t["answer"]}
                                for t in history], ensure_ascii=False) + "\\n" +
