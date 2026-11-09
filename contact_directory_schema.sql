@@ -56,8 +56,8 @@ identities AS (
   SELECT identity_key,
          max(address_key) AS address_key,
          max(last_at) AS last_at,
-         array_agg(names) AS name_arrays,
-         array_agg(labels) AS label_arrays
+         jsonb_agg(to_jsonb(names)) AS name_arrays,
+         jsonb_agg(to_jsonb(labels)) AS label_arrays
   FROM verified
   GROUP BY identity_key
 )
