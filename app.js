@@ -196,6 +196,12 @@ function clearAIChat(){
  $("aiChatHistory").replaceChildren();
  $("aiAnswerOutput").replaceChildren();
  $("aiAnswerStatus").textContent="";
+ for(const id of ["aiAskInlineStatus","aiFollowupStatus"]){
+   $(id).textContent="";
+   $(id).classList.remove("ai-request-error");
+ }
+ $("aiAskRetryButton").hidden=true;
+ $("aiFollowupRetryButton").hidden=true;
  $("aiAnswerForm").hidden=false;
  $("aiFollowupPanel").hidden=true;
  $("aiAnswerQuestion").value="";
@@ -382,15 +388,24 @@ async function submitAIChatTurn(isFollowup){
  if(aiQuestionInFlight)return;
  const questionBox=$(isFollowup?"aiFollowupQuestion":"aiAnswerQuestion");
  const button=$(isFollowup?"aiFollowupButton":"aiAnswerButton");
- const q=questionBox.value.trim();
+ const inlineStatus=$(isFollowup?"aiFollowupStatus":"aiAskInlineStatus");
+ const retry=$(isFollowup?"aiFollowupRetryButton":"aiAskRetryButton");
  const feedback=$("aiAnswerStatus");
+ const q=questionBox.value.trim();
  if(!q||q.length<3){
-   feedback.textContent="Enter a question of at least three characters.";
+   const message="Enter a question of at least three characters.";
+   feedback.textContent=message;
+   inlineStatus.textContent=message;
+   inlineStatus.classList.add("ai-request-error");
+   retry.hidden=true;
    return;
  }
  const requestEpoch=aiChatEpoch;
  aiQuestionInFlight=true;
  button.disabled=true;
+ retry.hidden=true;
+ inlineStatus.classList.remove("ai-request-error");
+ inlineStatus.textContent=isFollowup?"Looking up your follow-up…":"Looking up your question…";
  const originalButtonText=button.textContent;
  button.textContent="Thinking…";
  button.setAttribute("aria-busy","true");
@@ -400,6 +415,7 @@ async function submitAIChatTurn(isFollowup){
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
    const r=await api("/api/assistant/answer",{
      method:"POST",
+     timeoutMs:90000,
      body:JSON.stringify({
        question:q,contact:"",timezone,consent:true,
        history:isFollowup?aiChatTurns.slice(-3):[]
@@ -426,16 +442,25 @@ async function submitAIChatTurn(isFollowup){
      answer:String(r.answer||"").slice(0,2600),
      source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
    });
-   // Preserve the original topic/date plus the two latest turns.
    if(aiChatTurns.length>3){
      aiChatTurns=[aiChatTurns[0],...aiChatTurns.slice(-2)];
    }
    $("aiAnswerForm").hidden=true;
    $("aiFollowupPanel").hidden=false;
    feedback.textContent="Answer ready. You can ask a follow-up or open a cited conversation.";
+   inlineStatus.textContent="";
+   inlineStatus.classList.remove("ai-request-error");
+   retry.hidden=true;
    if(isFollowup)questionBox.value="";
  }catch(err){
-   if(requestEpoch===aiChatEpoch)feedback.textContent="Could not generate answer: "+err.message;
+   if(requestEpoch===aiChatEpoch){
+     const message="Could not answer this question: "+String(err?.message||"Unknown request error");
+     feedback.textContent=message;
+     inlineStatus.textContent=message;
+     inlineStatus.classList.add("ai-request-error");
+     retry.hidden=false;
+     // Preserve both the existing answer and the user's unsent question.
+   }
  }finally{
    aiQuestionInFlight=false;
    button.disabled=false;
@@ -451,6 +476,8 @@ $("aiFollowupForm").onsubmit=async e=>{
  e.preventDefault();
  await submitAIChatTurn(true);
 };
+$("aiFollowupRetryButton").onclick=()=>submitAIChatTurn(true);
+$("aiAskRetryButton").onclick=()=>submitAIChatTurn(false);
 $("aiNewChatButton").onclick=clearAIChat;
 
 /* Conversation viewer: authenticated, read-only, no AI-provider calls. */
