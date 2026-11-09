@@ -40,6 +40,7 @@ def main():
     p.add_argument("--max-records", type=int, default=500, help="Maximum records to examine this run")
     p.add_argument("--batch-size", type=int, default=50, help="Records per sync invocation, 1-100")
     p.add_argument("--contacts-file", type=Path, default=None)
+    p.add_argument("--contacts-live", action="store_true", help="Read live Mac Contacts (no exported VCF)")
     p.add_argument("--db", type=Path, default=DEFAULT_DB)
     p.add_argument("--state", type=Path, default=DEFAULT_STATE)
     p.add_argument("--upload", action="store_true")
@@ -57,6 +58,8 @@ def main():
         p.error("Set MESSAGEMIND_CLOUD_URL and MESSAGEMIND_SYNC_KEY")
     if not args.db.is_file():
         p.error("Messages database was not found")
+    if args.contacts_live and args.contacts_file:
+        p.error("Choose --contacts-live OR --contacts-file")
     if args.contacts_file and not args.contacts_file.expanduser().is_file():
         p.error("Contacts export file not found")
     if not (ROOT / "sync_mac.py").is_file():
@@ -78,7 +81,9 @@ def main():
         before = checkpoint(args.state.expanduser())
         cmd = [sys.executable, str(ROOT / "sync_mac.py"), "--incremental",
                "--limit", str(limit), "--batch-size", str(limit)]
-        if args.contacts_file:
+        if args.contacts_live:
+            cmd += ["--contacts"]
+        elif args.contacts_file:
             cmd += ["--contacts-file", str(args.contacts_file.expanduser())]
         if args.upload:
             cmd += ["--upload", "--acknowledge-cloud-storage"]
