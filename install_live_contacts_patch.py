@@ -36,6 +36,15 @@ def upgrade():
         'subprocess.run(["swift", str(helper)], capture_output=True,',
         'subprocess.run(["swift", str(helper), "--json"], capture_output=True,',
         "sync_mac.py Contacts helper")
+    mac=once(mac,
+        '                if key:\n                    result.setdefault(key, name)\n    return result',
+        '                if key:\n'
+        '                    if key in result and result[key] != name:\n'
+        '                        result[key] = None\n'
+        '                    elif key not in result:\n'
+        '                        result[key] = name\n'
+        '    return {key: name for key, name in result.items() if name is not None}',
+        "sync_mac.py contact identity handling")
     mac=mac.replace('("on" if args.contacts else "off")',
                     '("on" if (args.contacts or args.contacts_file) else "off")')
     files["sync_mac.py"]=mac
