@@ -44,7 +44,8 @@ def route_chat_overview(question):
         r"(?:people|contacts)\s+(?:i\s+have\s+)?(?:texted|messaged|chatted\s+with))",
         q,re.I
     ):
-        return {"kind":"list_people"}
+        direction="sent" if re.search(r"\b(?:text|texted|message|messaged)\b",q,re.I) and not re.search(r"\bexchang(?:e|ed)\b",q,re.I) else "total"
+        return {"kind":"list_people","direction":direction}
     m=re.fullmatch(
         r"how\s+many\s+(?:(personal|private|direct|one[ -]?on[ -]?one|group)\s+)?"
         r"(chats?|conversations?|threads?)\s+"
@@ -61,7 +62,7 @@ def route_chat_overview(question):
         r"(?:ever\s+)?(?:text(?:ed)?|message(?:d)?|talk(?:ed)?\s+to)",
         q,re.I
     ):
-        return {"kind":"count_people"}
+        return {"kind":"count_people","direction":"sent" if re.search(r"\b(?:text|texted|message|messaged)\b",q,re.I) else "total"}
 
     # Personal-chat existence (explicit group-chat queries are not supported here).
     if _GROUP.search(q):
@@ -137,8 +138,11 @@ def chat_overview_answer(rest,intent,resolved,tz):
                 missing=True)
         key=resolved["address"]
 
+    direction=(intent.get("direction","total") if kind in ("list_people","count_people")
+               else "total")
     result=rest("rpc/mm_direct_chat_overview","POST",{
         "p_identity":key,
+        "p_direction":direction,
         "p_limit":20 if kind=="list_people" else 1
     })
     if not isinstance(result,dict) or not isinstance(result.get("contacts"),list):
@@ -147,6 +151,9 @@ def chat_overview_answer(rest,intent,resolved,tz):
     if len(contacts)>(20 if kind=="list_people" else 1):
         raise ValueError("Unexpected conversation result count")
     ids=_count(result.get("identity_count"))
+    sent_ids=_count(result.get("sent_identity_count"))
+    received_ids=_count(result.get("received_identity_count"))
+    selected_ids=sent_ids if direction=="sent" else received_ids if direction=="received" else ids
     direct=_count(result.get("direct_conversation_count"))
     groups=_count(result.get("group_conversation_count"))
     ambiguous=_count(result.get("ambiguous_direct_labels"))
@@ -208,18 +215,22 @@ def chat_overview_answer(rest,intent,resolved,tz):
         if not contacts:
             answer="No verified personal one-to-one chat identities were found."
         else:
-            answer=(f"You have stored personal texts with {ids:,} verified chat "
-                    f"identit{'y' if ids==1 else 'ies'}. "
+            answer=(f"You have stored personal texts with {selected_ids:,} verified chat "
+                    f"identit{'y' if selected_ids==1 else 'ies'}. "
                     +"Here are the most recently active contacts: "
                     +"; ".join(shown)+".")
-            if ids>len(contacts):
-                answer+=f" Showing {len(contacts)} of {ids:,}."
+            if selected_ids>len(contacts):
+                answer+=f" Showing {len(contacts)} of {selected_ids:,}."
         answer+=f" Group chats ({groups:,} distinct labels) are not counted as people."+note
     elif kind=="count_people":
-        answer=(f"You have {ids:,} verified one-to-one chat identities in your "
-                "synchronized MessageMind records. This is a count of independent "
-                f"verified addresses, not necessarily unique human beings. "
-                f"Group chats ({groups:,} distinct labels) are excluded."+note)
+        descriptor=("you've sent messages to" if direction=="sent" else
+                    "you've received messages from" if direction=="received" else
+                    "you've exchanged messages with")
+        answer=(f"You have {selected_ids:,} verified one-to-one chat identities "
+                f"{descriptor} in your synchronized MessageMind records. "
+                "This counts independently verified addresses, not necessarily "
+                f"unique human beings. Group chats ({groups:,} distinct labels) "
+                "are excluded."+note)
     else:
         scope=intent["scope"]
         if scope=="group":
