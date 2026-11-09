@@ -29,6 +29,11 @@ NAME_AFTER = re.compile(
     r"\b(?:to|with|from)\s+([A-Za-z][A-Za-z0-9 ._'/-]{0,79}?)"
     r"(?=\s*(?:\?|!|\.|$|\byesterday\b|\btoday\b|\bon\b|\bthis\b|\blast\b))",re.I
 )
+DID_SELF = re.compile(
+    rf"\bdid\s+i\s+(?:not\s+|never\s+)?(?:text|message|chat(?:\s+with)?|talk\s+to)\s+"
+    rf"([A-Za-z][A-Za-z0-9 ._'/-]{{0,79}}?)"
+    rf"(?=\s*(?:\?|!|\.|$|\byesterday\b|\btoday\b|\bon\b|\bthis\b|\blast\b))",re.I
+)
 DID_PERSON = re.compile(
     rf"\bdid\s+([A-Za-z][A-Za-z0-9 ._'/-]{{0,79}}?)\s+"
     rf"(?:text|message|call|talk\s+to)\s+(?:me|us)\b",re.I
@@ -57,11 +62,13 @@ def route_activity(question):
     if not re.search(ACTIVITY_VERBS,question,re.I):
         return None
     # "Did I not talk to Peter yesterday?" and "Did Peter text me yesterday?"
-    m=DID_PERSON.search(question)
+    m=DID_SELF.search(question) or DID_PERSON.search(question)
     if m:
         name=m.group(1).strip(" .!?")
         if name.casefold() not in STOP_NAMES:
             return {"kind":"presence","contact":name}
+    if re.search(r"\b(?:why|what|when|where)\s+did\b",question,re.I):
+        return None
     m=NAME_AFTER.search(question)
     if m:
         name=m.group(1).strip(" .!?")
