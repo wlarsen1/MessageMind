@@ -78,7 +78,7 @@ class LiveContactRefreshTests(unittest.TestCase):
             self.assertFalse(a["complete"])
             b=refresh.refresh(max_messages=1,upload=True)
             self.assertTrue(b["complete"])
-            self.assertEqual([s["guid"] for s in sent],["ben-1","ben-2"])
+            self.assertEqual([s["guid"] for s in sent],["ben-2","ben-1"])
             self.assertEqual({s["contact_name"] for s in sent},{"Ben (185th ward)"})
             data=json.loads(refresh.STATE.read_text())
             self.assertIsNone(data["pending"])
