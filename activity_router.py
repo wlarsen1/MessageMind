@@ -61,14 +61,15 @@ def route_activity(question):
         return {"kind":"list_people"}
     if not re.search(ACTIVITY_VERBS,question,re.I):
         return None
+    # Why/what-about questions need message content, not a presence check.
+    if re.search(r"\b(?:why|what|when|where)\s+did\b",question,re.I):
+        return None
     # "Did I not talk to Peter yesterday?" and "Did Peter text me yesterday?"
     m=DID_SELF.search(question) or DID_PERSON.search(question)
     if m:
         name=m.group(1).strip(" .!?")
         if name.casefold() not in STOP_NAMES:
             return {"kind":"presence","contact":name}
-    if re.search(r"\b(?:why|what|when|where)\s+did\b",question,re.I):
-        return None
     m=NAME_AFTER.search(question)
     if m:
         name=m.group(1).strip(" .!?")
