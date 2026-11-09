@@ -153,7 +153,7 @@ function clearAIChat(){
 
 function cleanAnswerCitations(answer){
  return String(answer||"")
-   .replace(/[ \t]*\[M\d+\]/g,"")
+   .replace(/[ \t]*\[(?:M\d+)(?:\s*,\s*M\d+)*\]/gi,"")
    .replace(/[ \t]+([,.;!?])/g,"$1")
    .replace(/ {2,}/g," ")
    .trim();
@@ -206,7 +206,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(r.retrieval_mode!=="statistics"){
+ }else if(r.retrieval_mode!=="statistics"&&r.retrieval_mode!=="activity"){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
@@ -228,7 +228,10 @@ function displayAIAnswer(r,question,turnNumber){
    picker.append(choices);
    output.append(picker);
  }
- if(r.retrieval_mode==="extrema"){
+ if(r.retrieval_mode==="activity"){
+   const checked=Number(r.activity?.messages_scanned||0);
+   output.append(node("p","Checked "+checked+" stored messages in the requested date range using complete paginated database results. Only verified one-to-one conversations count toward individuals; groups are separate. Sources are examples, not the complete count. No message content was sent to OpenAI.","meta"));
+ }else if(r.retrieval_mode==="extrema"){
    output.append(node("p","Found by comparing message lengths across stored, verified one-to-one texts; not estimated from retrieved search results. Unclassified chats are excluded.","meta"));
  }else if(r.retrieval_mode==="statistics"){
    output.append(node("p","Calculated directly from stored, membership-verified one-to-one messages. Group chats and unverified direct chats are excluded. No message content was sent to OpenAI.","meta"));
