@@ -41,8 +41,11 @@ def parse_contacts(raw):
             for address in c.get("addresses", []):
                 key = normalize(address)
                 if key:
-                    result.setdefault(key, name)
-    return result
+                    if key in result and result[key] != name:
+                        result[key] = None
+                    elif key not in result:
+                        result[key] = name
+    return {key: name for key, name in result.items() if name is not None}
 
 
 def load_contacts():
