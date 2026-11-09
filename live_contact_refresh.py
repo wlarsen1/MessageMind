@@ -92,7 +92,7 @@ def refresh(max_messages=500, upload=False):
     stamp=fingerprint(json.dumps(current,sort_keys=True))
     if not isinstance(pending,dict) or pending.get("stamp")!=stamp:
         changed=changed_contact_map(contacts,completed)
-        pending={"stamp":stamp,"after_id":0}
+        pending={"stamp":stamp,"before_id":0}
     else:
         changed=changed_contact_map(contacts,completed)
     if not changed:
@@ -115,17 +115,17 @@ def refresh(max_messages=500, upload=False):
         if len(chats)>800:
             raise ValueError("Too many changed chat memberships in one pass; use a smaller contact scope")
         placeholder=",".join("?" for _ in chats)
-        cursor=int(pending.get("after_id",0))
+        cursor=int(pending.get("before_id",0))
         if cursor<0:raise ValueError("Invalid pending contact cursor")
         query=f"""
           SELECT m.ROWID, m.guid, j.chat_id
           FROM chat_message_join j JOIN message m ON m.ROWID=j.message_id
-          WHERE j.chat_id IN ({placeholder}) AND m.ROWID>?
+          WHERE j.chat_id IN ({placeholder}) AND (?=0 OR m.ROWID<?)
             AND (SELECT count(*) FROM chat_message_join x
                  WHERE x.message_id=m.ROWID)=1
-          ORDER BY m.ROWID ASC LIMIT ?
+          ORDER BY m.ROWID DESC LIMIT ?
         """
-        rows=conn.execute(query,(*chats.keys(),cursor,max_messages+1)).fetchall()
+        rows=conn.execute(query,(*chats.keys(),cursor,cursor,max_messages+1)).fetchall()
         has_more=len(rows)>max_messages
         chosen=rows[:max_messages]
         count=0
@@ -148,7 +148,7 @@ def refresh(max_messages=500, upload=False):
                 # retry is idempotent; never skip unacknowledged updates.
                 cursor=chosen[min(i+99,len(chosen)-1)][0]
                 save_state({"completed":completed,
-                            "pending":{"stamp":stamp,"after_id":cursor}})
+                            "pending":{"stamp":stamp,"before_id":cursor}})
             if not has_more:
                 save_state({"completed":current,"pending":None})
         else:
