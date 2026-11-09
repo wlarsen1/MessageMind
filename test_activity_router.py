@@ -60,6 +60,10 @@ class ActivityRouterTests(unittest.TestCase):
                 intent=route_activity(q)
                 self.assertIsNotNone(intent,q)
                 self.assertEqual(intent["kind"],kind)
+        self.assertEqual(route_activity("Did I text Peter yesterday?")["direction"],"sent")
+        self.assertEqual(route_activity("Did Peter text me yesterday?")["direction"],"received")
+        self.assertEqual(route_activity("Did I not talk to Peter yesterday?")["direction"],"total")
+        self.assertEqual(route_activity("How many messages did Peter send yesterday?")["direction"],"received")
         self.assertIsNone(route_activity("Why did I text Peter yesterday?"))
         self.assertIsNone(route_activity("What did Peter say yesterday?"))
         self.assertIsNone(route_activity("Did I text Peter?"))  # no date
@@ -84,6 +88,14 @@ class ActivityRouterTests(unittest.TestCase):
         self.assertEqual(answer["activity"]["groups"],1)
         self.assertEqual(answer["activity"]["unclassified"],1)
         self.assertTrue(all(x[0].startswith("messages?") for x in calls))
+
+    def test_sent_is_not_mistaken_for_received(self):
+        calls=[]
+        rest=fake_rest([PETER],calls)
+        q="Did Peter text me on November 8, 2026?"
+        result=activity_answer(rest,q,"",MST,route_activity(q))
+        self.assertIn("no received",result["answer"])
+        self.assertEqual(result["sources"],[])
 
     def test_group_does_not_count_as_individual(self):
         calls=[]
