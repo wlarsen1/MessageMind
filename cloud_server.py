@@ -22,6 +22,10 @@ def request_json(url, method="GET", data=None, headers=None):
             return json.loads(body) if body else None
     except urllib.error.HTTPError as e:
         raise ValueError("Upstream request failed: " + str(e.code)) from None
+    except (TimeoutError, urllib.error.URLError):
+        # Convert transport failures into the same bounded, redacted error
+        # shape as HTTP failures. Exact endpoint/secret/message is never logged.
+        raise ValueError("Upstream connection or request timed out") from None
 
 def rest(path, method="GET", data=None, extra=None):
     if not URL or not SECRET:
