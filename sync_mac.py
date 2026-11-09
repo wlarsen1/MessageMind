@@ -50,7 +50,7 @@ def load_contacts():
     if not helper.is_file():
         raise RuntimeError("contacts_helper.swift is missing")
     try:
-        result = subprocess.run(["swift", str(helper)], capture_output=True,
+        result = subprocess.run(["swift", str(helper), "--json"], capture_output=True,
                                 text=True, timeout=90, check=True)
         return parse_contacts(json.loads(result.stdout))
     except FileNotFoundError as exc:
