@@ -14,6 +14,7 @@ from statistics_router import route_statistics, statistics_answer
 from message_extrema_router import route_extrema, extrema_answer
 from activity_router import route_activity, activity_answer
 from contact_resolution import resolve, as_target, extract_contact, lookup_intent
+from word_mentions_router import route_word_mentions, word_mentions_answer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -130,6 +131,21 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        # An exact word-in-conversation ranking is NOT a contact-identity
+        # question. Handle it first to avoid name resolution / AI sampling.
+        mention_intent=route_word_mentions(q)
+        if mention_intent:
+            try:
+                outcome=word_mentions_answer(rest,mention_intent)
+            except (ValueError,TypeError,KeyError,OverflowError) as exc:
+                return safe_error("supabase_word_mentions",exc)
+            outcome.update(indexed=0,total_messages=0,date_scope=None,
+                           inherited_date=False,reused_sources=0,
+                           context_warning=False,retrieval_fallback=False,
+                           keyword_only_anchors=0,
+                           candidate_count=outcome["mention_stats"]["conversation_count"])
+            return jsonify(**outcome)
 
         # Resolve named contacts once for ALL question modes, before any AI
         # embeddings, semantic search or statistics/superlative lookups.
