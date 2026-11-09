@@ -61,6 +61,22 @@ def route_activity(question):
         return {"kind":"list_people"}
     if not re.search(ACTIVITY_VERBS,question,re.I):
         return None
+    # Directional message totals for a specific contact.
+    if re.search(r"\bhow many\s+(?:texts?|messages?)\b",question,re.I):
+        m=re.search(
+            r"\bdid\s+([A-Za-z][A-Za-z0-9 ._'/-]{0,79}?)\s+send(?:\s+me)?"
+            r"(?=\s*(?:\?|!|\.|$|\byesterday\b|\btoday\b|\bon\b|\bthis\b|\blast\b))",
+            question,re.I)
+        if m and m.group(1).strip().casefold()!="i":
+            return {"kind":"message_count","contact":m.group(1).strip(),
+                    "direction":"received"}
+        m=NAME_AFTER.search(question)
+        if m and m.group(1).strip().casefold() not in STOP_NAMES:
+            direction=("sent" if re.search(r"\b(?:i\s+(?:send|sent)|did\s+i\s+send)\b",question,re.I)
+                       else "received" if re.search(r"\b(?:received|from)\b",question,re.I)
+                       else "total")
+            return {"kind":"message_count","contact":m.group(1).strip(),
+                    "direction":direction}
     # Why/what-about questions need message content, not a presence check.
     if re.search(r"\b(?:why|what|when|where)\s+did\b",question,re.I):
         return None
@@ -258,7 +274,11 @@ def activity_answer(rest,question,contact,tz,intent,now=None):
         if matched:
             p=matched[0]
             if kind=="message_count":
-                answer=f"Your stored one-to-one conversation with {p['label']} on {label} has {p['total']} messages: {p['sent']} sent and {p['received']} received."
+                direction=intent.get("direction","total")
+                part=p[direction] if direction in ("sent","received") else p["total"]
+                answer=(f"Your verified one-to-one messages with {p['label']} on {label}: "
+                        f"{part} {direction if direction!='total' else 'total'} message(s) "
+                        f"({p['sent']} sent and {p['received']} received).")
             else:
                 answer=(f"Yes. MessageMind has {p['total']} verified one-to-one messages exchanged with "
                         f"{p['label']} on {label}: {p['sent']} sent and {p['received']} received.")
