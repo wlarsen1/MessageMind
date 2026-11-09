@@ -2,7 +2,7 @@
 -- Run in Supabase SQL Editor once. Service role only, no message bodies.
 -- Only Mac-verified one-to-one conversations are considered.
 -- Never combine two different verified addresses merely because names match.
--- An ambiguous conversation label with >1 received sender is excluded.
+-- Conversation labels with multiple received senders, or no verifiable received sender, are excluded.
 CREATE OR REPLACE FUNCTION public.mm_contact_directory()
 RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER
@@ -50,7 +50,7 @@ verified AS (
   SELECT coalesce(address_key,'thread:'||thread_key) AS identity_key,
          address_key, last_at, names, labels
   FROM threads
-  WHERE distinct_senders<=1
+  WHERE distinct_senders=1
 ),
 identities AS (
   SELECT identity_key,
