@@ -253,7 +253,7 @@ def _sources(rest,rows,tz):
         selected.append(example)
     return label_evidence(selected,tz)
 
-def activity_answer(rest,question,contact,tz,intent,now=None):
+def activity_answer(rest,question,contact,tz,intent,now=None,alternates=()):
     a,b,label=bounds(question,tz,now)
     rows=_fetch_all_day(rest,a,b)
     people,ambiguous=_direct_identity_groups(rows)
@@ -274,7 +274,7 @@ def activity_answer(rest,question,contact,tz,intent,now=None):
     named=contact or intent.get("contact")
     if kind in ("presence","message_count"):
         if not named:return _empty("Please include the contact's name.")
-        matched=[p for p in people if any(_name_matches(r,named) for r in p["rows"])]
+        matched=[p for p in people if any(_name_matches(r,target) for r in p["rows"] for target in (named,*alternates) if target)]
         if len(matched)>1:
             labels=", ".join(p["label"] for p in matched[:10])
             return _empty("Multiple distinct one-to-one identities match "+named+
