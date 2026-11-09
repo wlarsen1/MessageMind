@@ -257,7 +257,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(!["statistics","activity","contact_resolution"].includes(r.retrieval_mode)){
+ }else if(!["statistics","activity","contact_resolution","word_mentions"].includes(r.retrieval_mode)){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
@@ -279,7 +279,9 @@ function displayAIAnswer(r,question,turnNumber){
    picker.append(choices);
    output.append(picker);
  }
- if(r.retrieval_mode==="contact_resolution"){
+ if(r.retrieval_mode==="word_mentions"){
+   output.append(node("p","Exact whole-word message count calculated across stored conversation labels. Personal queries exclude group chats. No AI sampling or additional OpenAI call was used.","meta"));
+ }else if(r.retrieval_mode==="contact_resolution"){
    output.append(node("p","Contact identities are resolved from verified one-to-one messages. Similar names are never merged without an unambiguous match.","meta"));
  }else if(r.retrieval_mode==="activity"){
    const checked=Number(r.activity?.messages_scanned||0);
