@@ -31,6 +31,8 @@ def safe_error(stage, error):
             advice = "OpenAI rejected the embedding request. Check model access and API key settings."
         else:
             advice = "OpenAI embedding request failed. Check Render logs and API status."
+    elif stage == "supabase_activity":
+        advice = "Exact dated activity query failed. Check Supabase messages table permissions and Render logs; this feature does not need AI indexing."
     elif stage == "supabase_latest":
         advice = "Newest-message lookup failed. For a named recipient, run latest_direct_message_schema.sql in Supabase and verify chat-kind backfill; for an overall lookup, check the messages table and Render logs."
     elif stage == "supabase_chronological":
