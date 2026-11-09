@@ -9,6 +9,10 @@ func fail(_ reason: String, _ status: Int32 = 2) -> Never {
     exit(status)
 }
 
+final class PermissionResult: @unchecked Sendable {
+    var approved = false
+}
+
 let args = CommandLine.arguments
 if args.count != 2 || !["--check", "--authorize", "--json"].contains(args[1]) {
     fail("Usage: swift contacts_helper.swift --authorize | --check | --json")
@@ -18,9 +22,6 @@ let store = CNContactStore()
 var status = CNContactStore.authorizationStatus(for: .contacts)
 
 if mode == "--authorize" && status == .notDetermined {
-    final class PermissionResult: @unchecked Sendable {
-        var approved = false
-    }
     let done = DispatchSemaphore(value: 0)
     let permission = PermissionResult()
     store.requestAccess(for: .contacts) { granted, error in
