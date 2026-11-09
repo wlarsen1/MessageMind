@@ -21,9 +21,9 @@ class WordMentionTests(unittest.TestCase):
     def test_natural_language_phrasings(self):
         cases={
             "What personal conversations include the name Preston the most?":("Preston",True,False),
-            "Which direct conversations mention Preston most?":("Preston",True),
+            "Which direct conversations mention Preston most?":("Preston",True,False),
             "Which chats mentioned Preston the most?":("Preston",False,False),
-            "Which group chats mention Preston the most?":("Preston",False)
+            "Which group chats mention Preston the most?":("Preston",False,True)
         }
         for question,(word,direct_only,group_only) in cases.items():
             with self.subTest(question=question):
