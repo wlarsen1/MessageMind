@@ -325,3 +325,10 @@ button:disabled{transform:none;cursor:wait}
  button{transition:none}
  button:hover:not(:disabled),button:active:not(:disabled){transform:none}
 }
+
+/* Keep follow-up failures adjacent to the button that submitted them. */
+.ai-inline-request-status{margin:9px 0 12px;color:#d4e6ff;font-size:14px;line-height:1.5;min-height:0;overflow-wrap:anywhere}
+.ai-inline-request-status:empty{display:none}
+.ai-inline-request-status.ai-request-error{background:#3d2330;color:#ffe5e8;border:1px solid #af6170;padding:12px 14px;border-radius:10px}
+#aiAskRetryButton,#aiFollowupRetryButton{margin:0 0 12px 0}
+#aiAskRetryButton[hidden],#aiFollowupRetryButton[hidden]{display:none!important}
