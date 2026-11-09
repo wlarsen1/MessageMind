@@ -7,7 +7,6 @@ matches require the user to select a verified identity; never guess.
 """
 import re
 import unicodedata
-from dataclasses import dataclass
 
 # Curated, high-confidence English nickname families. Not exhaustive.
 NICKNAME_FAMILIES=(
@@ -170,7 +169,9 @@ def resolve(rest,name,selected_key=None):
     known=directory(rest)
     ranked=[(candidate_score(name,c),c) for c in known]
     ranked=[(score,c) for score,c in ranked if score>0]
-    if not ranked:return None,[]
+    if not ranked:
+        if selected_key is not None:raise ValueError("Invalid or stale contact selection")
+        return None,[]
     score=max(s for s,_ in ranked)
     matches=[c for s,c in ranked if s==score]
     if selected_key is not None:
