@@ -44,6 +44,14 @@ def fake_rest(rows, calls):
     return rest
 
 class ActivityRouterTests(unittest.TestCase):
+    def setUp(self):
+        # These tests isolate the legacy route behavior; alias integration is
+        # exercised separately in test_contact_resolution_integration.py.
+        from unittest.mock import patch
+        resolver=patch("ai_answers.resolve",return_value=(None,[]))
+        resolver.start()
+        self.addCleanup(resolver.stop)
+
     def test_route_specific_phrasings(self):
         questions={
             "Did I not talk to Peter yesterday?":"presence",
