@@ -145,8 +145,14 @@ def chat_overview_answer(rest,intent,resolved,tz):
         "p_direction":direction,
         "p_limit":20 if kind=="list_people" else 1
     })
-    if not isinstance(result,dict) or not isinstance(result.get("contacts"),list):
-        raise TypeError("Unexpected direct-chat lookup result")
+    required={"contacts","identity_count","sent_identity_count",
+              "received_identity_count","direct_conversation_count",
+              "group_conversation_count","ambiguous_direct_labels",
+              "unverified_direct_labels","unclassified_message_count"}
+    if (not isinstance(result,dict)
+        or not isinstance(result.get("contacts"),list)
+        or not required.issubset(result)):
+        raise TypeError("Incomplete direct-chat lookup result")
     contacts=result["contacts"]
     if len(contacts)>(20 if kind=="list_people" else 1):
         raise ValueError("Unexpected conversation result count")
@@ -213,7 +219,9 @@ def chat_overview_answer(rest,intent,resolved,tz):
             label=str(row.get("label") or "Unnamed contact")[:150]
             shown.append(f"{label} ({_count(row.get('total')):,} messages)")
         if not contacts:
-            answer="No verified personal one-to-one chat identities were found."
+            answer=("I couldn't verify any one-to-one contacts you sent messages to."
+                    if direction=="sent" else
+                    "I couldn't verify any one-to-one chat identities in the stored records.")
         else:
             answer=(f"You have stored personal texts with {selected_ids:,} verified chat "
                     f"identit{'y' if selected_ids==1 else 'ies'}. "
