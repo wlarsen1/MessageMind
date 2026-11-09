@@ -10,6 +10,7 @@
 
 CREATE OR REPLACE FUNCTION public.mm_direct_chat_overview(
     p_identity text DEFAULT NULL,
+    p_direction text DEFAULT 'total',
     p_limit integer DEFAULT 20
 )
 RETURNS jsonb
@@ -21,6 +22,9 @@ DECLARE
 BEGIN
   IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 30 THEN
     RAISE EXCEPTION 'Invalid overview result limit';
+  END IF;
+  IF p_direction IS NULL OR p_direction NOT IN ('total','sent','received') THEN
+    RAISE EXCEPTION 'Invalid message direction';
   END IF;
   IF p_identity IS NOT NULL AND (
        length(p_identity)>250
@@ -90,12 +94,19 @@ BEGIN
   ranked AS (
     SELECT *
     FROM identities
-    WHERE p_identity IS NULL OR identity_key=p_identity
+    WHERE (p_identity IS NULL OR identity_key=p_identity)
+      AND (p_direction='total'
+           OR (p_direction='sent' AND sent>0)
+           OR (p_direction='received' AND received>0))
     ORDER BY last_at DESC NULLS LAST,identity_key
     LIMIT p_limit
   )
   SELECT jsonb_build_object(
     'identity_count', (SELECT count(*)::bigint FROM identities),
+    'sent_identity_count',
+      (SELECT count(*)::bigint FROM identities WHERE sent>0),
+    'received_identity_count',
+      (SELECT count(*)::bigint FROM identities WHERE received>0),
     'direct_conversation_count',
       (SELECT count(DISTINCT thread_key)::bigint FROM verified_messages),
     'group_conversation_count', (
@@ -134,13 +145,13 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.mm_direct_chat_overview(text,integer)
+REVOKE ALL ON FUNCTION public.mm_direct_chat_overview(text,text,integer)
 FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.mm_direct_chat_overview(text,integer)
+GRANT EXECUTE ON FUNCTION public.mm_direct_chat_overview(text,text,integer)
 TO service_role;
 
 -- Optional safe smoke test: returns totals only, never message text/names:
 -- SELECT jsonb_build_object(
---   'direct',(public.mm_direct_chat_overview(NULL,1)->>'direct_conversation_count')::bigint,
---   'group',(public.mm_direct_chat_overview(NULL,1)->>'group_conversation_count')::bigint
+--   'direct',(public.mm_direct_chat_overview(NULL,'total',1)->>'direct_conversation_count')::bigint,
+--   'group',(public.mm_direct_chat_overview(NULL,'total',1)->>'group_conversation_count')::bigint
 -- );
