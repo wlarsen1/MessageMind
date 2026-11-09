@@ -88,7 +88,7 @@ def newest_answer(rest, question, name, tz, selected_guid, intent):
     conversation=str(row.get("conversation") or "").strip()
     contact_name=str(row.get("contact_name") or "").strip()
     is_group=(row.get("chat_kind")=="group" or conversation.casefold().startswith("group:"))
-    numeric_label=bool(re.fullmatch(r"[+\\d\\s().-]+", conversation))
+    numeric_label=bool(re.fullmatch(r"[+\d\s().-]+", conversation))
     label=(conversation if is_group else
            contact_name if contact_name and (numeric_label or not conversation)
            else conversation or contact_name or row.get("sender") or name
