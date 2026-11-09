@@ -201,7 +201,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         activity_intent = prepared_activity
         if activity_intent:
             try:
-                outcome = activity_answer(rest, q, (contact_semantic or contact_exact), tz, activity_intent)
+                outcome = activity_answer(rest, q, (contact_semantic or contact_exact), tz, activity_intent, alternates=(contact_exact,) if contact_exact and contact_exact!=contact_semantic else ())
             except (ValueError, TypeError, KeyError, OverflowError) as exc:
                 if isinstance(exc, ValueError) and (
                     "too many messages" in str(exc) or
