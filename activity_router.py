@@ -81,11 +81,19 @@ def route_activity(question):
     if re.search(r"\b(?:why|what|when|where)\s+did\b",question,re.I):
         return None
     # "Did I not talk to Peter yesterday?" and "Did Peter text me yesterday?"
-    m=DID_SELF.search(question) or DID_PERSON.search(question)
+    self_match=DID_SELF.search(question)
+    incoming_match=DID_PERSON.search(question)
+    m=self_match or incoming_match
     if m:
         name=m.group(1).strip(" .!?")
         if name.casefold() not in STOP_NAMES:
-            return {"kind":"presence","contact":name}
+            if incoming_match and not self_match:
+                direction="received"
+            elif self_match and re.search(r"\b(?:text|message)\b",self_match.group(0),re.I):
+                direction="sent"
+            else:
+                direction="total"
+            return {"kind":"presence","contact":name,"direction":direction}
     m=NAME_AFTER.search(question)
     if m:
         name=m.group(1).strip(" .!?")
@@ -280,9 +288,21 @@ def activity_answer(rest,question,contact,tz,intent,now=None):
                         f"{part} {direction if direction!='total' else 'total'} message(s) "
                         f"({p['sent']} sent and {p['received']} received).")
             else:
-                answer=(f"Yes. MessageMind has {p['total']} verified one-to-one messages exchanged with "
-                        f"{p['label']} on {label}: {p['sent']} sent and {p['received']} received.")
-            evidence=[p["latest"]]
+                direction=intent.get("direction","total")
+                number=p[direction] if direction in ("sent","received") else p["total"]
+                if number:
+                    verb=("sent to" if direction=="sent" else
+                          "received from" if direction=="received" else "exchanged with")
+                    answer=(f"Yes. You have {number} verified one-to-one message(s) {verb} "
+                            f"{p['label']} on {label}: {p['sent']} sent and {p['received']} received.")
+                else:
+                    answer=(f"I found no {direction} one-to-one messages with {p['label']} on {label} "
+                            f"in the synchronized records, although the conversation contains "
+                            f"{p['sent']} sent and {p['received']} received messages. "
+                            "This is not proof that no unsynced messages exist.")
+            evidence=[r for r in p["rows"] if (
+                intent.get("direction","total")=="total" or
+                r.get("direction")==("Sent" if intent.get("direction")=="sent" else "Received"))][:1]
         else:
             answer=(f"I couldn't find a verified one-to-one message with {named} on {label} "
                     "in your synchronized records. That does not establish that you didn't talk in person, "
