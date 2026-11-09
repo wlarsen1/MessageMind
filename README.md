@@ -1302,3 +1302,48 @@ backfill-state file or reset the sync checkpoint.
 
 Synthetic offline checks:
 `python3 -m unittest -v test_vcf_contacts.py`
+
+## Exact dated conversation activity (November 9, 2026)
+
+The **Ask MessageMind** AI route now recognizes questions like:
+
+- "Did I not talk to Peter yesterday?"
+- "Did I text Peter yesterday?"
+- "How many people did I talk to yesterday?"
+- "I only talked to two people yesterday?"
+- "Who did I text yesterday?"
+- "What group chats did I text in yesterday?"
+- "How many messages did Peter send yesterday?"
+
+These questions no longer pass a small relevance-ranked sample to the AI
+and incorrectly infer "no messages". They request **every stored message
+in the selected local date range**, paginated in 500-message batches, and
+calculate counts deterministically. The date range uses the browser's
+IANA timezone with midnight-inclusive/midnight-exclusive UTC bounds.
+For example, a text at **11:56 PM MST on November 8** is correctly
+included in **November 8**, even though the UTC timestamp is November 9.
+
+A one-on-one conversation is counted only if `chat_kind='direct'`.
+Group chats (`chat_kind='group'`) are reported separately; unknowns
+are excluded from person counts. Received phone/email senders can
+reconcile duplicate labels into an address identity, but a conversation
+label containing multiple verified received addresses is excluded as
+ambiguous. People with multiple independent addresses may appear as
+multiple identities when no verified linkage exists. Thus counts are
+of **verified one-to-one chat identities**, not proof of unique humans,
+and only include stored/synced records. "Talk" in an answer means
+messaging, not phone calls or in-person conversation.
+
+**Deploy** the latest GitHub commit in Render and refresh. **No Supabase
+SQL migration, Mac sync change, message reindex, or OpenAI call is
+required** for these dated activity lookups. Sources below the answer
+are representative examples, not the full database count. Unsupported
+content questions ("why did Peter say that?") continue through
+semantic AI retrieval.
+
+**Synthetic offline regression checks:**
+`python3 -m unittest -v test_activity_router.py`.
+Tests include the Peter November 8 boundary, named group exclusion,
+distinct contact counts, pagination past 500 records and a full Flask
+route with embedding/API calls forbidden. These are not live Supabase
+tests; verify against your own Messages after deployment.
