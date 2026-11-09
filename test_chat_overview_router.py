@@ -32,7 +32,8 @@ CONTACT_DIRECTORY={
     ],
 }
 OVERVIEW={
-    "identity_count":2,"direct_conversation_count":3,
+    "identity_count":2,"sent_identity_count":1,"received_identity_count":2,
+    "direct_conversation_count":3,
     "group_conversation_count":5,"ambiguous_direct_labels":1,
     "unverified_direct_labels":2,"unclassified_message_count":3,
     "contacts":[PERSON,OTHER]
@@ -48,6 +49,9 @@ def fake_rest(calls):
             identity=data["p_identity"]
             rows=[r for r in OVERVIEW["contacts"] if identity is None or
                   r["identity_key"]==identity]
+            direction=data["p_direction"]
+            if direction=="sent":rows=[r for r in rows if r["sent"]>0]
+            elif direction=="received":rows=[r for r in rows if r["received"]>0]
             return {**OVERVIEW,"contacts":rows[:data["p_limit"]]}
         raise AssertionError("Unrecognized query, AI or semantic retrieval: "+path)
     return rest
@@ -150,7 +154,7 @@ class ChatOverviewRouterTests(unittest.TestCase):
             ("How many personal chats do I have?","3 verified personal-chat"),
             ("How many group chats do I have?","5 stored group-chat"),
             ("How many conversations do I have?","8 verified/labeled conversations"),
-            ("How many people have I texted?","2 verified one-to-one chat identities"),
+            ("How many people have I texted?","1 verified one-to-one chat identity"),
             ("Who have I exchanged messages with?","Preston Adams"),
         ):
             with self.subTest(q=q):
@@ -159,6 +163,15 @@ class ChatOverviewRouterTests(unittest.TestCase):
                 self.assertIn(expected,outcome["answer"])
                 self.assertEqual([x[0] for x in calls],
                                  ["rpc/mm_direct_chat_overview"])
+
+    def test_outgoing_list_excludes_received_only(self):
+        calls=[]
+        result=self.ask(self.client(calls),"Who have I texted?")
+        self.assertIn("Preston Adams",result["answer"])
+        self.assertNotIn("Treyden Hall",result["answer"])
+        self.assertEqual(calls[0][2]["p_direction"],"sent")
+        exchanged=self.ask(self.client([]),"Who have I exchanged messages with?")
+        self.assertIn("Treyden Hall",exchanged["answer"])
 
     def test_ambiguous_first_name_prompts_selection(self):
         directory={
