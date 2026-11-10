@@ -35,6 +35,7 @@ class MostTextedRouterTests(unittest.TestCase):
     def test_natural_language_ranking_routes(self):
         for q,expected in [
             ("Who do I talk to the most?","total"),
+            ("Who do I talk to most?","total"),
             ("Who do I talk to most frequently?","total"),
             ("Who have I texted the most?","sent"),
             ("Who have I received the most messages from?","received"),
@@ -54,7 +55,8 @@ class MostTextedRouterTests(unittest.TestCase):
     def test_explanation_phrases(self):
         for q in ("How did I get these results?",
                   "How did you calculate these results?",
-                  "How was that calculated?"):
+                  "How was that calculated?",
+                  "How did you calculate that?"):
             with self.subTest(q=q):
                 self.assertTrue(is_calculation_followup(q))
         self.assertFalse(is_calculation_followup("How did I get home?"))
