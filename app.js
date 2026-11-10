@@ -239,6 +239,9 @@ function displayAIAnswer(r,question,turnNumber){
  // Keep source records intact but omit the markers and inline links.
  const answer=node("div",cleanAnswerCitations(r.answer),"ai-answer-text");
  output.append(answer);
+ if(typeof r.scope_notice==="string"&&r.scope_notice.trim()){
+   output.append(node("p",r.scope_notice.slice(0,300),"meta"));
+ }
  if(r.sources&&r.sources.length){
    const details=document.createElement("details");details.open=true;
    details.append(node("summary","Sources ("+r.sources.length+")"));
@@ -267,7 +270,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(!["statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation","rank_followup","rank_contact_choice"].includes(r.retrieval_mode)){
+ }else if(!["statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation","rank_followup","rank_contact_choice","direct_discussion","person_mentions"].includes(r.retrieval_mode)){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
