@@ -36,6 +36,9 @@ jobs:
       - name: Sanitized Supabase RPC diagnostics tests
         run: python -m py_compile test_upstream_error_diagnostics.py && python -m unittest -v test_upstream_error_diagnostics.py
 
+      - name: Participant-scoped discussion search regression tests
+        run: python -m py_compile direct_discussion_router.py test_direct_discussion_router.py && python -m unittest -v test_direct_discussion_router.py
+
       - name: Verify frontend JavaScript syntax
         run: node --check app.js
       - name: Test feature tab navigation behavior
