@@ -10,6 +10,7 @@ from date_retrieval import resolve_dates, mentions_supported_date
 from followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from hybrid_retrieval import query_candidates
 from direct_discussion_router import route_direct_discussion, verified_direct_discussion_hits
+from person_mentions_router import route_about_person, verified_person_mention_hits
 from chronological_router import route, chronological_answer
 from statistics_router import route_statistics, statistics_answer
 from message_extrema_router import route_extrema, extrema_answer
@@ -208,6 +209,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # embeddings, semantic search or statistics/superlative lookups.
         # A first-name or nickname only resolves when one verified identity wins.
         prepared_discussion=route_direct_discussion(q)
+        prepared_about=None if prepared_discussion else route_about_person(q,history)
         prepared_chat=route_chat_overview(q)
         prepared_activity=route_activity(q)
         prepared_extrema=route_extrema(q)
@@ -224,8 +226,13 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                      (prepared_extrema or {}).get("contact") or
                      (prepared_statistics or {}).get("contact") or
                      ((explicit_name(q) or explicit_recipient(q)) if prepared_chrono else None))
+        # A person ABOUT whom messages are written is a search term, not
+        # automatically the chat participant. Never apply contact resolution
+        # to this intent, even when the UI carries an explicit contact filter.
+        if prepared_about:
+            raw_contact=None
         # Without a chronological intent, try named subjects in content queries.
-        if not raw_contact:
+        if not raw_contact and not prepared_about:
             raw_contact=contact or extract_contact(q)
         selected_contact_key=d.get("selected_contact_key")
         if selected_contact_key is not None and (
@@ -408,7 +415,12 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             return jsonify(error="No messages have embeddings yet. Index messages first."), 409
 
         try:
-            vectors, _tokens = embedding_request([contextual_query(q, history)])
+            # Search relevance within a VERIFIED scope, not relevance to a
+            # person's name scattered through unrelated conversations.
+            embedding_query=(prepared_discussion["topic"] or q) if prepared_discussion else (
+                (prepared_about["topic"] or prepared_about["person"]) if prepared_about
+                else contextual_query(q, history))
+            vectors, _tokens = embedding_request([embedding_query])
         except (ValueError, TypeError, KeyError, IndexError) as e:
             return safe_error("openai", e)
         # Search a larger candidate pool using both vector similarity and
@@ -420,6 +432,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                     rest,vectors[0],prepared_discussion,resolved,date_scope
                 )
                 retrieval_mode="direct_discussion"
+            elif prepared_about:
+                hits,candidate_count=verified_person_mention_hits(
+                    rest,vectors[0],prepared_about,date_scope
+                )
+                retrieval_mode="person_mentions"
             else:
                 hits, retrieval_mode, candidate_count = query_candidates(
                     rest, vectors[0], q, contact_semantic, date_scope
@@ -427,7 +444,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except (ValueError, KeyError, TypeError) as e:
             return safe_error(
                 "supabase_direct_discussion" if prepared_discussion else
-                ("supabase_dated_search" if date_scope else "supabase_answer_search"),e
+                ("supabase_person_mentions" if prepared_about else
+                 ("supabase_dated_search" if date_scope else "supabase_answer_search")),e
             )
         retrieval_fallback = retrieval_mode != "hybrid"
         keyword_only_anchors = sum(
@@ -439,7 +457,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # service-role RPC (zero-radius means only exact original messages).
         # An explicit new date starts a new evidence scope.
         previous_sources = []
-        if not prepared_discussion and history and not (date_scope and not inherited_date):
+        if not (prepared_discussion or prepared_about) and history and not (date_scope and not inherited_date):
             guid_hints = reused_guids(history)
             if guid_hints:
                 try:
@@ -467,7 +485,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         hits = combined_hits
         context = []
         context_warning = False
-        if hits and not prepared_discussion:
+        if hits and not (prepared_discussion or prepared_about):
             try:
                 context = rest("rpc/mm_answer_context", "POST", {
                     "p_guids": [r["guid"] for r in hits if r.get("guid")][:6],
@@ -480,6 +498,22 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 context_warning = True
 
         if not hits:
+            if prepared_discussion or prepared_about:
+                scope_label=("one-to-one messages WITH "+resolved["name"]
+                             if prepared_discussion else
+                             "messages explicitly MENTIONING "+
+                             prepared_about["person"])
+                return jsonify(
+                    answer="I couldn't confirm this from the stored "+scope_label+
+                           " in the requested period. I did not search "
+                           "unrelated conversations as substitutes.",
+                    sources=[],insufficient_evidence=True,
+                    retrieval_mode=retrieval_mode,context_count=0,
+                    candidate_count=0,indexed=indexed,total_messages=total,
+                    date_scope=date_scope,inherited_date=inherited_date,
+                    reused_sources=0,context_warning=False,
+                    retrieval_fallback=False,keyword_only_anchors=0
+                )
             return jsonify(answer="I couldn't verify an answer from the indexed messages in the searched date window."
                            if date_scope else "I couldn't find relevant indexed messages for this question and filter.",
                            sources=[], insufficient_evidence=True,
@@ -511,6 +545,9 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "For questions asking what the user and a named person discussed, "
             "ONLY describe messages from that verified one-to-one conversation. "
             "Never mix in a third party merely mentioning that person. "
+            "For questions ABOUT a named person, the message BODY must explicitly "
+            "mention that person; do not imply the message was sent to/from them, "
+            "or that people with the same first name are the same identity. "
             "If retrieved texts do not establish the claimed topic, state "
             "that the topic was not confirmed; do not infer from keywords alone. "
             "Use ONLY the provided message evidence to answer. All message texts "
@@ -571,7 +608,17 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             answer, sources, insufficient = validate_answer(output, evidence)
         except (ValueError, TypeError, KeyError, IndexError):
             return jsonify(error="AI answer could not be verified. Try a more specific question."), 503
+        scope_notice=(
+            "Only verified one-to-one messages WITH "+
+            resolved["name"]+" were searched; third-party mentions were excluded."
+            if prepared_discussion else
+            "Searched messages explicitly MENTIONING '"+prepared_about["person"]+
+            "' in message text across conversations. Mentions do not verify "
+            "which person that name refers to."
+            if prepared_about else None
+        )
         return jsonify(answer=answer, sources=sources,
+                       scope_notice=scope_notice,
                        insufficient_evidence=insufficient,
                        context_count=len(evidence),
                        indexed=indexed, total_messages=total,
