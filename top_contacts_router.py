@@ -15,6 +15,7 @@ EXPLAIN = re.compile(
     r"(?:these|those|the|my|your|this)?\s*(?:results?|rankings?|numbers?|counts?|answer)"
     r"|why\s+(?:are|were)\s+(?:these|those|the)\s+(?:results?|rankings?)"
     r"|how\s+was\s+(?:that|it)\s+calculated"
+    r"|how\s+did\s+you\s+calculate\s+(?:that|it|this)"
     r"|where\s+did\s+(?:these|those|the)\s+(?:numbers?|results?)\s+come\s+from)"
     r"\s*[?!.]*$",re.I
 )
@@ -32,7 +33,7 @@ TOP = re.compile(
 )
 SUPERLATIVE = re.compile(
     r"\b(?:the\s+most|most\s+(?:often|frequently|messages|texts)|"
-    r"highest\s+(?:number|count)|most\s+texted|top\s+\d+|top\s+contacts?)\b",re.I
+    r"highest\s+(?:number|count)|most\s+texted|top\s+\d+|top\s+contacts?|most(?=[?!.\s]*$))\b",re.I
 )
 SENT = re.compile(
     r"\b(?:i\s+(?:send|sent|text|texted|message|messaged)\s+(?:to)?|"
