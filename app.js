@@ -263,7 +263,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(!["statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation"].includes(r.retrieval_mode)){
+ }else if(!["statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation","rank_followup","rank_contact_choice"].includes(r.retrieval_mode)){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
@@ -279,13 +279,23 @@ function displayAIAnswer(r,question,turnNumber){
        choice.latest_timestamp?"Latest message: "+displayTime(choice.latest_timestamp):""
      ].filter(Boolean).join(" · ");
      if(details)b.append(node("span",details,"contact-choice-details"));
-     b.addEventListener("click",()=>choice.candidate_key ? chooseResolvedContact(choice.candidate_key) : chooseChronologicalSender(choice.candidate_guid));
+     b.addEventListener("click",()=>{
+       if(r.retrieval_mode==="rank_contact_choice" && choice.candidate_key){
+         chooseRankingContact(choice.candidate_key,r.rank_selection_target,r.rank_selected||{});
+       }else if(choice.candidate_key){
+         chooseResolvedContact(choice.candidate_key);
+       }else{
+         chooseChronologicalSender(choice.candidate_guid);
+       }
+     });
      choices.append(b);
    }
    picker.append(choices);
    output.append(picker);
  }
- if(r.retrieval_mode==="top_contacts"||r.retrieval_mode==="explanation"){
+ if(["rank_followup","rank_contact_choice"].includes(r.retrieval_mode)){
+   output.append(node("p","Positions are calculated against the entire verified one-to-one ranking (not only the top 10). Names are resolved against stored contacts; ambiguous matches require your selection. No AI message search was used.","meta"));
+ }else if(r.retrieval_mode==="top_contacts"||r.retrieval_mode==="explanation"){
    output.append(node("p",r.ranking
      ?"Verified from all synchronized one-to-one message metadata; ranked by exact "+(r.ranking.metric==="sent"?"sent":r.ranking.metric==="received"?"received":"sent + received")+" message counts for "+r.ranking.period+". Group chats and unverified direct threads are excluded. No additional message contents were sent to OpenAI."
      :"This answer could not be reconstructed as an exact database calculation from the prior question. No new AI message search was performed.","meta"));
@@ -326,6 +336,51 @@ function displayAIAnswer(r,question,turnNumber){
  if(r.reused_sources){
    output.append(node("p","Follow-up used "+r.reused_sources+
      " previously cited messages re-verified in Supabase, plus new retrieval.","meta"));
+ }
+}
+
+async function chooseRankingContact(candidateKey,target,previousSelections){
+ if(aiQuestionInFlight||!aiChatTurns.length)return;
+ if(!target||typeof target!=="string"||!candidateKey)return;
+ const q=aiChatTurns[aiChatTurns.length-1].question;
+ const history=aiChatTurns.slice(0,-1);
+ const selections={...previousSelections,[target]:candidateKey};
+ const version=aiChatEpoch;
+ const feedback=$("aiAnswerStatus");
+ const inlineStatus=$("aiFollowupStatus");
+ aiQuestionInFlight=true;
+ feedback.textContent="Checking selected contact's exact rank…";
+ inlineStatus.textContent="Verifying contact identity and full ranking…";
+ inlineStatus.classList.remove("ai-request-error");
+ try{
+   const r=await api("/api/assistant/answer",{
+     method:"POST",timeoutMs:90000,
+     body:JSON.stringify({question:q,contact:"",history,consent:true,
+       rank_selected:selections,
+       timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"})
+   });
+   if(version!==aiChatEpoch)return;
+   if(!r||typeof r.answer!=="string"||!r.answer.trim()||
+      (r.sources!==undefined&&!Array.isArray(r.sources))){
+     throw new Error("MessageMind returned an incomplete ranking answer.");
+   }
+   displayAIAnswer(r,q,aiTurnNumber);
+   aiChatTurns[aiChatTurns.length-1]={
+     question:q,answer:String(r.answer).slice(0,2600),
+     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
+   };
+   feedback.textContent=r.retrieval_mode==="rank_contact_choice"
+     ?"Select the next matching contact.":"Ranking confirmed from Supabase.";
+   inlineStatus.textContent="";
+ }catch(err){
+   if(version===aiChatEpoch){
+     const message="Could not verify selected contact: "+String(err?.message||"Unknown error");
+     feedback.textContent=message;
+     inlineStatus.textContent=message;
+     inlineStatus.classList.add("ai-request-error");
+   }
+ }finally{
+   aiQuestionInFlight=false;
  }
 }
 
