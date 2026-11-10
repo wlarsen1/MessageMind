@@ -31,6 +31,11 @@ def safe_error(stage, error):
             advice = "OpenAI rejected the embedding request. Check model access and API key settings."
         else:
             advice = "OpenAI embedding request failed. Check Render logs and API status."
+    elif stage == "supabase_rank_followup":
+        advice = ("The full-ranking position lookup failed in Supabase. "
+                  "Run rank_followup_schema.sql in Supabase SQL Editor, "
+                  "then deploy the latest MessageMind version. "
+                  "This lookup does not require AI search.")
     elif stage == "supabase_top_contacts":
         advice = ("Exact most-texted ranking failed inside Supabase. "
                   "Run top_contacts_schema.sql in the Supabase SQL Editor "
