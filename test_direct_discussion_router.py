@@ -31,9 +31,11 @@ class DiscussionTests(unittest.TestCase):
         self.assertEqual(
             route_direct_discussion("What did Trey and I talk about basketball?"),
             {"contact":"Trey","topic":"basketball"})
+        self.assertEqual(route_direct_discussion(
+            "What have Kevin and I discussed about Trey?"),
+            {"contact":"Kevin","topic":"Trey"})
         self.assertIsNone(route_direct_discussion(
-            "What have Kevin and I discussed about Trey?") if False else
-            route_direct_discussion("What conversations mention Trey and basketball?"))
+            "What conversations mention Trey and basketball?"))
         self.assertIsNone(route_direct_discussion("Who mentioned Trey?"))
 
     def test_rejects_third_party_result(self):
