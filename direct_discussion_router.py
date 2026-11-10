@@ -1,37 +1,70 @@
-"""Explicit "what did NAME and I discuss about TOPIC?" intents.
+"""Explicit *with-person* conversational scope.
 
-This is a conversation-participant scope, NOT a search for messages mentioning
-NAME. Never use the ordinary hybrid search as fallback for this intent.
+A person in "what did I discuss WITH Trey about basketball?" is a chat
+PARTICIPANT. This must never retrieve messages from Kevin mentioning Trey.
+Only explicit participant phrasing is routed here. Vague/unsupported
+utterances remain eligible for the normal search instead of being mis-scoped.
 """
 import re
 
-_NAME=r"([A-Za-z][A-Za-z .'()-]{0,80})"
-_TOPIC=r"(.{2,120})"
-_PATTERNS=(
-    re.compile(rf"^what\s+have\s+{_NAME}\s+and\s+i\s+"
-               rf"(?:discussed|talked\s+about)\s+{_TOPIC}$",re.I),
-    re.compile(rf"^what\s+(?:did|have)\s+{_NAME}\s+and\s+i\s+"
-               rf"(?:discuss|talk\s+about)\s+{_TOPIC}$",re.I),
-    re.compile(rf"^what\s+have\s+i\s+and\s+{_NAME}\s+"
-               rf"(?:discussed|talked\s+about)\s+{_TOPIC}$",re.I),
-    re.compile(rf"^what\s+did\s+i\s+(?:discuss|talk\s+about)\s+"
-               rf"(?:with\s+){_NAME}\s+about\s+{_TOPIC}$",re.I),
+_NAME = r"(?P<name>[A-Za-z][A-Za-z .'()-]{0,80}?)"
+_TOPIC = r"(?P<topic>.{2,120})"
+_P = (
+    # Questions where a person and the user are explicit participants.
+    rf"^what\s+(?:have|did)\s+{_NAME}\s+and\s+i\s+"
+    rf"(?:discuss(?:ed)?|talk(?:ed)?(?:\s+about)?|say|said|text(?:ed)?)"
+    rf"\s+(?:about\s+)?{_TOPIC}$",
+    rf"^what\s+(?:have|did)\s+i\s+and\s+{_NAME}\s+"
+    rf"(?:discuss(?:ed)?|talk(?:ed)?(?:\s+about)?|say|said|text(?:ed)?)"
+    rf"\s+(?:about\s+)?{_TOPIC}$",
+    # Your discussion with somebody about a subject.
+    rf"^what\s+(?:have|did)\s+i\s+(?:talk(?:ed)?|discuss(?:ed)?|"
+    rf"text(?:ed)?|chat(?:ted)?|say|said)\s+(?:about\s+)?"
+    rf"(?:with|to)\s+{_NAME}\s+(?:about|regarding|on)\s+{_TOPIC}$",
+    rf"^what\s+(?:have|did)\s+i\s+(?:talk(?:ed)?|discuss(?:ed)?)"
+    rf"\s+(?:about\s+)?with\s+{_NAME}$",
+    rf"^what\s+(?:have|did)\s+i\s+and\s+{_NAME}\s+"
+    rf"(?:discuss(?:ed)?|talk(?:ed)?(?:\s+about)?)$",
+    # Explicit retrieval / summaries limited to a participant.
+    rf"^(?:show(?:\s+me)?|find|search(?:\s+for)?|pull\s+up|list)\s+"
+    rf"(?:(?:all|my|our|the)\s+)*(?:messages|texts|chats|conversations)"
+    rf"\s+(?:with|between\s+me\s+and)\s+{_NAME}"
+    rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+    rf"^(?:summarize|recap)\s+(?:(?:my|our|the)\s+)?"
+    rf"(?:messages|texts|chats?|conversations?)\s+"
+    rf"(?:with|between\s+me\s+and)\s+{_NAME}"
+    rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+    rf"^(?:have|did)\s+i\s+(?:talk(?:ed)?|text(?:ed)?|message(?:d)?|"
+    rf"chat(?:ted)?)\s+(?:with|to)\s+{_NAME}"
+    rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+    rf"^what\s+(?:did|has)\s+{_NAME}\s+(?:say|said|text|texted|"
+    rf"message|messaged|tell\s+me|told\s+me)\s+"
+    rf"(?:to\s+me\s+)?(?:about|regarding|on)\s+{_TOPIC}$",
 )
-_STOP={"me","someone","anyone","everyone","we","they","you","myself"}
+_PATTERNS=tuple(re.compile(p,re.I) for p in _P)
+_STOP={"me","someone","anyone","everyone","we","they","you","myself",
+       "people","others","him","her","them","my friends","friends"}
 
 def route_direct_discussion(question):
     q=str(question or "").strip().rstrip(" ?!.")
+    if re.search(r"\b(?:group\s+chats?|group\s+texts?)\b",q,re.I):
+        return None  # This route only covers one-to-one chats.
     for pattern in _PATTERNS:
         match=pattern.fullmatch(q)
-        if match:
-            name=" ".join(match.group(1).split())
-            topic=re.sub(r"^about\s+","", " ".join(match.group(2).split()), flags=re.I).strip(" ?!.")
-            if name.casefold() in _STOP or not topic:
-                return None
-            return {"contact":name,"topic":topic}
+        if not match:
+            continue
+        name=" ".join(match.group("name").split()).strip(" .")
+        topic=" ".join((match.groupdict().get("topic") or "").split())
+        topic=re.sub(r"^about\s+","",topic,flags=re.I).strip(" ?!.")
+        if name.casefold() in _STOP or len(name)<2:
+            return None
+        if topic and len(topic)>120:
+            return None
+        return {"contact":name,"topic":topic}
     return None
 
 def verified_direct_discussion_hits(rest,embedding,intent,resolved,scope=None):
+    """Fail closed if the database leaks a different conversation's messages."""
     if not resolved:
         return [],0
     address=resolved.get("address")
