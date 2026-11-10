@@ -19,6 +19,10 @@ _PATTERNS=tuple(re.compile(pattern,re.I) for pattern in (
     rf"^what\s+(?:are|were|have)\s+(?:people|other\s+people|others|friends)"
     rf"\s+(?:saying|said|talking|talked|texting|texted)\s+"
     rf"about\s+{_PERSON}(?:\s+(?:and|regarding|on)\s+{_TOPIC})?$",
+    rf"^what\s+(?:is|was)\s+being\s+said\s+about\s+{_PERSON}"
+    rf"(?:\s+(?:and|regarding|on)\s+{_TOPIC})?$",
+    rf"^what\s+(?:have|did)\s+(?:people|others|my\s+friends|friends)"
+    rf"\s+(?:told\s+me|shared)\s+about\s+{_PERSON}$",
     rf"^what\s+(?:was|has\s+been|is)\s+said\s+about\s+{_PERSON}"
     rf"(?:\s+(?:and|regarding|on)\s+{_TOPIC})?$",
     rf"^(?:which|what)\s+(?:messages|texts|chats|conversations)\s+"
@@ -59,6 +63,10 @@ def route_about_person(question,history=None):
     never an AI answer. Other questions break anaphora.
     """
     question=str(question or "").strip().rstrip(" ?!.")
+    # Classification strips temporal suffixes only; the original question
+    # is still used for the actual database date filter.
+    question=re.sub(r"\s+(?:today|yesterday|(?:last|this)\s+"
+                    r"(?:week|month|year)|in\s+20\d{2})$","",question,flags=re.I)
     for pattern in _PATTERNS:
         match=pattern.fullmatch(question)
         if not match:
