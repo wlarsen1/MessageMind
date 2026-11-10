@@ -16,6 +16,7 @@ from activity_router import route_activity, activity_answer
 from contact_resolution import resolve, as_target, extract_contact, lookup_intent
 from word_mentions_router import route_word_mentions, word_mentions_answer
 from chat_overview_router import route_chat_overview, chat_overview_answer
+from top_contacts_router import route_top_contacts, top_contacts_answer, is_calculation_followup, explanation_for_previous_question
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -132,6 +133,38 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        # A "how did I get these results?" follow-up must not search new
+        # semantic excerpts. Recompute a supported earlier exact ranking from
+        # the DATABASE, using the previous QUESTION, not untrusted answer text.
+        if is_calculation_followup(q):
+            try:
+                outcome=explanation_for_previous_question(rest,history,tz)
+            except (ValueError,TypeError,KeyError,OverflowError) as exc:
+                return safe_error("supabase_top_contacts",exc)
+            outcome.update(indexed=0,total_messages=0,date_scope=None,
+                           inherited_date=False,reused_sources=0,
+                           context_warning=False,retrieval_fallback=False,
+                           keyword_only_anchors=0,
+                           candidate_count=outcome.get("ranking",{}).get("candidate_count",0))
+            return jsonify(**outcome)
+
+        # Global most-texted ranking counts ALL eligible message rows.
+        # This is never an estimate from the AI excerpt/retrieval sample.
+        top_intent=route_top_contacts(q)
+        if top_intent:
+            try:
+                outcome=top_contacts_answer(rest,q,tz,top_intent)
+            except (ValueError,TypeError,KeyError,OverflowError) as exc:
+                if isinstance(exc,ValueError) and "date-range format" in str(exc):
+                    return jsonify(error=str(exc)),400
+                return safe_error("supabase_top_contacts",exc)
+            outcome.update(indexed=0,total_messages=0,date_scope=None,
+                           inherited_date=False,reused_sources=0,
+                           context_warning=False,retrieval_fallback=False,
+                           keyword_only_anchors=0,
+                           candidate_count=outcome["ranking"]["candidate_count"])
+            return jsonify(**outcome)
 
         # An exact word-in-conversation ranking is NOT a contact-identity
         # question. Handle it first to avoid name resolution / AI sampling.
