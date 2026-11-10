@@ -210,6 +210,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # A first-name or nickname only resolves when one verified identity wins.
         prepared_discussion=route_direct_discussion(q)
         prepared_about=None if prepared_discussion else route_about_person(q,history)
+        if prepared_about and contact:
+            # Never silently ignore an explicit UI filter while claiming to
+            # have searched only a specified contact's conversations.
+            return jsonify(error=("A search ABOUT someone spans conversations. "
+                "Clear the contact filter, or ask what you discussed WITH that contact.")),400
         prepared_chat=route_chat_overview(q)
         prepared_activity=route_activity(q)
         prepared_extrema=route_extrema(q)
