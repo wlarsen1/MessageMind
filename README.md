@@ -1656,3 +1656,35 @@ Regression checks (synthetic data, no user messages or private keys):
 `python -m unittest -v test_rank_followup_router.py`. The tests include
 a prior ranking plus intervening explanation, ranks outside top 10,
 unknown contacts, topic switches and sequential disambiguation.
+
+
+## Diagnose PostgREST HTTP 500 after SQL Editor checks pass
+
+When `answer_search_diagnostic.sql` reports all cases passed but a live
+question still fails, the difference may be the API role, timeout,
+input parameters or PostgREST routing. The private SQL Editor does NOT
+validate how Render uses the Supabase Data API.
+
+The server now preserves ONLY standardized SQLSTATE / PostgREST error
+codes (e.g. `57014` = query canceled or statement timeout) from API
+errors, never messages, hints, body snippets or embedding values. A
+failed question shows `[database code: ...]` alongside its HTTP status.
+Render logs record only `supabase_rpc_failure rpc=mm_* http=... code=...`,
+so when the hybrid search fails and a fallback also fails, you can
+identify each RPC independently.
+
+After deploying:
+1. Ask an open-ended question that previously failed.
+2. Copy ONLY the HTTP status and five-character SQLSTATE or PGRST code
+   from the inline error. Do not share private message bodies.
+3. If no code is shown, check Render service Logs for
+   `supabase_rpc_failure`, recording only the RPC function name/status/code.
+4. Use Supabase Logs or query performance reports to investigate the
+   failing RPC. If code is `57014`, check service-role/PostgREST statement
+   timeouts and SQL query performance before raising timeouts.
+5. Do not automatically reinstall SQL functions, raise privileges or
+   send private search payloads into third-party logging tools.
+
+This is safe diagnostics, not a claim that the underlying HTTP 500
+problem is already repaired. Synthetic tests run in
+`test_upstream_error_diagnostics.py`.

@@ -33,6 +33,9 @@ jobs:
       - name: Exact top-contact ranking and follow-up regressions
         run: python -m py_compile top_contacts_router.py test_top_contacts_router.py rank_followup_router.py test_rank_followup_router.py && python -m unittest -v test_top_contacts_router.py test_rank_followup_router.py
 
+      - name: Sanitized Supabase RPC diagnostics tests
+        run: python -m py_compile test_upstream_error_diagnostics.py && python -m unittest -v test_upstream_error_diagnostics.py
+
       - name: Verify frontend JavaScript syntax
         run: node --check app.js
       - name: Test feature tab navigation behavior

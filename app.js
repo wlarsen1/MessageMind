@@ -42,6 +42,10 @@ let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElement
      }else{
        reason+=" (HTTP "+response.status+")";
      }
+     if(typeof data.upstream_code==="string" &&
+        /^(?:[A-Z0-9]{5}|PGRST[A-Z0-9]{3,6})$/.test(data.upstream_code)){
+       reason+=" [database code: "+data.upstream_code+"]";
+     }
      throw new Error(reason);
    }
    return data;
