@@ -39,6 +39,9 @@ jobs:
       - name: Participant-scoped discussion search regression tests
         run: python -m py_compile direct_discussion_router.py test_direct_discussion_router.py && python -m unittest -v test_direct_discussion_router.py
 
+      - name: With-person vs about-person scope regression tests
+        run: python -m py_compile direct_discussion_router.py person_mentions_router.py test_person_scope_router.py && python -m unittest -v test_person_scope_router.py
+
       - name: Verify frontend JavaScript syntax
         run: node --check app.js
       - name: Test feature tab navigation behavior
