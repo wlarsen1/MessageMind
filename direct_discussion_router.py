@@ -25,7 +25,7 @@ def route_direct_discussion(question):
         match=pattern.fullmatch(q)
         if match:
             name=" ".join(match.group(1).split())
-            topic=" ".join(match.group(2).split()).strip(" ?!.")
+            topic=re.sub(r"^about\s+","", " ".join(match.group(2).split()), flags=re.I).strip(" ?!.")
             if name.casefold() in _STOP or not topic:
                 return None
             return {"contact":name,"topic":topic}

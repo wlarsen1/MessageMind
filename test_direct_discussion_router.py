@@ -1,5 +1,6 @@
 """Private-conversation scope tests using synthetic messages only."""
 import unittest
+from unittest.mock import patch
 from flask import Flask,jsonify
 from direct_discussion_router import route_direct_discussion,verified_direct_discussion_hits
 from ai_answers import register_answer
@@ -24,6 +25,16 @@ ROWS=[
 ]
 
 class DiscussionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Synthetic key only; the OpenAI endpoint is mocked in these tests.
+        cls._key_patch=patch.dict("os.environ",{"OPENAI_API_KEY":"fake-offline-test-key"})
+        cls._key_patch.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._key_patch.stop()
+
     def test_parses_subject_not_topic(self):
         self.assertEqual(
             route_direct_discussion("What have Trey and I discussed about basketball?"),
@@ -31,9 +42,11 @@ class DiscussionTests(unittest.TestCase):
         self.assertEqual(
             route_direct_discussion("What did Trey and I talk about basketball?"),
             {"contact":"Trey","topic":"basketball"})
+        self.assertEqual(route_direct_discussion(
+            "What have Kevin and I discussed about Trey?"),
+            {"contact":"Kevin","topic":"Trey"})
         self.assertIsNone(route_direct_discussion(
-            "What have Kevin and I discussed about Trey?") if False else
-            route_direct_discussion("What conversations mention Trey and basketball?"))
+            "What conversations mention Trey and basketball?"))
         self.assertIsNone(route_direct_discussion("Who mentioned Trey?"))
 
     def test_rejects_third_party_result(self):
