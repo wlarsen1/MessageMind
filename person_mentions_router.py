@@ -11,7 +11,7 @@ _PERSON = r"(?P<person>[A-Za-z][A-Za-z .'()-]{0,80}?)"
 _TOPIC = r"(?P<topic>.{2,120})"
 
 _PATTERNS=tuple(re.compile(pattern,re.I) for pattern in (
-    rf"^what\s+(?:have|did|has)\s+(?:i|we|people|other\s+people|others|"
+    rf"^what\s+(?:have|did|has|do)\s+(?:i|we|people|other\s+people|others|"
     rf"friends|my\s+friends|anyone|someone|everybody)\s+"
     rf"(?:say|said|text|texted|write|written|mention|mentioned|"
     rf"hear|heard|discuss|discussed)\s+(?:to\s+me\s+)?"
@@ -26,7 +26,7 @@ _PATTERNS=tuple(re.compile(pattern,re.I) for pattern in (
     rf"were\s+about)\s+{_PERSON}(?:\s+(?:and|regarding|on)\s+{_TOPIC})?$",
     rf"^(?:show(?:\s+me)?|find|search(?:\s+for)?|pull\s+up|list)\s+"
     rf"(?:(?:all|my|the|our)\s+)*(?:messages|texts|chats|conversations)"
-    rf"\s+(?:(?:that|which)\s+)?(?:mention|mentioned|about|"
+    rf"\s+(?:(?:that|which)\s+)?(?:mention|mentioned|mentioning|about|"
     rf"discussing|regarding)\s+{_PERSON}"
     rf"(?:\s+(?:and|regarding|on)\s+{_TOPIC})?$",
     rf"^(?:summarize|recap)\s+(?:(?:my|the|our)\s+)?"
@@ -35,6 +35,14 @@ _PATTERNS=tuple(re.compile(pattern,re.I) for pattern in (
     rf"(?:\s+(?:and|regarding|on)\s+{_TOPIC})?$",
     rf"^what\s+(?:do|did)\s+(?:my|our|the)\s+(?:messages|texts|"
     rf"conversations)\s+say\s+about\s+{_PERSON}$",
+    # "Find messages where Trey was mentioned."
+    rf"^(?:show(?:\s+me)?|find|search(?:\s+for)?|pull\s+up|list)\s+"
+    rf"(?:(?:all|my|the|our)\s+)*(?:messages?|texts?|chats?|conversations?)"
+    rf"\s+where\s+{_PERSON}\s+(?:is|was|has\s+been)\s+mentioned$",
+    # "Have people been talking about Trey?"
+    rf"^(?:have|has)\s+(?:people|friends|others|other\s+people)"
+    rf"\s+(?:been\s+)?(?:talking|talked|texting|texted)\s+"
+    rf"about\s+{_PERSON}$",
     rf"^(?:where|when)\s+(?:was|is|has)\s+{_PERSON}\s+"
     rf"(?:been\s+)?mentioned(?:\s+in\s+(?:my|our|the)\s+"
     rf"(?:messages|texts|conversations))?$",
@@ -65,17 +73,22 @@ def route_about_person(question,history=None):
             # unverified referent. Inherit only simple explicit scope.
             from direct_discussion_router import route_direct_discussion
             earlier=route_direct_discussion(previous)
+            # A second title-cased person-like topic ("Kevin") makes
+            # "him" ambiguous; do not inherit that antecedent.
             if earlier and (not earlier["topic"] or
-                            earlier["topic"].casefold() in
-                            {"basketball","football","school","plans","work","dinner",
-                             "movies","sports","practice","homework"}):
+                            not re.fullmatch(
+                                r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?",
+                                earlier["topic"])):
                 person=earlier["contact"]
             else:
                 earlier=route_about_person(previous)
                 if not earlier:
                     return None
                 person=earlier["person"]
+        # The phrase "Trey from Kevin" describes TWO roles, not a
+        # literal contact name. Do not silently search for that whole phrase.
         if (person.casefold() in _BAD or
+            re.search(r"\b(?:from|with|to)\b",person,re.I) or
             not _WORD.search(person) or
             len(person)>80):
             return None
