@@ -263,7 +263,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(!["statistics","activity","contact_resolution","word_mentions","chat_overview"].includes(r.retrieval_mode)){
+ }else if(!["statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation"].includes(r.retrieval_mode)){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
@@ -285,7 +285,11 @@ function displayAIAnswer(r,question,turnNumber){
    picker.append(choices);
    output.append(picker);
  }
- if(r.retrieval_mode==="chat_overview"){
+ if(r.retrieval_mode==="top_contacts"||r.retrieval_mode==="explanation"){
+   output.append(node("p",r.ranking
+     ?"Verified from all synchronized one-to-one message metadata; ranked by exact "+(r.ranking.metric==="sent"?"sent":r.ranking.metric==="received"?"received":"sent + received")+" message counts for "+r.ranking.period+". Group chats and unverified direct threads are excluded. No additional message contents were sent to OpenAI."
+     :"This answer could not be reconstructed as an exact database calculation from the prior question. No new AI message search was performed.","meta"));
+ }else if(r.retrieval_mode==="chat_overview"){
    output.append(node("p","Checked synchronized conversation metadata directly in Supabase, without semantic search or an OpenAI call. Personal chats are counted only when a one-to-one thread has a verified received sender; group chats and unclassified messages are separate.","meta"));
  }else if(r.retrieval_mode==="word_mentions"){
    output.append(node("p","Exact whole-word message count calculated across stored conversation labels. Personal queries exclude group chats. No AI sampling or additional OpenAI call was used.","meta"));
