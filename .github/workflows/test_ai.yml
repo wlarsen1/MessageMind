@@ -31,7 +31,7 @@ jobs:
         run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_conversation_viewer.py test_insights_api.py test_insights_advanced.py test_feature_tabs.py test_chat_kind.py
 
       - name: Exact top-contact ranking and follow-up regressions
-        run: python -m py_compile top_contacts_router.py test_top_contacts_router.py && python -m unittest -v test_top_contacts_router.py
+        run: python -m py_compile top_contacts_router.py test_top_contacts_router.py rank_followup_router.py test_rank_followup_router.py && python -m unittest -v test_top_contacts_router.py test_rank_followup_router.py
 
       - name: Verify frontend JavaScript syntax
         run: node --check app.js
