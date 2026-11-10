@@ -21,7 +21,21 @@ def request_json(url, method="GET", data=None, headers=None):
             body = response.read()
             return json.loads(body) if body else None
     except urllib.error.HTTPError as e:
-        raise ValueError("Upstream request failed: " + str(e.code)) from None
+        # PostgREST returns a structured SQLSTATE/PGRST code. Keep ONLY
+        # that machine-readable identifier, never error messages, hints,
+        # response bodies, query text, or personally identifying values.
+        safe_code = None
+        try:
+            obj = json.loads(e.read(8192))
+            candidate = obj.get("code") if isinstance(obj, dict) else None
+            if isinstance(candidate, str) and re.fullmatch(
+                r"(?:[A-Z0-9]{5}|PGRST[A-Z0-9]{3,6})", candidate
+            ):
+                safe_code = candidate
+        except (ValueError, OSError, UnicodeDecodeError, TypeError):
+            pass
+        suffix = " [code:" + safe_code + "]" if safe_code else ""
+        raise ValueError("Upstream request failed: " + str(e.code) + suffix) from None
     except (TimeoutError, urllib.error.URLError):
         # Convert transport failures into the same bounded, redacted error
         # shape as HTTP failures. Exact endpoint/secret/message is never logged.
@@ -32,7 +46,24 @@ def rest(path, method="GET", data=None, extra=None):
         raise ValueError("Supabase is not configured")
     headers = {"apikey": SECRET, "Content-Type": "application/json"}
     headers.update(extra or {})
-    return request_json(URL + "/rest/v1/" + path, method, data, headers)
+    try:
+        return request_json(URL + "/rest/v1/" + path, method, data, headers)
+    except ValueError as error:
+        # Logs show which RPC failed even when a hybrid query silently
+        # falls back to legacy semantic search. Never log URL params,
+        # message text, embedding vectors or raw upstream response.
+        if path.startswith("rpc/"):
+            rpc_name = path.split("?", 1)[0][4:]
+            if re.fullmatch(r"mm_[a-z0-9_]+", rpc_name):
+                status = re.search(r"Upstream request failed: (\d{3})", str(error))
+                error_code = re.search(r"\[code:([A-Z0-9]{5}|PGRST[A-Z0-9]{3,6})\]", str(error))
+                app.logger.warning(
+                    "supabase_rpc_failure rpc=%s http=%s code=%s",
+                    rpc_name,
+                    status.group(1) if status else "unknown",
+                    error_code.group(1) if error_code else "unknown"
+                )
+        raise
 
 def allowed():
     token = request.headers.get("Authorization", "")
