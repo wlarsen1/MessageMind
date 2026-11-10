@@ -1611,3 +1611,48 @@ message excerpts into public issues.
 Synthetic tests: python -m unittest -v test_top_contacts_router.py
 The GitHub manual/PR verification workflow includes these tests; they
 haven't been run against your live Supabase account.
+
+
+## Context-aware contact ranking follow-ups (November 2026)
+
+After asking "Who do I talk to the most?" and optionally "How did you get
+these results?", you can ask:
+
+- "Where do Trey and Payton land?"
+- "Where does Trey rank on the list?"
+- "What about Preston?"
+- "What rank is Payton?"
+
+MessageMind now **reuses the previous ranking question's date range and
+metric**, re-resolves the explicitly named contacts, and runs
+mm_rank_direct_contacts for their precise positions across the **entire
+verified ranking**, even if they are outside the top 10. A repeated count
+is not estimated from the previous answer or from AI search samples.
+This feature uses stored metadata only and does not call OpenAI.
+
+The database uses the same one-to-one sender verification, exclusions and
+identity grouping as the existing mm_top_direct_contacts function. Tied
+contacts have the same competition rank (1, 2, 2, 4) and ties are called
+out. Unknown names yield an inconclusive result, never an invented rank;
+ambiguous aliases ask you to choose the right contact, including when
+two names in the same question both require disambiguation.
+
+The browser provides the last three questions and retains the original
+question of each conversation. Follow-ups are routed only when there is
+a recent relevant ranking; an unrelated topic interrupts that context.
+
+### Activate
+
+1. In Supabase SQL Editor, run the **new**
+   `rank_followup_schema.sql` once (after `top_contacts_schema.sql`).
+2. In Render, deploy the latest GitHub commit.
+3. Refresh MessageMind; ask the three-question chain above.
+
+No Mac sync changes, reindexing or new message upload is needed. This
+avoids the existing mm_answer_search HTTP 500 for the supported rank
+follow-ups, but does **not** repair general semantic search.
+
+Regression checks (synthetic data, no user messages or private keys):
+`python -m unittest -v test_rank_followup_router.py`. The tests include
+a prior ranking plus intervening explanation, ranks outside top 10,
+unknown contacts, topic switches and sequential disambiguation.
