@@ -20,6 +20,10 @@ def safe_error(stage, error):
     from flask import current_app
     match = re.search(r"Upstream request failed: (\d{3})", str(error))
     code = int(match.group(1)) if match else None
+    # Only forward a standard SQLSTATE or PostgREST machine code.
+    # Never forward the database's raw message/detail/hint fields.
+    safe_match = re.search(r"\[code:([A-Z0-9]{5}|PGRST[A-Z0-9]{3,6})\]", str(error))
+    upstream_code = safe_match.group(1) if safe_match else None
     if stage == "openai":
         if code == 401:
             advice = "OpenAI rejected the API key. Check OPENAI_API_KEY in Render."
@@ -65,8 +69,10 @@ def safe_error(stage, error):
     else:
         advice = "Supabase request failed. Confirm database migrations and service key permissions are correct."
     # Log only stage and HTTP status, never exception content (which could contain data).
-    current_app.logger.warning("semantic stage=%s upstream_http=%s", stage, code or "unknown")
-    return jsonify(error=advice, stage=stage, upstream_status=code), 503
+    current_app.logger.warning("semantic stage=%s upstream_http=%s upstream_code=%s",
+                               stage, code or "unknown", upstream_code or "unknown")
+    return jsonify(error=advice, stage=stage, upstream_status=code,
+                   upstream_code=upstream_code), 503
 
 def register_semantic(app, allowed, rest, request_json):
     def configured():
