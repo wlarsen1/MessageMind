@@ -50,6 +50,12 @@ class AnswerTests(unittest.TestCase):
     def test_search_and_context_fallbacks_work_without_exposing_data(self):
         app = Flask("fallback")
         def rest(path, method="GET", data=None):
+            if path == "rpc/mm_contact_directory":
+                return {"identity_count":1,"ambiguous_threads":0,
+                        "contacts":[{"key":"phone:15551234000",
+                         "address":"phone:15551234000",
+                         "names":[["Alex"]],"labels":[["Alex"]],
+                         "latest":"2026-11-05T19:00:00Z"}]}
             if path == "rpc/mm_semantic_status":
                 return {"indexed": 500, "total_messages": 46000}
             if path in ("rpc/mm_answer_search", "rpc/mm_answer_context", "rpc/mm_hybrid_answer_search"):
