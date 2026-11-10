@@ -35,6 +35,11 @@ def safe_error(stage, error):
             advice = "OpenAI rejected the embedding request. Check model access and API key settings."
         else:
             advice = "OpenAI embedding request failed. Check Render logs and API status."
+    elif stage == "supabase_person_mentions":
+        advice = ("Literal person-mention search failed. Run "
+                  "person_mention_schema.sql in Supabase and deploy "
+                  "MessageMind. No fallback to searching conversation "
+                  "labels was attempted.")
     elif stage == "supabase_direct_discussion":
         advice = ("Verified one-to-one discussion search failed. Run "
                   "direct_discussion_schema.sql in Supabase and deploy the "

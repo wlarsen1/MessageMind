@@ -1725,3 +1725,55 @@ including rejecting a malicious/cross-conversation result and avoiding
 the general hybrid fallback. The GitHub Actions suite passed. Broader
 AI-search questions that don't specify a direct participant still use
 general semantic/hybrid retrieval.
+
+
+## Person as participant vs. person mentioned
+
+MessageMind distinguishes **WITH Trey** from **ABOUT Trey** for common,
+explicit phrasings. These are different search scopes:
+
+- **"What have Trey and I discussed about basketball?"**, **"Find my
+  texts with Trey about basketball"**, **"What did Trey say about
+  basketball?"** → resolve Trey as a verified one-to-one participant
+  and search only that verified direct conversation. Similar first names
+  can prompt you to choose. Group chats and third-party mentions cannot
+  satisfy this direct-chat search.
+- **"What have others said about Trey?"**, **"Show messages about Trey"**,
+  **"What conversations mention Trey and basketball?"** → search
+  messages whose **body explicitly mentions "Trey"**, across chats.
+  A contact or conversation label containing Trey is *not* evidence.
+  These literal mentions do not prove which person named Trey was meant.
+- **"What did Kevin and I discuss about Trey?"** → Kevin is the chat
+  participant and Trey is the discussion topic. This is a WITH-Kevin
+  search and cannot substitute unrelated messages about Trey.
+- **"What have other people said about him?"** can inherit the subject
+  only when the *immediately prior question* has one sufficiently clear
+  person referent. Ambiguous pronouns don't trigger an identity guess.
+
+### Activate new ABOUT-person mode
+
+1. In **Supabase SQL Editor**, run **person_mention_schema.sql** once.
+   The script installs mm_person_mention_search and its proper-name
+   body index. It does not modify existing message text, contact records,
+   embeddings, or synchronization checkpoints. The function is executable
+   by the service role only.
+2. Deploy the current main branch to **Render** and reload MessageMind
+   on desktop or phone. This deployment also refreshes the frontend
+   cache version so the scope note appears.
+3. Test both scopes. For WITH, verify every source belongs to the chosen
+   person’s one-to-one chat. For ABOUT, verify each source's message
+   **body** actually mentions the person, even if it comes from a third
+   party.
+
+**Important:** The two scopes produce *relevant excerpts*, not an
+exhaustive all-time semantic summary. Literal name matching can miss
+nicknames, pronouns, misspellings, or implicit references and cannot
+guarantee that two identical names refer to the same person. If no
+eligible evidence is found, MessageMind reports uncertainty rather than
+searching a different scope. Unsupported or unclear phrasings still
+use existing general retrieval; no rule-based parser can recognize
+every possible natural-language expression.
+
+Tests: python -m unittest -v test_direct_discussion_router.py
+test_person_scope_router.py. The tests use synthetic data and never
+call the real OpenAI API or access private conversations.
