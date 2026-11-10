@@ -1558,3 +1558,56 @@ The regression tests cover contact aliases, Preston presence, count and
 latest timestamp, sent versus received, incomplete records, ambiguous
 names, group chat exclusion and no OpenAI calls. The tests have been
 committed, but live Supabase validation remains necessary after deployment.
+
+
+## Exact "Who do I talk to the most?" rankings and calculation follow-ups
+
+The Ask MessageMind route supports:
+- "Who do I talk to the most?" -> exact all-time sent + received message count.
+- "Who have I texted the most?" -> exact messages SENT by you.
+- "Who have I received the most messages from?" -> received messages.
+- "Who do I talk to the most in October 2026?" -> exact local-time month.
+- "How did I get these results?" -> reruns the previous *supported ranking*
+  and explains the calculation, instead of using semantic AI retrieval.
+
+Answers show ranked contacts with exact counts, sent/received subtotals,
+tie disclosure, and exclusions. Group chats never inflate one-on-one
+counts. Identities are grouped by independently verified received phone
+or email address, not just contact display names. If a stored direct
+conversation label has multiple received addresses, it is excluded;
+sent-only unverified labels and unknown chat types are excluded, too.
+Phone calls and face-to-face conversations are not counted. A contact
+using multiple addresses may appear as separate identities.
+
+### Activate this exact ranking
+
+1. In Supabase SQL Editor, run **top_contacts_schema.sql** once.
+   It installs the server-role-only, metadata-only
+   mm_top_direct_contacts function; it doesn't reupload messages.
+2. Deploy the latest MessageMind commit to Render.
+3. Refresh MessageMind, ask "Who do I talk to the most?", and follow
+   with "How did I get these results?". Check that each answer reports
+   direct exact counts and that the explanation describes how they were
+   calculated.
+
+No Mac sync changes, new embeddings or message reindexing are needed.
+The previous AI sample answer may differ from the new complete count.
+
+### Diagnose the older AI search HTTP 500 separately
+
+**top_contacts_schema.sql bypasses mm_answer_search for rankings, but it
+does not fix the general AI search function.** To investigate without
+exposing private conversation content, run **answer_search_diagnostic.sql**
+in the Supabase SQL Editor. The final SELECT returns only whether the
+existing function executed, the indexed-message count and, if needed, a
+SQLSTATE error code and category. No message content, phone numbers,
+names, GUIDs, API keys or embedding vectors are returned.
+
+Share only that safe JSON result to isolate the specific SQL failure
+before changing or rebuilding the older semantic search. Do not paste
+Supabase service-role keys, raw error traces containing messages, or
+message excerpts into public issues.
+
+Synthetic tests: python -m unittest -v test_top_contacts_router.py
+The GitHub manual/PR verification workflow includes these tests; they
+haven't been run against your live Supabase account.
