@@ -1688,3 +1688,40 @@ After deploying:
 This is safe diagnostics, not a claim that the underlying HTTP 500
 problem is already repaired. Synthetic tests run in
 `test_upstream_error_diagnostics.py`.
+
+
+## Strict direct-conversation topic search
+
+For questions such as **"What have Trey and I discussed about basketball?"**,
+MessageMind now treats *Trey as a conversation participant*, **not** as
+a keyword to find in other people's messages.
+
+- Resolves Trey against the independently verified contact directory.
+  If Treyden Hall and Treyton Brickey are both candidates, asks you to
+  select one rather than guessing.
+- Searches only direct-chat message records associated with that
+  verified sender identity, with both lexical and embedding retrieval.
+- Excludes group chats, unclassified messages, sent-only unverifiable
+  labels, and ambiguous labels from that scoped search.
+- Does **not** reuse earlier unrelated source messages or expand context
+  using display labels that could cross conversation boundaries.
+- If no verified identity exists or the search fails, **never** silently
+  falls back to third-party conversations mentioning the person's name.
+- Still relies on the available indexed/synchronized messages;
+  an insufficient answer is not evidence that no discussion occurred.
+
+### One-time activation
+
+1. In Supabase SQL Editor, run **direct_discussion_schema.sql**. It adds
+   the service-role-only `mm_direct_discussion_search` RPC. No existing
+   messages, contacts or embeddings are modified.
+2. Deploy the latest commit to Render and refresh MessageMind.
+3. Re-ask **"What have Trey and I discussed about basketball?"**, select
+   the correct Trey if prompted, and confirm the sources are all from
+   that one-to-one chat.
+
+The exact regression tests are in `test_direct_discussion_router.py`,
+including rejecting a malicious/cross-conversation result and avoiding
+the general hybrid fallback. The GitHub Actions suite passed. Broader
+AI-search questions that don't specify a direct participant still use
+general semantic/hybrid retrieval.
