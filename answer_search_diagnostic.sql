@@ -32,7 +32,6 @@ DECLARE
   case_key text;
   found_count bigint;
   code text;
-  details text;
   case_status text;
   case_category text;
   filter_available boolean;
@@ -45,8 +44,7 @@ BEGIN
     JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
       AND p.proname = 'mm_answer_search'
-      AND pg_catalog.pg_get_function_identity_arguments(p.oid)
-        LIKE 'query_embedding extensions.vector(512)%'
+      AND p.pronargs = 3
   ) INTO legacy_exists;
 
   SELECT EXISTS (
