@@ -270,6 +270,9 @@ function displayAIAnswer(r,question,turnNumber){
    const picker=node("section","","contact-choice-picker");
    picker.append(node("h4","Which contact did you mean?"));
    const choices=node("div","","contact-choice-list");
+   const choiceStatus=node("p","","meta");
+   choiceStatus.setAttribute("role","status");
+   choiceStatus.setAttribute("aria-live","polite");
    for(const choice of r.contact_choices){
      const b=node("button","","secondary contact-choice-option");
      b.type="button";
@@ -280,17 +283,25 @@ function displayAIAnswer(r,question,turnNumber){
      ].filter(Boolean).join(" · ");
      if(details)b.append(node("span",details,"contact-choice-details"));
      b.addEventListener("click",()=>{
+       if(aiQuestionInFlight){
+         choiceStatus.textContent="A contact lookup is already running.";
+         return;
+       }
        if(r.retrieval_mode==="rank_contact_choice" && choice.candidate_key){
-         chooseRankingContact(choice.candidate_key,r.rank_selection_target,r.rank_selected||{});
+         choiceStatus.textContent="Checking "+(choice.label||"selected contact")+" against the full ranking…";
+         for(const other of choices.querySelectorAll("button"))other.disabled=true;
+         chooseRankingContact(choice.candidate_key,r.rank_selection_target,r.rank_selected||{},choiceStatus,choices);
        }else if(choice.candidate_key){
+         choiceStatus.textContent="Verifying selected contact…";
          chooseResolvedContact(choice.candidate_key);
        }else{
+         choiceStatus.textContent="Opening selected conversation…";
          chooseChronologicalSender(choice.candidate_guid);
        }
      });
      choices.append(b);
    }
-   picker.append(choices);
+   picker.append(choices,choiceStatus);
    output.append(picker);
  }
  if(["rank_followup","rank_contact_choice"].includes(r.retrieval_mode)){
@@ -339,9 +350,17 @@ function displayAIAnswer(r,question,turnNumber){
  }
 }
 
-async function chooseRankingContact(candidateKey,target,previousSelections){
- if(aiQuestionInFlight||!aiChatTurns.length)return;
- if(!target||typeof target!=="string"||!candidateKey)return;
+async function chooseRankingContact(candidateKey,target,previousSelections,choiceStatus=null,choices=null){
+ if(aiQuestionInFlight||!aiChatTurns.length){
+   if(choiceStatus)choiceStatus.textContent="The ranking conversation is no longer active. Ask the ranking question again.";
+   if(choices)for(const b of choices.querySelectorAll("button"))b.disabled=false;
+   return;
+ }
+ if(!target||typeof target!=="string"||!candidateKey){
+   if(choiceStatus)choiceStatus.textContent="This contact choice has expired. Refresh MessageMind and try again.";
+   if(choices)for(const b of choices.querySelectorAll("button"))b.disabled=false;
+   return;
+ }
  const q=aiChatTurns[aiChatTurns.length-1].question;
  const history=aiChatTurns.slice(0,-1);
  const selections={...previousSelections,[target]:candidateKey};
@@ -372,15 +391,18 @@ async function chooseRankingContact(candidateKey,target,previousSelections){
    feedback.textContent=r.retrieval_mode==="rank_contact_choice"
      ?"Select the next matching contact.":"Ranking confirmed from Supabase.";
    inlineStatus.textContent="";
+   if(choiceStatus)choiceStatus.textContent="Contact verified.";
  }catch(err){
    if(version===aiChatEpoch){
      const message="Could not verify selected contact: "+String(err?.message||"Unknown error");
      feedback.textContent=message;
      inlineStatus.textContent=message;
      inlineStatus.classList.add("ai-request-error");
+     if(choiceStatus)choiceStatus.textContent=message;
    }
  }finally{
    aiQuestionInFlight=false;
+   if(choices)for(const b of choices.querySelectorAll("button"))b.disabled=false;
  }
 }
 
