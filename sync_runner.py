@@ -80,7 +80,9 @@ def main():
         limit = min(args.batch_size, target - processed)
         before = checkpoint(args.state.expanduser())
         cmd = [sys.executable, str(ROOT / "sync_mac.py"), "--incremental",
-               "--limit", str(limit), "--batch-size", str(limit)]
+               "--limit", str(limit), "--batch-size", str(limit),
+               "--db", str(args.db.expanduser().absolute()),
+               "--state", str(args.state.expanduser().absolute())]
         if args.contacts_live:
             cmd += ["--contacts"]
         elif args.contacts_file:
