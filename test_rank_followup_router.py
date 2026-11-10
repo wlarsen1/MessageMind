@@ -93,6 +93,16 @@ class RankingFollowupTests(unittest.TestCase):
                          ["Payton"])
         self.assertEqual(target_names("Where are Trey and Payton tonight?"),[])
 
+    def test_original_sent_metric_survives_multiple_followups(self):
+        prior=history("Who have I texted the most?",
+                      "How did you get these results?",
+                      "Where does Trey rank on the list?")
+        result=route_rank_followup("What about Payton?",prior)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["direction"],"sent")
+        self.assertEqual(result["original_question"],"Who have I texted the most?")
+        self.assertEqual(result["names"],["Payton"])
+
     def test_never_inherits_unrelated_topic(self):
         self.assertIsNone(route_rank_followup(
             "Where does Trey land?",
