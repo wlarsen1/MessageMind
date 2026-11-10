@@ -72,6 +72,7 @@ class SharedContactResolverTests(unittest.TestCase):
         self.assertEqual(extract_contact("What's the longest message from Trey?"),"Trey")
         self.assertEqual(extract_contact("What did Robert Wilson say about dinner?"),"Robert Wilson")
         self.assertEqual(extract_contact("Did I talk to Peter yesterday?"),"Peter")
+        self.assertIsNone(extract_contact("Where did we agree to meet?"))
         self.assertIsNone(extract_contact("How many people did I talk to yesterday?"))
         self.assertTrue(lookup_intent("Who does this number belong to: 17639990017"))
         self.assertFalse(lookup_intent("What's my most recent message?"))
