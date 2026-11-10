@@ -228,6 +228,17 @@ class PersonScopeTests(unittest.TestCase):
         self.assertEqual([p for p,_ in calls],
                          ["rpc/mm_semantic_status","rpc/mm_person_mention_search"])
 
+    def test_explicit_contact_filter_cannot_be_silently_ignored(self):
+        calls=[]
+        client=self._client(calls)
+        response=client.post("/api/assistant/answer",json={
+            "question":"What have people said about Trey?",
+            "contact":"Kevin","consent":True
+        })
+        self.assertEqual(response.status_code,400,response.get_json())
+        self.assertIn("Clear the contact filter",response.get_json()["error"])
+        self.assertEqual(calls,[])
+
     def test_empty_about_results_do_not_search_something_else(self):
         calls=[]
         client=self._client(calls,mention_rows=[])
