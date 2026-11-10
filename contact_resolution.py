@@ -59,7 +59,8 @@ for family in NICKNAME_FAMILIES:
 
 STOP={"me","myself","you","us","her","him","them","this","that","someone",
       "everybody","anyone","people","friends","contacts","all","the","a",
-      "last","latest","recent","today","yesterday","dinner","lunch","week"}
+      "last","latest","recent","today","yesterday","dinner","lunch","week",
+      "meet","go","eat","get","work","study","leave","talk","send","visit","play"}
 CONTACT_IN_QUESTION = re.compile(
     r"\b(?:from|with|to)\s+([A-Za-z][\w.'() -]{0,90}?)"
     r"(?=\s*(?:[?!.]|$|\byesterday\b|\btoday\b|\bon\b|\bthis\b|\blast\b"
