@@ -65,6 +65,11 @@ class PersonScopeTests(unittest.TestCase):
             "What did I say to Trey about basketball?",
             "What did Kevin say about Trey?",
             "Show my texts with Trey",
+            "What conversations have I had with Trey about basketball?",
+            "What did Trey and I talk about?",
+            "Find texts between Trey and me about basketball",
+            "What did we discuss with Trey about basketball?",
+            "Show me my conversation with Trey about basketball",
         ]
         for question in questions:
             with self.subTest(q=question):
@@ -87,6 +92,10 @@ class PersonScopeTests(unittest.TestCase):
             "What do my messages say about Trey?",
             "Where was Trey mentioned in my messages?",
             "What was said about Trey?",
+            "Show my texts mentioning Trey",
+            "Find messages where Trey was mentioned",
+            "What do people say about Trey?",
+            "Have other people been talking about Trey?",
         ]
         for question in questions:
             with self.subTest(q=question):
@@ -114,6 +123,9 @@ class PersonScopeTests(unittest.TestCase):
         self.assertIsNone(route_about_person("What have others said about him?",[]))
         history.append({"question":"What is the weather?","answer":"a","source_guids":[]})
         self.assertIsNone(route_about_person("What have others said about him?",history))
+        ambiguous=[{"question":"What did Trey and I discuss about Kevin?",
+                    "answer":"a","source_guids":[]}]
+        self.assertIsNone(route_about_person("What did others say about him?",ambiguous))
 
     def test_literal_only_matches_message_text_not_chat_label(self):
         wrong=[{"guid":"wrong",
