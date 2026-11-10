@@ -70,6 +70,7 @@ class PersonScopeTests(unittest.TestCase):
             "Find texts between Trey and me about basketball",
             "What did we discuss with Trey about basketball?",
             "Show me my conversation with Trey about basketball",
+            "What did Trey and I discuss about basketball yesterday?",
         ]
         for question in questions:
             with self.subTest(q=question):
@@ -96,6 +97,9 @@ class PersonScopeTests(unittest.TestCase):
             "Find messages where Trey was mentioned",
             "What do people say about Trey?",
             "Have other people been talking about Trey?",
+            "What is being said about Trey?",
+            "What have people told me about Trey?",
+            "Show me texts about Trey yesterday",
         ]
         for question in questions:
             with self.subTest(q=question):
