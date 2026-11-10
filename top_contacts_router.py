@@ -205,6 +205,52 @@ def explanation_for_previous_question(rest,history,tz):
         outcome=top_contacts_answer(rest,prior,tz,intent,explain=True)
         outcome["retrieval_mode"]="explanation"
         return outcome
+    # For other deterministic question types, explain the current method
+    # without trusting a client-supplied answer or inventing counts.
+    from statistics_router import route_statistics
+    from chat_overview_router import route_chat_overview
+    from word_mentions_router import route_word_mentions
+    from activity_router import route_activity
+    from chronological_router import route as route_chronological
+    from message_extrema_router import route_extrema
+    method=None
+    if route_statistics(prior):
+        method=("Current message-count questions count the stored direct-message "
+                "records. Sent and received are separated, and contact/date "
+                "filters are applied. Group and unclassified chats aren't "
+                "counted as verified one-to-one people.")
+    elif route_chat_overview(prior):
+        method=("Current personal-chat existence and totals are calculated "
+                "from verified one-to-one sender identities in Supabase, not "
+                "an AI similarity sample. Message counts and timestamps "
+                "come from synchronized rows.")
+    elif route_word_mentions(prior):
+        method=("Current word-mention rankings count stored messages "
+                "containing the whole word and group by conversation label. "
+                "A match is one message, not the number of times the word "
+                "appears inside that message.")
+    elif route_activity(prior):
+        method=("Current date-specific texting activity is computed from "
+                "all stored messages in the requested local-calendar time "
+                "window, retrieved in pages. Groups are separate from "
+                "verified one-to-one identities.")
+    elif route_extrema(prior):
+        method=("Current longest/shortest-message lookups compare actual "
+                "text lengths across stored eligible messages, not selected "
+                "AI relevance excerpts.")
+    elif route_chronological(prior):
+        method=("Current newest/oldest-message lookups use chronological "
+                "database ordering with direction and contact filters.")
+    if method:
+        return {
+            "answer":method+" This describes the current calculation method; "
+                     "an earlier answer from an older MessageMind version "
+                     "may have used a different method. I can't verify its "
+                     "specific number from browser history alone. Re-ask "
+                     "the original question to verify the current result.",
+            "sources":[],"retrieval_mode":"explanation",
+            "context_count":0,"insufficient_evidence":True
+        }
     return {
         "answer":("That earlier answer wasn't a verified exact contact ranking. "
                   "I can't reconstruct its calculation from the previous answer "
