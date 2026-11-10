@@ -17,6 +17,7 @@ from contact_resolution import resolve, as_target, extract_contact, lookup_inten
 from word_mentions_router import route_word_mentions, word_mentions_answer
 from chat_overview_router import route_chat_overview, chat_overview_answer
 from top_contacts_router import route_top_contacts, top_contacts_answer, is_calculation_followup, explanation_for_previous_question
+from rank_followup_router import route_rank_followup, rank_followup_answer
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
@@ -164,6 +165,27 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            context_warning=False,retrieval_fallback=False,
                            keyword_only_anchors=0,
                            candidate_count=outcome["ranking"]["candidate_count"])
+            return jsonify(**outcome)
+
+        # Contextual rank lookups: the preceding ranking (even through an
+        # explanation turn) supplies the metric/date; identities and positions
+        # are reverified in Supabase. Never use AI search for these requests.
+        rank_intent=route_rank_followup(q,history)
+        if rank_intent:
+            try:
+                outcome=rank_followup_answer(
+                    rest,q,tz,rank_intent,d.get("rank_selected"))
+            except ValueError as exc:
+                if "ranked-contact selection" in str(exc) or "contact selection" in str(exc):
+                    return jsonify(error="Invalid or stale ranked-contact selection"),400
+                return safe_error("supabase_rank_followup",exc)
+            except (TypeError,KeyError,OverflowError) as exc:
+                return safe_error("supabase_rank_followup",exc)
+            outcome.update(indexed=0,total_messages=0,date_scope=None,
+                           inherited_date=True,reused_sources=0,
+                           context_warning=False,retrieval_fallback=False,
+                           keyword_only_anchors=0,
+                           candidate_count=outcome.get("ranking",{}).get("population",0))
             return jsonify(**outcome)
 
         # An exact word-in-conversation ranking is NOT a contact-identity
