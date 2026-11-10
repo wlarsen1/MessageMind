@@ -27,7 +27,7 @@ _P = (
     rf"(?:discuss(?:ed)?|talk(?:ed)?(?:\s+about)?)$",
     # Explicit retrieval / summaries limited to a participant.
     rf"^(?:show(?:\s+me)?|find|search(?:\s+for)?|pull\s+up|list)\s+"
-    rf"(?:(?:all|my|our|the)\s+)*(?:messages|texts|chats|conversations)"
+    rf"(?:(?:all|my|our|the)\s+)*(?:messages?|texts?|chats?|conversations?)"
     rf"\s+(?:with|between\s+me\s+and)\s+{_NAME}"
     rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
     rf"^(?:summarize|recap)\s+(?:(?:my|our|the)\s+)?"
@@ -36,6 +36,22 @@ _P = (
     rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
     rf"^(?:have|did)\s+i\s+(?:talk(?:ed)?|text(?:ed)?|message(?:d)?|"
     rf"chat(?:ted)?)\s+(?:with|to)\s+{_NAME}"
+    rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+    # "What conversations have I had with Trey about basketball?"
+    rf"^what\s+(?:conversations?|chats?|messages?|texts?)\s+"
+    rf"(?:have|did)\s+i\s+(?:had|have|exchanged|sent)\s+"
+    rf"(?:with|to)\s+{_NAME}(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+    # "What did Trey and I talk about?" (no explicit topic).
+    rf"^what\s+(?:did|have)\s+{_NAME}\s+and\s+i\s+"
+    rf"(?:discuss(?:ed)?|talk(?:ed)?\s+about)$",
+    # "Find messages between Trey and me about basketball".
+    rf"^(?:show(?:\s+me)?|find|search(?:\s+for)?|pull\s+up|list)\s+"
+    rf"(?:(?:all|my|our|the)\s+)*(?:messages?|texts?|chats?|conversations?)"
+    rf"\s+between\s+{_NAME}\s+and\s+me"
+    rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+    # "What did we discuss with Trey about basketball?"
+    rf"^what\s+(?:have|did)\s+we\s+(?:discuss(?:ed)?|talk(?:ed)?)"
+    rf"\s+(?:about\s+)?with\s+{_NAME}"
     rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
     rf"^what\s+(?:did|has)\s+{_NAME}\s+(?:say|said|text|texted|"
     rf"message|messaged|tell\s+me|told\s+me)\s+"
