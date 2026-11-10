@@ -63,6 +63,10 @@ _STOP={"me","someone","anyone","everyone","we","they","you","myself",
 
 def route_direct_discussion(question):
     q=str(question or "").strip().rstrip(" ?!.")
+    # The date filter is enforced separately by resolve_followup_date().
+    # Do not accidentally absorb "yesterday" into a participant's name.
+    q=re.sub(r"\s+(?:today|yesterday|(?:last|this)\s+"
+             r"(?:week|month|year)|in\s+20\d{2})$","",q,flags=re.I)
     if re.search(r"\b(?:group\s+chats?|group\s+texts?)\b",q,re.I):
         return None  # This route only covers one-to-one chats.
     for pattern in _PATTERNS:
