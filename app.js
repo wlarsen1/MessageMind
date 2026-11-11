@@ -243,8 +243,10 @@ function displayAIAnswer(r,question,turnNumber){
    const period=coverage.first_date&&coverage.last_date?" ("+dates+")":"";
    output.append(node("p","Reviewed "+count+(count===1?" message":" messages")+period+".","meta"));
  }
- const answer=node("div","","ai-answer-text");
- if(Array.isArray(r.insights)&&r.insights.length){
+ const hasInsights=Array.isArray(r.insights)&&r.insights.length>0;
+ const answer=hasInsights?node("div","","ai-answer-text"):
+   node("div",cleanAnswerCitations(r.answer),"ai-answer-text");
+ if(hasInsights){
    const list=node("ul","");
    const sourceNumbers=new Map((r.sources||[]).map((source,index)=>[source.ref,index+1]));
    for(const insight of r.insights){
@@ -264,8 +266,6 @@ function displayAIAnswer(r,question,turnNumber){
      list.append(item);
    }
    answer.append(list);
- }else{
-   answer.textContent=cleanAnswerCitations(r.answer);
  }
  output.append(answer);
  if(typeof r.scope_notice==="string"&&r.scope_notice.trim()){
