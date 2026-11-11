@@ -121,7 +121,7 @@ class ActivityRouterTests(unittest.TestCase):
         rest=fake_rest(rows,calls)
         q="Did I talk to Peter on November 8, 2026?"
         answer=activity_answer(rest,q,"",MST,route_activity(q))
-        self.assertIn("502 verified one-to-one messages",answer["answer"])
+        self.assertIn("502 verified one-to-one message",answer["answer"])
         scans=[path for path,_ in calls if "offset=" in path]
         self.assertGreaterEqual(len(scans),2)
 
