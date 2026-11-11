@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
-from server.daily_summary import daily_summary_day, select_incoming_messages
+from server.daily_summary import InvalidSummaryDate, daily_summary_day, select_incoming_messages
 from server.direct_discussion_router import route_direct_discussion, verified_direct_discussion_hits
 from server.person_mentions_router import route_about_person, verified_person_mention_hits
 from server.chronological_router import route, chronological_answer
@@ -441,6 +441,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         if summary_day:
             try:
                 hits, summary_date = select_incoming_messages(rest, summary_day, tz)
+            except InvalidSummaryDate as exc:
+                return jsonify(error=str(exc)), 400
             except (ValueError, KeyError, TypeError) as exc:
                 return safe_error("supabase_daily_summary", exc)
             if not hits:

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, jsonify
 
 from server.ai_answers import register_answer
-from server.daily_summary import select_incoming_messages
+from server.daily_summary import InvalidSummaryDate, daily_summary_day, select_incoming_messages
 
 
 class DailySummaryTests(unittest.TestCase):
@@ -29,6 +29,32 @@ class DailySummaryTests(unittest.TestCase):
             day, zone, datetime(2026, 11, 1, 18, tzinfo=timezone.utc)
         )):
             self.assertEqual(select_incoming_messages(rest, "today", tz)[0], [])
+
+    def test_explicit_dates_select_the_same_local_day(self):
+        for date_text in ("November 4, 2026", "2026-11-04"):
+            with self.subTest(date=date_text):
+                day = daily_summary_day(f"Summarize the messages I received on {date_text}.")
+
+                def rest(path):
+                    filters = parse_qs(urlsplit(path).query)
+                    self.assertEqual(filters["direction"], ["eq.Received"])
+                    self.assertEqual(filters["and"], [
+                        "(timestamp.gte.2026-11-04T07:00:00+00:00,"
+                        "timestamp.lt.2026-11-05T07:00:00+00:00)"
+                    ])
+                    return []
+
+                self.assertEqual(select_incoming_messages(
+                    rest, day, ZoneInfo("America/Denver")
+                ), ([], "November 4, 2026"))
+
+    def test_invalid_calendar_date_stops_before_database_lookup(self):
+        day = daily_summary_day("Summarize my incoming texts on February 30, 2026.")
+        with self.assertRaises(InvalidSummaryDate):
+            select_incoming_messages(
+                lambda _: self.fail("Invalid dates must not query the database"),
+                day, ZoneInfo("America/Denver"),
+            )
 
     def test_daily_summary_uses_database_rows_without_embeddings(self):
         row = {
