@@ -200,21 +200,26 @@ class PersonScopeTests(unittest.TestCase):
         self.assertEqual(calls[-1][1]["p_search_text"],"")
 
     def test_direct_chat_does_not_mention_search_or_group_sources(self):
-        calls=[]
-        client=self._client(calls)
-        response=client.post("/api/assistant/answer",json={
-            "question":"Show my texts with Trey about basketball",
-            "selected_contact_key":"phone:18015550101",
-            "consent":True,"timezone":"America/Denver"})
-        self.assertEqual(response.status_code,200,response.get_json())
-        out=response.get_json()
-        self.assertEqual(out["retrieval_mode"],"direct_discussion")
-        self.assertEqual(out["sources"][0]["guid"],"trey-direct")
-        self.assertIn("WITH Treyden Hall",out["scope_notice"])
-        self.assertEqual([p for p,_ in calls],
-                         ["rpc/mm_contact_directory","rpc/mm_semantic_status",
-                          "rpc/mm_direct_discussion_search"])
-        self.assertEqual(calls[-1][1]["p_search_text"],"basketball")
+        for question,topic in (
+            ("Show my texts with Trey about basketball","basketball"),
+            ("What are insights from my texts with Trey?",""),
+        ):
+            with self.subTest(question=question):
+                calls=[]
+                client=self._client(calls)
+                response=client.post("/api/assistant/answer",json={
+                    "question":question,
+                    "selected_contact_key":"phone:18015550101",
+                    "consent":True,"timezone":"America/Denver"})
+                self.assertEqual(response.status_code,200,response.get_json())
+                out=response.get_json()
+                self.assertEqual(out["retrieval_mode"],"direct_discussion")
+                self.assertEqual({source["guid"] for source in out["sources"]},{"trey-direct"})
+                self.assertIn("WITH Treyden Hall",out["scope_notice"])
+                self.assertEqual([p for p,_ in calls],
+                                 ["rpc/mm_contact_directory","rpc/mm_semantic_status",
+                                  "rpc/mm_direct_discussion_search"])
+                self.assertEqual(calls[-1][1]["p_search_text"],topic)
 
     def test_about_scope_rejects_unverified_rpc_row_and_does_not_fallback(self):
         calls=[]
