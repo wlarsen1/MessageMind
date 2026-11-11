@@ -112,6 +112,40 @@ def validate_answer(obj, evidence):
     cited_list = [row for row in evidence if row["ref"] in cited]
     return answer, cited_list, insufficient
 
+def validate_insights(output, evidence, tz):
+    if not isinstance(output, dict) or not isinstance(output.get("insights"), list):
+        raise ValueError("Unexpected insights response")
+    by_ref = {row["ref"]: row for row in evidence}
+    insights = []
+    cited = set()
+    for item in output["insights"][:5]:
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+            continue
+        claim = item["text"].strip()[:500]
+        refs = item.get("source_ids")
+        if not claim or not isinstance(refs, list):
+            continue
+        refs = list(dict.fromkeys(ref for ref in refs if isinstance(ref, str) and ref in by_ref))
+        if refs:
+            insights.append({"text": claim, "source_ids": refs})
+            cited.update(refs)
+
+    dates = []
+    for row in evidence:
+        try:
+            stamp = datetime.fromisoformat(str(row["timestamp"]).replace("Z", "+00:00"))
+            if stamp.tzinfo is not None:
+                dates.append(stamp.astimezone(tz).date().isoformat())
+        except (ValueError, OverflowError):
+            continue
+    coverage = {"message_count": len(evidence)}
+    if dates:
+        coverage.update(first_date=min(dates), last_date=max(dates))
+
+    sources = [row for row in evidence if row["ref"] in cited]
+    return insights, sources, coverage
+
+
 def register_answer(app, allowed, rest, request_json, embedding_request, safe_error):
     @app.post("/api/assistant/answer")
     def answer_with_sources():
@@ -577,10 +611,22 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "If evidence is partial or unrelated, clearly say what cannot be verified. "
             "Questions that require counting all messages or calculating whole-history "
             "statistics cannot be answered from this limited sample. "
-            "Respond ONLY with a JSON object with keys: "
-            "answer (string), cited_ids (array of source IDs), "
-            "insufficient_evidence (boolean). Do not invent source IDs."
         )
+        conversation_summary = prepared_discussion and not prepared_discussion["topic"]
+        if conversation_summary:
+            system += (
+                "Describe patterns in the messages reviewed without generalizing to the full conversation. "
+                "Respond only with a JSON object with an insights array of up to five items. "
+                "Each item must have text (one concise observation without citation markers) "
+                "and source_ids (an array of source IDs that directly support that observation). "
+                "Return an empty insights array when the messages support no observations."
+            )
+        else:
+            system += (
+                "Respond ONLY with a JSON object with keys: "
+                "answer (string), cited_ids (array of source IDs), "
+                "insufficient_evidence (boolean). Do not invent source IDs."
+            )
         payload = {
             "model": CHAT_MODEL,
             "temperature": 0,
@@ -610,7 +656,16 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         try:
             response_text = result["choices"][0]["message"]["content"]
             output = json.loads(response_text)
-            answer, sources, insufficient = validate_answer(output, evidence)
+            summary_fields = {}
+            if conversation_summary:
+                insights, sources, coverage = validate_insights(output, evidence, tz)
+                insufficient = not insights
+                answer = "\n".join(item["text"] for item in insights) or (
+                    "I couldn't find enough evidence in the messages reviewed to identify a pattern."
+                )
+                summary_fields = {"insights": insights, "evidence_coverage": coverage}
+            else:
+                answer, sources, insufficient = validate_answer(output, evidence)
         except (ValueError, TypeError, KeyError, IndexError):
             return jsonify(error="AI answer could not be verified. Try a more specific question."), 503
         scope_notice=(
@@ -634,4 +689,5 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                        keyword_only_anchors=keyword_only_anchors,
                        context_warning=context_warning,
                        retrieval_fallback=retrieval_fallback,
-                       disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.")
+                       disclaimer="Answers only reflect retrieved and indexed messages; verify against sources.",
+                       **summary_fields)
