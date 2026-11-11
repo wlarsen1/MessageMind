@@ -235,9 +235,38 @@ function displayAIAnswer(r,question,turnNumber){
      " through the current date / selected event period. Send dates do not prove event dates.";
    output.append(node("p",note,"ai-date-scope"));
  }
- // Internal [M1], [M2] citations map the AI answer to evidence below.
- // Keep source records intact but omit the markers and inline links.
- const answer=node("div",cleanAnswerCitations(r.answer),"ai-answer-text");
+ const coverage=r.evidence_coverage;
+ if(coverage){
+   const count=coverage.message_count;
+   const dates=coverage.first_date===coverage.last_date?coverage.first_date:
+     coverage.first_date+" through "+coverage.last_date;
+   const period=coverage.first_date&&coverage.last_date?" ("+dates+")":"";
+   output.append(node("p","Reviewed "+count+(count===1?" message":" messages")+period+".","meta"));
+ }
+ const answer=node("div","","ai-answer-text");
+ if(Array.isArray(r.insights)&&r.insights.length){
+   const list=node("ul","");
+   const sourceNumbers=new Map((r.sources||[]).map((source,index)=>[source.ref,index+1]));
+   for(const insight of r.insights){
+     const item=node("li",insight.text);
+     for(const ref of insight.source_ids){
+       const number=sourceNumbers.get(ref);
+       if(!number)continue;
+       const link=node("a","Source "+number);
+       const id="ai-source-"+turnNumber+"-"+ref;
+       link.href="#"+id;
+       link.addEventListener("click",()=>{
+         const card=$(id);
+         if(card)card.closest("details").open=true;
+       });
+       item.append(document.createTextNode(" "),link);
+     }
+     list.append(item);
+   }
+   answer.append(list);
+ }else{
+   answer.textContent=cleanAnswerCitations(r.answer);
+ }
  output.append(answer);
  if(typeof r.scope_notice==="string"&&r.scope_notice.trim()){
    output.append(node("p",r.scope_notice.slice(0,300),"meta"));
