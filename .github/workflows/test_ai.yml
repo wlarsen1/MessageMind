@@ -26,26 +26,10 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt
       - name: Check Python syntax
-        run: python -m py_compile ai_answers.py followup_context.py hybrid_retrieval.py chronological_router.py date_retrieval.py insights_api.py semantic_search.py conversation_viewer.py cloud_server.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_date_retrieval.py test_conversation_viewer.py sync_mac.py backfill_chat_kind.py test_chat_kind.py
-      - name: Offline AI answer/date tests
-        run: python -m unittest -v test_date_retrieval.py test_ai_answers.py test_followup_context.py test_hybrid_retrieval.py test_chronological_router.py test_conversation_viewer.py test_insights_api.py test_insights_advanced.py test_feature_tabs.py test_chat_kind.py
-
-      - name: Exact top-contact ranking and follow-up regressions
-        run: python -m py_compile top_contacts_router.py test_top_contacts_router.py rank_followup_router.py test_rank_followup_router.py && python -m unittest -v test_top_contacts_router.py test_rank_followup_router.py
-
-      - name: Sanitized Supabase RPC diagnostics tests
-        run: python -m py_compile test_upstream_error_diagnostics.py && python -m unittest -v test_upstream_error_diagnostics.py
-
-      - name: Participant-scoped discussion search regression tests
-        run: python -m py_compile direct_discussion_router.py test_direct_discussion_router.py && python -m unittest -v test_direct_discussion_router.py
-
-      - name: With-person vs about-person scope regression tests
-        run: python -m py_compile direct_discussion_router.py person_mentions_router.py test_person_scope_router.py && python -m unittest -v test_person_scope_router.py
-
-      - name: Sync runner path regression test
-        run: python -m unittest -v test_sync_runner.py
-
+        run: python -m compileall -q server mac tests cloud_server.py
+      - name: Run offline Python tests
+        run: python -m unittest discover -s tests -v
       - name: Verify frontend JavaScript syntax
-        run: node --check app.js
+        run: node --check web/app.js
       - name: Test feature tab navigation behavior
-        run: node --test test_feature_tabs.mjs
+        run: node --test tests/test_feature_tabs.mjs
