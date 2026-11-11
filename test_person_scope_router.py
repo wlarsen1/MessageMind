@@ -167,7 +167,12 @@ class PersonScopeTests(unittest.TestCase):
             # Make sure any response must be grounded in the selected scope.
             if "EVIDENCE DATA" not in prompt:
                 raise AssertionError("Missing evidence")
-            if "Treyden Hall" in prompt:
+            if "an insights array" in data["messages"][0]["content"]:
+                self.assertIn("Treyden Hall",prompt)
+                self.assertNotIn("Kevin Bunn",prompt)
+                answer='{"insights":[{"text":"You made plans to practice.","source_ids":["M1","M99"]},' \
+                       '{"text":"Unsupported claim.","source_ids":["M99"]}]}'
+            elif "Treyden Hall" in prompt:
                 self.assertNotIn("Kevin Bunn",prompt)
                 answer='{"answer":"We discussed basketball. [M1]",' \
                        '"cited_ids":["M1"],"insufficient_evidence":false}'
@@ -220,6 +225,13 @@ class PersonScopeTests(unittest.TestCase):
                                  ["rpc/mm_contact_directory","rpc/mm_semantic_status",
                                   "rpc/mm_direct_discussion_search"])
                 self.assertEqual(calls[-1][1]["p_search_text"],topic)
+                if not topic:
+                    self.assertEqual(out["insights"],[
+                        {"text":"You made plans to practice.","source_ids":["M1"]},
+                    ])
+                    self.assertEqual(out["evidence_coverage"],{
+                        "message_count":1,"first_date":"2026-11-07","last_date":"2026-11-07",
+                    })
 
     def test_about_scope_rejects_unverified_rpc_row_and_does_not_fallback(self):
         calls=[]
