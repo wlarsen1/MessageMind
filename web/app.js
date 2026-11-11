@@ -364,7 +364,7 @@ function displayAIAnswer(r,question,turnNumber){
    if(r.insufficient_evidence&&!r.contact_choices?.length){
      output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
    }
- }else{
+ }else if(r.retrieval_mode!=="daily_summary"){
    const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
    output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
      r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+

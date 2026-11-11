@@ -1,0 +1,68 @@
+import json
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
+
+from flask import Flask, jsonify
+
+from server.ai_answers import register_answer
+from server.daily_summary import select_incoming_messages
+
+
+class DailySummaryTests(unittest.TestCase):
+    def test_filters_received_messages_by_local_midnight_across_dst(self):
+        tz = ZoneInfo("America/Denver")
+        from server.activity_router import bounds
+
+        def rest(path):
+            params = parse_qs(urlsplit(path).query)
+            self.assertEqual(params["direction"], ["eq.Received"])
+            self.assertEqual(params["and"], [
+                "(timestamp.gte.2026-11-01T06:00:00+00:00,"
+                "timestamp.lt.2026-11-02T07:00:00+00:00)"
+            ])
+            return []
+
+        with patch("server.daily_summary.bounds", side_effect=lambda day, zone: bounds(
+            day, zone, datetime(2026, 11, 1, 18, tzinfo=timezone.utc)
+        )):
+            self.assertEqual(select_incoming_messages(rest, "today", tz)[0], [])
+
+    def test_daily_summary_uses_database_rows_without_embeddings(self):
+        row = {
+            "guid": "incoming", "timestamp": "2026-11-11T19:00:00Z",
+            "direction": "Received", "body": "Practice starts at six.",
+        }
+        for rows in ([], [row]):
+            with self.subTest(rows=len(rows)):
+                app = Flask(__name__)
+                def rest(path):
+                    self.assertTrue(path.startswith("messages?"))
+                    return rows
+
+                def embed(_):
+                    self.fail("Daily summaries should not request embeddings")
+
+                def answer(*args):
+                    self.assertTrue(rows)
+                    content = json.dumps({"insights": [
+                        {"text": "Practice starts at six.", "source_ids": ["M1"]},
+                    ]})
+                    return {"choices": [{"message": {"content": content}}]}
+
+                register_answer(app, lambda: True, rest, answer, embed,
+                                lambda stage, exc: (jsonify(error=stage), 503))
+                with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic"}):
+                    response = app.test_client().post("/api/assistant/answer", json={
+                        "question": "Give me a summary of the messages sent to me today.",
+                        "timezone": "America/Denver", "consent": True,
+                    })
+                self.assertEqual(response.status_code, 200, response.get_json())
+                result = response.get_json()
+                self.assertEqual(result["retrieval_mode"], "daily_summary")
+                self.assertEqual([source["guid"] for source in result["sources"]],
+                                 ["incoming"] if rows else [])
+                if not rows:
+                    self.assertIn("No incoming messages", result["answer"])
