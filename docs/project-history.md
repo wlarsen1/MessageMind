@@ -1,5 +1,7 @@
 # MessageMind — private cloud prototype
 
+> These historical instructions use the original paths. Current Mac scripts are in `mac/`. Run the scripts from that directory when following historical commands, and use the [current setup guide](mac-sync.md) for new installations.
+
 This application stores copies of selected iMessage texts in Supabase and serves a phone-friendly search interface through Render. **Messages uploaded here are not end-to-end encrypted**. Do not bulk-sync sensitive conversations before reviewing who may access the cloud and ensuring backup/deletion processes.
 
 ## Improved Mac sync (v2)
