@@ -25,9 +25,13 @@ _P = (
     rf"\s+(?:about\s+)?with\s+{_NAME}$",
     rf"^what\s+(?:have|did)\s+i\s+and\s+{_NAME}\s+"
     rf"(?:discuss(?:ed)?|talk(?:ed)?(?:\s+about)?)$",
+    # Requests to analyze a relationship from the pair's messages.
+    rf"^(?:analy[sz]e|assess)\s+my\s+relationship\s+with\s+{_NAME}"
+    rf"\s+(?:based\s+on|from)\s+(?:my|our|the)\s+"
+    rf"(?:messages|texts|chats?|conversations?)$",
     # Insights drawn from messages exchanged with a named participant.
     rf"^(?:(?:what\s+are|give\s+me|show\s+me)\s+(?:some\s+)?insights|"
-    rf"what\s+insights\s+can\s+you\s+(?:draw|get))\s+"
+    rf"what\s+insights\s+can\s+you\s+(?:draw|get)|what\s+can\s+you\s+tell\s+me)\s+"
     rf"from\s+(?:my|our|the)\s+(?:messages|texts|chats?|conversations?)\s+"
     rf"(?:with|between\s+me\s+and)\s+{_NAME}$",
     # Explicit retrieval / summaries limited to a participant.
