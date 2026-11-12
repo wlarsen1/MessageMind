@@ -1,4 +1,5 @@
 """Private-conversation scope tests using synthetic messages only."""
+import json
 import unittest
 from unittest.mock import patch
 from flask import Flask,jsonify
@@ -63,7 +64,7 @@ class DiscussionTests(unittest.TestCase):
                 {"contact":"Trey","topic":"basketball"},
                 {"address":"phone:18015550101"})
 
-    def _app(self,calls,rows=ROWS,directory=DIRECTORY):
+    def _app(self,calls,rows=ROWS,directory=DIRECTORY,planner_response=None):
         app=Flask("direct-discussion")
         def rest(path,method="GET",data=None):
             calls.append((path,data))
@@ -78,6 +79,10 @@ class DiscussionTests(unittest.TestCase):
         def request_json(url,method="GET",data=None,headers=None):
             if "chat/completions" not in url:raise AssertionError(url)
             messages=data["messages"][1]["content"]
+            if planner_response is not None and data["max_completion_tokens"] == 160:
+                calls.append(("planner", messages))
+                return {"choices":[{"message":{"content":json.dumps(planner_response)}}]}
+
             self.assertIn("Treyden Hall",messages)
             self.assertNotIn("Kevin Bunn",messages)
             if "insights array" in data["messages"][0]["content"]:
@@ -188,6 +193,41 @@ class DiscussionTests(unittest.TestCase):
         self.assertIsNone(route_direct_discussion(
             "Analyze my relationship with Trey based on the group texts"
         ))
+
+    def test_planner_paraphrases_use_the_verified_thread(self):
+        plan = {"scope": "direct", "person": "Treyden Hall", "topic": ""}
+        for question in (
+            "How do Treyden Hall and I come across when we text?",
+            "Give me a feel for how Treyden Hall and I communicate.",
+        ):
+            with self.subTest(question=question):
+                calls = []
+                client = self._app(calls, planner_response=plan)
+                with patch.dict("os.environ", {"MM_AI_RETRIEVAL_PLANNER": "1"}):
+                    response = client.post("/api/assistant/answer", json={
+                        "question": question, "consent": True,
+                    })
+                result = response.get_json()
+                self.assertEqual(response.status_code, 200, result)
+                self.assertEqual(result["retrieval_mode"], "direct_discussion")
+                self.assertEqual([source["guid"] for source in result["sources"]],
+                                 ["trey-message"])
+                self.assertEqual(calls[0], ("planner", question))
+                self.assertEqual(calls[-1][1]["p_identity"], "phone:18015550101")
+
+    def test_planner_rejects_an_invented_contact_before_retrieval(self):
+        calls = []
+        client = self._app(calls, planner_response={
+            "scope": "direct", "person": "Unknown", "topic": "",
+        })
+        question = "How do Treyden Hall and I come across when we text?"
+        with patch.dict("os.environ", {"MM_AI_RETRIEVAL_PLANNER": "1"}):
+            response = client.post("/api/assistant/answer", json={
+                "question": question, "consent": True,
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()["insufficient_evidence"])
+        self.assertEqual(calls, [("planner", question)])
 
     def test_unknown_contact_does_not_search_mention(self):
         calls=[]
