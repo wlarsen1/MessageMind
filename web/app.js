@@ -750,15 +750,6 @@ function clearInsights(){
  $("insightsLoad").disabled=false;
  $("insightsLoad").textContent="Load statistics";
  $("insightsLoad").removeAttribute("aria-busy");
- resetInsightsQuickButtons();
-}
-function resetInsightsQuickButtons(){
- for(const [id,label] of [["insightsAllTime","All time"],["insightsThisYear","This year"]]){
-   const button=$(id);
-   button.disabled=false;
-   button.textContent=label;
-   button.removeAttribute("aria-busy");
- }
 }
 function insightMetric(label,value,note=""){
  const card=node("article","","insights-kpi");
@@ -814,7 +805,7 @@ function renderInsightsMonths(){
   col.addEventListener("click",()=>{
    const [year,month]=String(m.month).split("-").map(Number);
    if(!year||!month||month<1||month>12)return;
-   $("insightsYear").value="";
+   $("insightsRange").value="custom";   updateInsightsDateFields();
    $("insightsStart").value=m.month+"-01";
    $("insightsEnd").value=m.month+"-"+String(new Date(year,month,0).getDate()).padStart(2,"0");
    loadInsights();
@@ -852,7 +843,7 @@ function renderInsights(){
  renderInsightsMonths();
  renderInsightsWords();
 }
-async function loadInsights(quickButton=null){
+async function loadInsights(){
  if(insightsLoading||!token)return;
  clearAdvancedInsights();
  const current=++insightsEpoch;
@@ -862,18 +853,10 @@ async function loadInsights(quickButton=null){
  button.disabled=true;
  button.textContent="Loading…";
  button.setAttribute("aria-busy","true");
- for(const id of ["insightsAllTime","insightsThisYear"]){
-   $(id).disabled=true;
- }
- if(quickButton){
-   quickButton.textContent="Loading…";
-   quickButton.setAttribute("aria-busy","true");
- }
  where.textContent="Calculating statistics from your synchronized messages…";
  $("insightsDashboard").hidden=true;
  const payload={
-   start_date:$("insightsStart").value,
-   end_date:$("insightsEnd").value,
+   ...insightsDateParams(),
    contact:$("insightsContact").value.trim(),
    conversation_type:$("insightsConversationType").value,
    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
@@ -897,43 +880,34 @@ async function loadInsights(quickButton=null){
      button.disabled=false;
      button.textContent="Load statistics";
      button.removeAttribute("aria-busy");
-     resetInsightsQuickButtons();
    }
  }
 }
 $("insightsForm").onsubmit=e=>{e.preventDefault();loadInsights();};
 $("insightsSeries").onchange=renderInsightsMonths;
 $("insightsMeaningful").onchange=renderInsightsWords;
-const insightsYear=$("insightsYear");
+const insightsRange=$("insightsRange");
 const currentInsightsYear=new Date().getFullYear();
 for(let year=currentInsightsYear;year>=currentInsightsYear-12;year--){
  const option=node("option",String(year));
  option.value=String(year);
- insightsYear.append(option);
+ insightsRange.insertBefore(option,insightsRange.lastElementChild);
 }
-insightsYear.onchange=()=>{
- if(!insightsYear.value)return;
- $("insightsStart").value=insightsYear.value+"-01-01";
- $("insightsEnd").value=insightsYear.value+"-12-31";
-};
-for(const field of ["insightsStart","insightsEnd"]){
- $(field).addEventListener("change",()=>{insightsYear.value="";});
+function updateInsightsDateFields(){
+ const custom=insightsRange.value==="custom";
+ for(const id of ["insightsStart","insightsEnd"]){
+   $(id+"Field").hidden=!custom;
+   $(id).disabled=!custom;
+ }
 }
-$("insightsAllTime").onclick=()=>{
- if(insightsLoading)return;
- insightsYear.value="";
- $("insightsStart").value="";
- $("insightsEnd").value="";
- return loadInsights($("insightsAllTime"));
-};
-$("insightsThisYear").onclick=()=>{
- if(insightsLoading)return;
- insightsYear.value=String(currentInsightsYear);
- $("insightsStart").value=currentInsightsYear+"-01-01";
- $("insightsEnd").value=currentInsightsYear+"-12-31";
- return loadInsights($("insightsThisYear"));
-};
-
+function insightsDateParams(){
+ const range=insightsRange.value;
+ if(range==="custom")return {start_date:$("insightsStart").value,end_date:$("insightsEnd").value};
+ if(range==="all")return {start_date:"",end_date:""};
+ return {start_date:range+"-01-01",end_date:range+"-12-31"};
+}
+insightsRange.onchange=updateInsightsDateFields;
+updateInsightsDateFields();
 
 /* Advanced Insights: read-only statistics calculated in Supabase. */
 let advancedEpoch=0;
@@ -1045,8 +1019,7 @@ async function loadAdvancedInsights(){
  $("advancedInsightsOutput").hidden=true;
  $("advancedInsightsStatus").textContent="Analyzing activity and estimated response times…";
  const payload={
-   start_date:$("insightsStart").value,
-   end_date:$("insightsEnd").value,
+   ...insightsDateParams(),
    contact:$("insightsContact").value.trim(),
    conversation_type:$("insightsConversationType").value,
    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
