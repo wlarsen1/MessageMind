@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, jsonify
 
 from server.ai_answers import register_answer
-from server.daily_summary import InvalidSummaryDate, daily_summary_day, select_incoming_messages
+from server.daily_summary import InvalidSummaryDate, parse_daily_summary, select_daily_messages
 
 
 class DailySummaryTests(unittest.TestCase):
@@ -28,12 +28,12 @@ class DailySummaryTests(unittest.TestCase):
         with patch("server.daily_summary.bounds", side_effect=lambda day, zone: bounds(
             day, zone, datetime(2026, 11, 1, 18, tzinfo=timezone.utc)
         )):
-            self.assertEqual(select_incoming_messages(rest, "today", tz)[0], [])
+            self.assertEqual(select_daily_messages(rest, "today", tz, incoming_only=True)[0], [])
 
     def test_explicit_dates_select_the_same_local_day(self):
         for date_text in ("November 4, 2026", "2026-11-04"):
             with self.subTest(date=date_text):
-                day = daily_summary_day(f"Summarize the messages I received on {date_text}.")
+                day, incoming_only = parse_daily_summary(f"Summarize the messages I received on {date_text}.")
 
                 def rest(path):
                     filters = parse_qs(urlsplit(path).query)
@@ -44,16 +44,16 @@ class DailySummaryTests(unittest.TestCase):
                     ])
                     return []
 
-                self.assertEqual(select_incoming_messages(
-                    rest, day, ZoneInfo("America/Denver")
+                self.assertEqual(select_daily_messages(
+                    rest, day, ZoneInfo("America/Denver"), incoming_only=incoming_only
                 ), ([], "November 4, 2026"))
 
     def test_invalid_calendar_date_stops_before_database_lookup(self):
-        day = daily_summary_day("Summarize my incoming texts on February 30, 2026.")
+        day, incoming_only = parse_daily_summary("Summarize my incoming texts on February 30, 2026.")
         with self.assertRaises(InvalidSummaryDate):
-            select_incoming_messages(
+            select_daily_messages(
                 lambda _: self.fail("Invalid dates must not query the database"),
-                day, ZoneInfo("America/Denver"),
+                day, ZoneInfo("America/Denver"), incoming_only=incoming_only,
             )
 
     def test_daily_summary_uses_database_rows_without_embeddings(self):
@@ -92,3 +92,39 @@ class DailySummaryTests(unittest.TestCase):
                                  ["incoming"] if rows else [])
                 if not rows:
                     self.assertIn("No incoming messages", result["answer"])
+
+    def test_my_messages_today_routes_to_a_recap_with_both_directions(self):
+        rows = [
+            {"guid": direction, "timestamp": "2026-11-12T07:01:00Z",
+             "direction": direction, "body": "Practice starts at six."}
+            for direction in ("Sent", "Received")
+        ]
+        app = Flask(__name__)
+
+        def rest(path):
+            self.assertTrue(path.startswith("messages?"))
+            self.assertNotIn("direction", parse_qs(urlsplit(path).query))
+            return rows
+
+        def answer(*args):
+            content = json.dumps({"insights": [
+                {"text": "Practice starts at six.", "source_ids": ["M1", "M2"]},
+            ]})
+            return {"choices": [{"message": {"content": content}}]}
+
+        def embed(_):
+            self.fail("Daily recaps should not request embeddings")
+
+        register_answer(app, lambda: True, rest, answer, embed,
+                        lambda stage, exc: (jsonify(error=stage), 503))
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic"}):
+            response = app.test_client().post("/api/assistant/answer", json={
+                "question": "Give me a summary of my messages today",
+                "timezone": "America/Denver", "consent": True,
+            })
+        result = response.get_json()
+        self.assertEqual(response.status_code, 200, result)
+        self.assertEqual(result["retrieval_mode"], "daily_summary")
+        self.assertIn("Reviewed sent and received messages", result["scope_notice"])
+        self.assertEqual({source["guid"] for source in result["sources"]},
+                         {"Sent", "Received"})

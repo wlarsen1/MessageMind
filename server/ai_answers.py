@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
-from server.daily_summary import InvalidSummaryDate, daily_summary_day, select_incoming_messages
+from server.daily_summary import InvalidSummaryDate, parse_daily_summary, select_daily_messages
 from server.direct_discussion_router import route_direct_discussion, verified_direct_discussion_hits
 from server.person_mentions_router import route_about_person, verified_person_mention_hits
 from server.chronological_router import route, chronological_answer
@@ -437,17 +437,19 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 keyword_only_anchors=0,candidate_count=0
             )
 
-        summary_day = daily_summary_day(q) if not contact else None
-        if summary_day:
+        daily_summary = parse_daily_summary(q) if not contact else None
+        if daily_summary:
+            day, incoming_only = daily_summary
+            summary_scope = "incoming messages" if incoming_only else "sent and received messages"
             try:
-                hits, summary_date = select_incoming_messages(rest, summary_day, tz)
+                hits, summary_date = select_daily_messages(rest, day, tz, incoming_only=incoming_only)
             except InvalidSummaryDate as exc:
                 return jsonify(error=str(exc)), 400
             except (ValueError, KeyError, TypeError) as exc:
                 return safe_error("supabase_daily_summary", exc)
             if not hits:
                 return jsonify(
-                    answer=f"No incoming messages were found in your synced data for {summary_date}.",
+                    answer=f"No {summary_scope} were found in your synced data for {summary_date}.",
                     sources=[], insufficient_evidence=True,
                     retrieval_mode="daily_summary", context_count=0,
                 )
@@ -637,7 +639,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "Questions that require counting all messages or calculating whole-history "
             "statistics cannot be answered from this limited sample. "
         )
-        conversation_summary = summary_day or (prepared_discussion and not prepared_discussion["topic"])
+        conversation_summary = daily_summary or (prepared_discussion and not prepared_discussion["topic"])
         if conversation_summary:
             system += (
                 "Summarize the messages reviewed. Do not generalize beyond the evidence. "
@@ -694,10 +696,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except (ValueError, TypeError, KeyError, IndexError):
             return jsonify(error="AI answer could not be verified. Try a more specific question."), 503
         scope_notice=(
-            f"Reviewed incoming messages from {summary_date}."
+            f"Reviewed {summary_scope} from {summary_date}."
             + (" The summary uses a sample of the most recent messages."
                if candidate_count > len(evidence) else "")
-            if summary_day else
+            if daily_summary else
             "Only verified one-to-one messages WITH "+
             resolved["name"]+" were searched; third-party mentions were excluded."
             if prepared_discussion else

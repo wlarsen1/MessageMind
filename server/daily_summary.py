@@ -1,4 +1,4 @@
-"""Select incoming messages for an explicit local-day recap."""
+"""Select messages for an explicit local-day recap."""
 
 import re
 from urllib.parse import urlencode
@@ -7,36 +7,40 @@ from server.activity_router import bounds
 
 _DAILY_SUMMARY = re.compile(
     r"(?:summari[sz]e|(?:give|show) me (?:a )?(?:summary|recap) of) "
-    r"(?:the |my )?(?:incoming (?:messages|texts)|"
-    r"(?:messages|texts) (?:sent to me|i received)) "
-    r"(today|yesterday|on (?:20\d{2}-\d{2}-\d{2}|"
+    r"(?:the |my )?(?P<scope>incoming (?:messages|texts)|"
+    r"(?:messages|texts)(?: sent to me| i received)?) "
+    r"(?P<day>today|yesterday|on (?:20\d{2}-\d{2}-\d{2}|"
     r"[a-z]+ \d{1,2}(?:,? 20\d{2})?))",
     re.IGNORECASE,
 )
 
 
-def daily_summary_day(question):
+def parse_daily_summary(question):
     match = _DAILY_SUMMARY.fullmatch(" ".join(question.split()).rstrip(".?!"))
-    return match[1].lower() if match else None
+    if not match:
+        return None
+    incoming_only = match["scope"].lower() not in {"messages", "texts"}
+    return match["day"].lower(), incoming_only
 
 
 class InvalidSummaryDate(ValueError):
     """The requested calendar day does not exist."""
 
 
-def select_incoming_messages(rest, day, tz):
+def select_daily_messages(rest, day, tz, *, incoming_only):
     try:
         start, end, label = bounds(day, tz)
     except ValueError as exc:
         raise InvalidSummaryDate("Please use a valid calendar date.") from exc
-    query = urlencode({
+    filters = {
         "select": "guid,timestamp,direction,sender,contact_name,conversation,body",
-        "direction": "eq.Received",
         "and": f"(timestamp.gte.{start},timestamp.lt.{end})",
         "order": "timestamp.desc,guid.desc",
         "limit": 7,
-    })
-    rows = rest("messages?" + query)
+    }
+    if incoming_only:
+        filters["direction"] = "eq.Received"
+    rows = rest("messages?" + urlencode(filters))
     if not isinstance(rows, list):
         raise ValueError("Unexpected daily summary lookup response")
     return rows, label
