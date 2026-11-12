@@ -80,6 +80,10 @@ class DiscussionTests(unittest.TestCase):
             messages=data["messages"][1]["content"]
             self.assertIn("Treyden Hall",messages)
             self.assertNotIn("Kevin Bunn",messages)
+            if "insights array" in data["messages"][0]["content"]:
+                return {"choices":[{"message":{"content":
+                    '{"insights":[{"text":"We discussed shooting hoops.",'
+                    '"source_ids":["M1"]}]}'}}]}
             return {"choices":[{"message":{"content":
                 '{"answer":"We discussed shooting hoops. [M1]",'
                 '"cited_ids":["M1"],"insufficient_evidence":false}'}}]}
@@ -133,6 +137,43 @@ class DiscussionTests(unittest.TestCase):
         })
         self.assertEqual(resp.status_code,503)
         self.assertEqual(resp.get_json()["stage"],"supabase_direct_discussion")
+
+    def test_relationship_analysis_uses_only_verified_direct_evidence(self):
+        question = "Analyze my relationship with Trey based on the texts"
+        for rows, expected_status in ((ROWS, 200), ([], 200), (
+            [{**ROWS[0], "chat_kind": "group"}, *ROWS], 503
+        )):
+            with self.subTest(rows=len(rows)):
+                calls = []
+                client = self._app(calls, rows=rows)
+                request = {"question": question, "consent": True}
+                first = client.post("/api/assistant/answer", json=request)
+                self.assertEqual(first.get_json()["retrieval_mode"], "contact_resolution")
+                self.assertEqual([path for path, _ in calls], ["rpc/mm_contact_directory"])
+                response = client.post("/api/assistant/answer", json={
+                    **request, "selected_contact_key": "phone:18015550101",
+                })
+                result = response.get_json()
+                self.assertEqual(response.status_code, expected_status, result)
+                self.assertEqual(calls[-1][0], "rpc/mm_direct_discussion_search")
+                if expected_status == 503:
+                    self.assertEqual(result["stage"], "supabase_direct_discussion")
+                else:
+                    self.assertEqual(result["retrieval_mode"], "direct_discussion")
+                    self.assertEqual([source["guid"] for source in result["sources"]],
+                                     ["trey-message"] if rows else [])
+                    if not rows:
+                        self.assertTrue(result["insufficient_evidence"])
+                        self.assertIn("one-to-one messages", result["answer"])
+
+    def test_open_ended_question_about_my_texts_with_a_person(self):
+        self.assertEqual(
+            route_direct_discussion("What can you tell me from my texts with Trey?"),
+            {"contact": "Trey", "topic": ""},
+        )
+        self.assertIsNone(route_direct_discussion(
+            "Analyze my relationship with Trey based on the group texts"
+        ))
 
     def test_unknown_contact_does_not_search_mention(self):
         calls=[]
