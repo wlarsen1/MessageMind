@@ -836,7 +836,8 @@ function renderInsights(){
  const scope=data.filters||{};
  const selectedDates=[scope.start_date||"beginning",scope.end_date||"latest"].join(" to ");
  $("insightsScope").textContent="Range: "+selectedDates+
-   " · Contact filter: "+(scope.contact||"All chats")+
+   " · "+(scope.conversation_type==="direct"?"One-to-one only":"All chats")+
+   (scope.contact?" · Contact: "+scope.contact:"")+
    " · Timezone: "+(scope.timezone||"UTC");
  const total=Number(data.total)||0,sent=Number(data.sent)||0,received=Number(data.received)||0;
  const percent=(total?100*sent/total:0).toFixed(1)+"%";
@@ -874,6 +875,7 @@ async function loadInsights(quickButton=null){
    start_date:$("insightsStart").value,
    end_date:$("insightsEnd").value,
    contact:$("insightsContact").value.trim(),
+   conversation_type:$("insightsConversationType").value,
    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
  };
  try{
@@ -1046,6 +1048,7 @@ async function loadAdvancedInsights(){
    start_date:$("insightsStart").value,
    end_date:$("insightsEnd").value,
    contact:$("insightsContact").value.trim(),
+   conversation_type:$("insightsConversationType").value,
    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
    compare_a:a,compare_b:b
  };
