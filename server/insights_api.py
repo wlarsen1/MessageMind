@@ -8,6 +8,8 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request, current_app
 
+from server.contact_resolution import resolve
+
 ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def parse_filters(payload):
@@ -53,18 +55,53 @@ def parse_filters(payload):
         "p_timezone":tzname,
     }
 
+def conversation_scope(payload):
+    scope = payload.get("conversation_type", "all")
+    if scope not in ("all", "direct"):
+        raise ValueError("Choose All chats or One-to-one only")
+    return scope
+
+
+class UnverifiedContact(ValueError):
+    pass
+
+
+def resolve_insights_contacts(rest, names):
+    identities = {}
+    for field, name in names.items():
+        if not name:
+            continue
+        contact, _ = resolve(rest, name)
+        identity = contact.get("address") if contact else None
+        if not isinstance(identity, str) or not identity.startswith(("phone:", "email:")):
+            raise UnverifiedContact(f'Could not verify one contact for “{name}”. Try their full name, phone number, or email.')
+        identities[field] = identity
+    return identities
+
+
 def register_insights(app,allowed,rest):
     @app.post("/api/insights")
     def message_insights():
         if not allowed():
             return jsonify(error="Unauthorized"),401
         try:
-            filters=parse_filters(request.get_json(silent=True))
+            payload=request.get_json(silent=True)
+            filters=parse_filters(payload)
+            scope=conversation_scope(payload)
         except (ValueError,OverflowError) as exc:
             return jsonify(error=str(exc)),400
 
+        args = dict(filters)
+        if scope == "direct":
+            try:
+                args.update(resolve_insights_contacts(rest, {"p_contact": filters["p_contact"]}))
+            except UnverifiedContact as exc:
+                return jsonify(error=str(exc)), 400
+            except (ValueError, TypeError, KeyError):
+                return jsonify(error="Contact lookup unavailable. Try again."), 503
+        rpc = "mm_insights_direct_dashboard" if scope == "direct" else "mm_insights_dashboard"
         try:
-            data=rest("rpc/mm_insights_dashboard","POST",filters)
+            data=rest("rpc/"+rpc,"POST",args)
         except (ValueError,TypeError,KeyError) as exc:
             # No raw SQL errors or message bodies in client response or logs.
             code=re.search(r"Upstream request failed: (\d{3})",str(exc))
@@ -72,7 +109,8 @@ def register_insights(app,allowed,rest):
                 "insights_rpc_failed upstream_http=%s",
                 code.group(1) if code else "unknown"
             )
-            return jsonify(error="Insights unavailable. Run insights_schema.sql in Supabase SQL Editor, then refresh."),503
+            migration = "insights_conversation_scope.sql" if scope == "direct" else "insights_schema.sql"
+            return jsonify(error=f"Insights unavailable. Run {migration} in Supabase SQL Editor, then refresh."),503
 
         if not isinstance(data,dict):
             return jsonify(error="Unexpected insights response; verify SQL function."),503
@@ -110,6 +148,7 @@ def register_insights(app,allowed,rest):
                 } for row in data["top_words_meaningful"][:15]],
                 "filters":{
                     "contact":filters["p_contact"] or "",
+                    "conversation_type":scope,
                     "start_date":request.json.get("start_date") or "",
                     "end_date":request.json.get("end_date") or "",
                     "timezone":filters["p_timezone"]
@@ -126,6 +165,7 @@ def register_insights(app,allowed,rest):
         payload=request.get_json(silent=True)
         try:
             filters=parse_filters(payload)
+            scope=conversation_scope(payload)
             def compare_name(field):
                 name=payload.get(field,"")
                 if not isinstance(name,str) or len(name)>100 or any(ord(ch)<32 for ch in name):
@@ -141,13 +181,26 @@ def register_insights(app,allowed,rest):
             return jsonify(error=str(exc)),400
 
         args=dict(filters,p_compare_a=a or None,p_compare_b=b or None)
+        if scope == "direct":
+            try:
+                args.update(resolve_insights_contacts(rest, {
+                    "p_contact": filters["p_contact"], "p_compare_a": a, "p_compare_b": b,
+                }))
+            except UnverifiedContact as exc:
+                return jsonify(error=str(exc)), 400
+            except (ValueError, TypeError, KeyError):
+                return jsonify(error="Contact lookup unavailable. Try again."), 503
+            if a and args["p_compare_a"] == args["p_compare_b"]:
+                return jsonify(error="Choose two different contacts"), 400
+        rpc = "mm_insights_direct_advanced" if scope == "direct" else "mm_insights_advanced"
         try:
-            data=rest("rpc/mm_insights_advanced","POST",args)
+            data=rest("rpc/"+rpc,"POST",args)
         except (ValueError,TypeError,KeyError) as exc:
             code=re.search(r"Upstream request failed: (\\d{3})",str(exc))
             current_app.logger.warning("advanced_insights_rpc_failed upstream_http=%s",
                 code.group(1) if code else "unknown")
-            return jsonify(error="Advanced insights unavailable. Run insights_advanced_schema.sql in Supabase SQL Editor, then refresh."),503
+            migration = "insights_conversation_scope.sql" if scope == "direct" else "insights_advanced_schema.sql"
+            return jsonify(error=f"Advanced insights unavailable. Run {migration} in Supabase SQL Editor, then refresh."),503
 
         def count(n):
             return max(0,int(n))
@@ -198,7 +251,8 @@ def register_insights(app,allowed,rest):
                 } for row in chats[:10]],
                 "comparisons":[{
                     "slot":str(row["slot"])[:1],
-                    "label":str(row["label"])[:100],
+                    "label":({"A": a, "B": b}.get(row["slot"], "") if scope == "direct"
+                             else str(row["label"])[:100]),
                     "total":count(row["total"]),
                     "sent":count(row["sent"]),
                     "received":count(row["received"]),
@@ -208,6 +262,7 @@ def register_insights(app,allowed,rest):
                 } for row in comparisons[:2]],
                 "filters":{
                     "contact":filters["p_contact"] or "",
+                    "conversation_type":scope,
                     "start_date":payload.get("start_date") or "",
                     "end_date":payload.get("end_date") or "",
                     "timezone":filters["p_timezone"],
