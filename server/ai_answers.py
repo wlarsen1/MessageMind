@@ -608,6 +608,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         } for x in evidence]
         system = (
             "You are MessageMind, a private message research assistant. "
+            "Address the person asking directly as 'you' or 'your' in answers "
+            "and insight bullets. Avoid referring to them as 'the user' or by "
+            "name in your own wording. Use each message's direction to attribute "
+            "it: 'Sent' means they sent it and 'Received' means they received it. "
+            "Keep direct quotes verbatim. "
             "For questions asking what the user and a named person discussed, "
             "ONLY describe messages from that verified one-to-one conversation. "
             "Never mix in a third party merely mentioning that person. "
