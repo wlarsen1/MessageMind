@@ -891,7 +891,7 @@ const currentInsightsYear=new Date().getFullYear();
 for(let year=currentInsightsYear;year>=currentInsightsYear-12;year--){
  const option=node("option",String(year));
  option.value=String(year);
- insightsRange.insertBefore(option,insightsRange.lastElementChild);
+ insightsRange.append(option);
 }
 function updateInsightsDateFields(){
  const custom=insightsRange.value==="custom";
