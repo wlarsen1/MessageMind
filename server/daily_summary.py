@@ -9,7 +9,8 @@ _DAILY_SUMMARY = re.compile(
     r"(?:summari[sz]e|(?:give|show) me (?:a )?(?:summary|recap) of) "
     r"(?:the |my )?(?P<scope>incoming (?:messages|texts)|"
     r"(?:messages|texts)(?: sent to me| i received)?) "
-    r"(?P<day>today|yesterday|on (?:20\d{2}-\d{2}-\d{2}|"
+    r"(?:(?:from )?(?P<relative>today|yesterday)|"
+    r"(?:on|from) (?P<date>20\d{2}-\d{2}-\d{2}|"
     r"[a-z]+ \d{1,2}(?:,? 20\d{2})?))",
     re.IGNORECASE,
 )
@@ -20,7 +21,8 @@ def parse_daily_summary(question):
     if not match:
         return None
     incoming_only = match["scope"].lower() not in {"messages", "texts"}
-    return match["day"].lower(), incoming_only
+    day = match["relative"] or f'on {match["date"]}'
+    return day.lower(), incoming_only
 
 
 class InvalidSummaryDate(ValueError):

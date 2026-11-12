@@ -93,7 +93,7 @@ class DailySummaryTests(unittest.TestCase):
                 if not rows:
                     self.assertIn("No incoming messages", result["answer"])
 
-    def test_my_messages_today_routes_to_a_recap_with_both_directions(self):
+    def test_my_messages_routes_to_a_recap_with_both_directions(self):
         rows = [
             {"guid": direction, "timestamp": "2026-11-12T07:01:00Z",
              "direction": direction, "body": "Practice starts at six."}
@@ -117,14 +117,20 @@ class DailySummaryTests(unittest.TestCase):
 
         register_answer(app, lambda: True, rest, answer, embed,
                         lambda stage, exc: (jsonify(error=stage), 503))
-        with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic"}):
-            response = app.test_client().post("/api/assistant/answer", json={
-                "question": "Give me a summary of my messages today",
-                "timezone": "America/Denver", "consent": True,
-            })
-        result = response.get_json()
-        self.assertEqual(response.status_code, 200, result)
-        self.assertEqual(result["retrieval_mode"], "daily_summary")
-        self.assertIn("Reviewed sent and received messages", result["scope_notice"])
-        self.assertEqual({source["guid"] for source in result["sources"]},
-                         {"Sent", "Received"})
+        for question in (
+            "Give me a summary of my messages today",
+            "Give me a summary of my messages from yesterday",
+            "Give me a summary of my messages from November 12, 2026",
+        ):
+            with self.subTest(question=question):
+                with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic"}):
+                    response = app.test_client().post("/api/assistant/answer", json={
+                        "question": question,
+                        "timezone": "America/Denver", "consent": True,
+                    })
+                result = response.get_json()
+                self.assertEqual(response.status_code, 200, result)
+                self.assertEqual(result["retrieval_mode"], "daily_summary")
+                self.assertIn("Reviewed sent and received messages", result["scope_notice"])
+                self.assertEqual({source["guid"] for source in result["sources"]},
+                                 {"Sent", "Received"})
