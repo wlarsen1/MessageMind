@@ -166,6 +166,20 @@ class DiscussionTests(unittest.TestCase):
                         self.assertTrue(result["insufficient_evidence"])
                         self.assertIn("one-to-one messages", result["answer"])
 
+    def test_tone_questions_use_direct_conversation_scope(self):
+        cases = (
+            ("What is the vibe between me and Jordyn's messages?", "Jordyn"),
+            ("What’s the vibe between me and Jordyn’s messages?", "Jordyn"),
+            ("What's the vibe in my texts with Jordyn?", "Jordyn"),
+            ("What is the tone of my conversations with Anne-Marie O'Neil?", "Anne-Marie O'Neil"),
+            ("What is the vibe in my group texts with Jordyn?", None),
+            ("What is the vibe of the messages about Jordyn?", None),
+        )
+        for question, contact in cases:
+            with self.subTest(question=question):
+                expected = {"contact": contact, "topic": ""} if contact else None
+                self.assertEqual(route_direct_discussion(question), expected)
+
     def test_open_ended_question_about_my_texts_with_a_person(self):
         self.assertEqual(
             route_direct_discussion("What can you tell me from my texts with Trey?"),

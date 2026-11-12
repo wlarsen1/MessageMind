@@ -29,6 +29,11 @@ _P = (
     rf"^(?:analy[sz]e|assess)\s+my\s+relationship\s+with\s+{_NAME}"
     rf"\s+(?:based\s+on|from)\s+(?:my|our|the)\s+"
     rf"(?:messages|texts|chats?|conversations?)$",
+    # Tone questions grounded in messages exchanged with a named participant.
+    rf"^what(?:\s+is|['’]s)\s+the\s+(?:vibe|tone)\s+(?:in|of)\s+"
+    rf"(?:my|our|the)\s+(?:messages|texts|chats?|conversations?)\s+with\s+{_NAME}$",
+    rf"^what(?:\s+is|['’]s)\s+the\s+(?:vibe|tone)\s+between\s+me\s+and\s+"
+    rf"{_NAME}['’]s\s+(?:messages|texts|chats?|conversations?)$",
     # Insights drawn from messages exchanged with a named participant.
     rf"^(?:(?:what\s+are|give\s+me|show\s+me)\s+(?:some\s+)?insights|"
     rf"what\s+insights\s+can\s+you\s+(?:draw|get)|what\s+can\s+you\s+tell\s+me)\s+"
