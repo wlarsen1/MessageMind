@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
+from server.retrieval_planner import RetrievalPlan, plan_retrieval
 from server.daily_summary import InvalidSummaryDate, parse_daily_summary, select_daily_messages
 from server.direct_discussion_router import route_direct_discussion, verified_direct_discussion_hits
 from server.person_mentions_router import route_about_person, verified_person_mention_hits
@@ -258,6 +259,31 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         from server.chronological_router import explicit_name, explicit_recipient
         phone_lookup=lookup_intent(q)
         number_match=re.search(r"\+?\d[\d\s().-]{7,}",q) if phone_lookup else None
+        if (
+            os.getenv("MM_AI_RETRIEVAL_PLANNER") == "1"
+            and (planner_key := os.getenv("OPENAI_API_KEY"))
+            and not any((contact, history, prepared_discussion, prepared_about,
+                         prepared_chat, prepared_activity, prepared_extrema,
+                         prepared_statistics, prepared_chrono, phone_lookup,
+                         parse_daily_summary(q)))
+        ):
+            try:
+                plan = plan_retrieval(q, request_json, CHAT_MODEL, planner_key)
+            except (ValueError, TypeError, KeyError, IndexError, OSError):
+                app.logger.warning("retrieval_plan_unavailable")
+                plan = RetrievalPlan("clarify")
+            if plan.scope == "clarify":
+                return jsonify(
+                    answer="I couldn't tell which messages to search. "
+                           "Could you specify a conversation, person, or topic?",
+                    sources=[], insufficient_evidence=True,
+                    retrieval_mode="contact_resolution", context_count=0,
+                )
+            if plan.scope == "direct":
+                prepared_discussion = {"contact": plan.person, "topic": plan.topic}
+            elif plan.scope == "mentions":
+                prepared_about = {"person": plan.person, "topic": plan.topic}
+
         raw_contact=(contact or
                      (number_match.group(0).strip() if number_match else None) or
                      (prepared_discussion or {}).get("contact") or
