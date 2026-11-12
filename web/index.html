@@ -47,16 +47,14 @@
  <p class="meta">Explore statistics calculated directly from your synchronized messages. No messages are sent to OpenAI.</p>
  <form id="insightsForm">
   <div class="insights-filter-grid">
-   <label>Year (optional)<select id="insightsYear"><option value="">All years / custom dates</option></select></label>
-   <label>Start date<input id="insightsStart" type="date"></label>
-   <label>End date (inclusive)<input id="insightsEnd" type="date"></label>
+   <label>Date range<select id="insightsRange"><option value="all" selected>All time</option><option value="custom">Custom</option></select></label>
+   <div id="insightsStartField" hidden><label>Start date<input id="insightsStart" type="date" disabled></label></div>
+   <div id="insightsEndField" hidden><label>End date (inclusive)<input id="insightsEnd" type="date" disabled></label></div>
    <label>Conversation type<select id="insightsConversationType"><option value="all">All chats</option><option value="direct">One-to-one only</option></select></label>
    <label>Contact or conversation<input id="insightsContact" maxlength="100" placeholder="All contacts"></label>
   </div>
   <div class="insights-actions">
    <button id="insightsLoad" type="submit">Load statistics</button>
-   <button id="insightsAllTime" type="button" class="secondary mm-action-button">All time</button>
-   <button id="insightsThisYear" type="button" class="secondary mm-action-button">This year</button>
   </div>
  </form>
  <div id="insightsStatus" role="status" aria-live="polite">Choose filters and click Load statistics.</div>
@@ -187,4 +185,4 @@
   <div class="conversation-controls"><button id="conversationLater" type="button" class="secondary">Load later messages</button></div>
  </div>
 </dialog>
-<script src="/app.js?v=insights-conversation-type" defer></script></body></html>
+<script src="/app.js?v=insights-date-range" defer></script></body></html>

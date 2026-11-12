@@ -159,10 +159,9 @@ class FeatureTabTests(unittest.TestCase):
                       ":focus-visible",":disabled"):
             self.assertIn(selector+state+"{",self.css)
 
-    def test_search_new_chat_viewer_and_preset_buttons_respond_like_ask(self):
+    def test_search_new_chat_and_viewer_buttons_respond_like_ask(self):
         # The original Ask CTA animation must now cover every requested control.
-        for button_id in ("keywordSearchButton","aiNewChatButton",
-                          "insightsAllTime","insightsThisYear"):
+        for button_id in ("keywordSearchButton","aiNewChatButton"):
             self.assertIn(button_id,self.parser.ids)
         self.assertIn('class="secondary mm-action-button"',self.html)
         self.assertIn('id="keywordSearchButton" type="submit" class="mm-action-button"',self.html)
@@ -185,14 +184,16 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('openButton.removeAttribute("aria-busy")',self.js)
         self.assertIn('async function openConversation(guid)',self.js)
         self.assertIn('await loadConversationPage("around");',self.js)
-        # Date shortcuts pass their button to the existing stats loader;
-        # do not start another request while statistics are loading.
-        self.assertIn('return loadInsights($("insightsAllTime"))',self.js)
-        self.assertIn('return loadInsights($("insightsThisYear"))',self.js)
-        self.assertIn('if(insightsLoading)return;',self.js)
-        self.assertIn('function resetInsightsQuickButtons()',self.js)
-        self.assertIn('resetInsightsQuickButtons();',self.js)
         self.assertIn('$("aiNewChatButton").onclick=clearAIChat',self.js)
+
+    def test_insights_has_one_date_range_control(self):
+        self.assertIn("insightsRange", self.parser.ids)
+        self.assertIn('<option value="all" selected>All time</option>', self.html)
+        self.assertIn('<option value="custom">Custom</option>', self.html)
+        for field in ("insightsStart", "insightsEnd"):
+            self.assertIn(f'<div id="{field}Field" hidden>', self.html)
+        for button in ("insightsAllTime", "insightsThisYear"):
+            self.assertNotIn(button, self.parser.ids)
 
     def test_clean_ai_answer_sources_and_universal_button_feedback(self):
         # Inline [M1] markers and raw GUIDs are internal references only.
