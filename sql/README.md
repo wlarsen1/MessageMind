@@ -33,3 +33,5 @@ After semantic indexing has populated `message_embeddings`, run the [cosine vect
 The [diagnostics folder](diagnostics/) contains the answer search check. See [troubleshooting](../docs/troubleshooting.md) for when to use it.
 
 For the **One-to-one only** Insights filter, apply [insights_conversation_scope.sql](migrations/insights_conversation_scope.sql) after the existing migrations and before deploying the app change.
+
+Apply [insights_apostrophe_normalization.sql](migrations/insights_apostrophe_normalization.sql) after the conversation scope migration to normalize straight and curly apostrophes in both Insights dashboards.
