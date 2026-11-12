@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
+from server.daily_summary import InvalidSummaryDate, daily_summary_day, select_incoming_messages
 from server.direct_discussion_router import route_direct_discussion, verified_direct_discussion_hits
 from server.person_mentions_router import route_about_person, verified_person_mention_hits
 from server.chronological_router import route, chronological_answer
@@ -436,105 +437,129 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 keyword_only_anchors=0,candidate_count=0
             )
 
-        if not os.getenv("OPENAI_API_KEY"):
-            return jsonify(error="OpenAI API key not configured in Render"), 503
-        today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
-        try:
-            date_scope, inherited_date = resolve_followup_date(q, history, tz)
-        except ValueError as exc:
-            return jsonify(error=str(exc)), 400
-
-        try:
-            stats = rest("rpc/mm_semantic_status", "POST", {})
-            indexed = int(stats["indexed"])
-            total = int(stats["total_messages"])
-        except (ValueError, TypeError, KeyError) as e:
-            return safe_error("supabase_status", e)
-        if indexed == 0:
-            return jsonify(error="No messages have embeddings yet. Index messages first."), 409
-
-        try:
-            # Search relevance within a VERIFIED scope, not relevance to a
-            # person's name scattered through unrelated conversations.
-            embedding_query=(prepared_discussion["topic"] or q) if prepared_discussion else (
-                (prepared_about["topic"] or prepared_about["person"]) if prepared_about
-                else contextual_query(q, history))
-            vectors, _tokens = embedding_request([embedding_query])
-        except (ValueError, TypeError, KeyError, IndexError) as e:
-            return safe_error("openai", e)
-        # Search a larger candidate pool using both vector similarity and
-        # full-text matches, then diversify which messages become anchors.
-        # If the hybrid SQL migration is missing, previous safe searches work.
-        try:
-            if prepared_discussion:
-                hits,candidate_count=verified_direct_discussion_hits(
-                    rest,vectors[0],prepared_discussion,resolved,date_scope
-                )
-                retrieval_mode="direct_discussion"
-            elif prepared_about:
-                hits,candidate_count=verified_person_mention_hits(
-                    rest,vectors[0],prepared_about,date_scope
-                )
-                retrieval_mode="person_mentions"
-            else:
-                hits, retrieval_mode, candidate_count = query_candidates(
-                    rest, vectors[0], q, contact_semantic, date_scope
-                )
-        except (ValueError, KeyError, TypeError) as e:
-            return safe_error(
-                "supabase_direct_discussion" if prepared_discussion else
-                ("supabase_person_mentions" if prepared_about else
-                 ("supabase_dated_search" if date_scope else "supabase_answer_search")),e
-            )
-        retrieval_fallback = retrieval_mode != "hybrid"
-        keyword_only_anchors = sum(
-            1 for row in hits
-            if row.get("keyword_rank") is not None
-            and row.get("semantic_rank") is None
-        )
-        # Browser history is not evidence. Re-fetch cited GUIDs from the
-        # service-role RPC (zero-radius means only exact original messages).
-        # An explicit new date starts a new evidence scope.
-        previous_sources = []
-        if not (prepared_discussion or prepared_about) and history and not (date_scope and not inherited_date):
-            guid_hints = reused_guids(history)
-            if guid_hints:
-                try:
-                    previous_sources = rest("rpc/mm_answer_context", "POST", {
-                        "p_guids": guid_hints,
-                        "p_radius": 0
-                    }) or []
-                except (ValueError, TypeError, KeyError):
-                    app.logger.warning("followup_prior_sources_unavailable")
-                    previous_sources = []
-        # Give recent verified sources precedence for pronoun-based follow-ups,
-        # but still search for fresh corroborating messages each turn.
-        combined_hits = []
-        seen_guids = set()
-        for row in (previous_sources + hits):
-            if not isinstance(row, dict) or not isinstance(row.get("guid"), str):
-                continue
-            guid = row["guid"]
-            if guid in seen_guids:
-                continue
-            seen_guids.add(guid)
-            combined_hits.append(row)
-            if len(combined_hits) >= 6:
-                break
-        hits = combined_hits
-        context = []
-        context_warning = False
-        if hits and not (prepared_discussion or prepared_about):
+        summary_day = daily_summary_day(q) if not contact else None
+        if summary_day:
             try:
-                context = rest("rpc/mm_answer_context", "POST", {
-                    "p_guids": [r["guid"] for r in hits if r.get("guid")][:6],
-                    "p_radius": 2
-                }) or []
-            except (ValueError, KeyError, TypeError):
-                # A failed expansion must not prevent grounding in the original hits.
-                # Do not log exception text: some upstream errors contain sensitive data.
-                app.logger.warning("message_context_unavailable")
-                context_warning = True
+                hits, summary_date = select_incoming_messages(rest, summary_day, tz)
+            except InvalidSummaryDate as exc:
+                return jsonify(error=str(exc)), 400
+            except (ValueError, KeyError, TypeError) as exc:
+                return safe_error("supabase_daily_summary", exc)
+            if not hits:
+                return jsonify(
+                    answer=f"No incoming messages were found in your synced data for {summary_date}.",
+                    sources=[], insufficient_evidence=True,
+                    retrieval_mode="daily_summary", context_count=0,
+                )
+            if not os.getenv("OPENAI_API_KEY"):
+                return jsonify(error="OpenAI API key not configured in Render"), 503
+            today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
+            retrieval_mode = "daily_summary"
+            candidate_count = len(hits)
+            context = previous_sources = []
+            date_scope = None
+            indexed = total = keyword_only_anchors = 0
+            inherited_date = retrieval_fallback = context_warning = False
+        else:
+            if not os.getenv("OPENAI_API_KEY"):
+                return jsonify(error="OpenAI API key not configured in Render"), 503
+            today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
+            try:
+                date_scope, inherited_date = resolve_followup_date(q, history, tz)
+            except ValueError as exc:
+                return jsonify(error=str(exc)), 400
+
+            try:
+                stats = rest("rpc/mm_semantic_status", "POST", {})
+                indexed = int(stats["indexed"])
+                total = int(stats["total_messages"])
+            except (ValueError, TypeError, KeyError) as e:
+                return safe_error("supabase_status", e)
+            if indexed == 0:
+                return jsonify(error="No messages have embeddings yet. Index messages first."), 409
+
+            try:
+                # Search relevance within a VERIFIED scope, not relevance to a
+                # person's name scattered through unrelated conversations.
+                embedding_query=(prepared_discussion["topic"] or q) if prepared_discussion else (
+                    (prepared_about["topic"] or prepared_about["person"]) if prepared_about
+                    else contextual_query(q, history))
+                vectors, _tokens = embedding_request([embedding_query])
+            except (ValueError, TypeError, KeyError, IndexError) as e:
+                return safe_error("openai", e)
+            # Search a larger candidate pool using both vector similarity and
+            # full-text matches, then diversify which messages become anchors.
+            # If the hybrid SQL migration is missing, previous safe searches work.
+            try:
+                if prepared_discussion:
+                    hits,candidate_count=verified_direct_discussion_hits(
+                        rest,vectors[0],prepared_discussion,resolved,date_scope
+                    )
+                    retrieval_mode="direct_discussion"
+                elif prepared_about:
+                    hits,candidate_count=verified_person_mention_hits(
+                        rest,vectors[0],prepared_about,date_scope
+                    )
+                    retrieval_mode="person_mentions"
+                else:
+                    hits, retrieval_mode, candidate_count = query_candidates(
+                        rest, vectors[0], q, contact_semantic, date_scope
+                    )
+            except (ValueError, KeyError, TypeError) as e:
+                return safe_error(
+                    "supabase_direct_discussion" if prepared_discussion else
+                    ("supabase_person_mentions" if prepared_about else
+                     ("supabase_dated_search" if date_scope else "supabase_answer_search")),e
+                )
+            retrieval_fallback = retrieval_mode != "hybrid"
+            keyword_only_anchors = sum(
+                1 for row in hits
+                if row.get("keyword_rank") is not None
+                and row.get("semantic_rank") is None
+            )
+            # Browser history is not evidence. Re-fetch cited GUIDs from the
+            # service-role RPC (zero-radius means only exact original messages).
+            # An explicit new date starts a new evidence scope.
+            previous_sources = []
+            if not (prepared_discussion or prepared_about) and history and not (date_scope and not inherited_date):
+                guid_hints = reused_guids(history)
+                if guid_hints:
+                    try:
+                        previous_sources = rest("rpc/mm_answer_context", "POST", {
+                            "p_guids": guid_hints,
+                            "p_radius": 0
+                        }) or []
+                    except (ValueError, TypeError, KeyError):
+                        app.logger.warning("followup_prior_sources_unavailable")
+                        previous_sources = []
+            # Give recent verified sources precedence for pronoun-based follow-ups,
+            # but still search for fresh corroborating messages each turn.
+            combined_hits = []
+            seen_guids = set()
+            for row in (previous_sources + hits):
+                if not isinstance(row, dict) or not isinstance(row.get("guid"), str):
+                    continue
+                guid = row["guid"]
+                if guid in seen_guids:
+                    continue
+                seen_guids.add(guid)
+                combined_hits.append(row)
+                if len(combined_hits) >= 6:
+                    break
+            hits = combined_hits
+            context = []
+            context_warning = False
+            if hits and not (prepared_discussion or prepared_about):
+                try:
+                    context = rest("rpc/mm_answer_context", "POST", {
+                        "p_guids": [r["guid"] for r in hits if r.get("guid")][:6],
+                        "p_radius": 2
+                    }) or []
+                except (ValueError, KeyError, TypeError):
+                    # A failed expansion must not prevent grounding in the original hits.
+                    # Do not log exception text: some upstream errors contain sensitive data.
+                    app.logger.warning("message_context_unavailable")
+                    context_warning = True
 
         if not hits:
             if prepared_discussion or prepared_about:
@@ -612,10 +637,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "Questions that require counting all messages or calculating whole-history "
             "statistics cannot be answered from this limited sample. "
         )
-        conversation_summary = prepared_discussion and not prepared_discussion["topic"]
+        conversation_summary = summary_day or (prepared_discussion and not prepared_discussion["topic"])
         if conversation_summary:
             system += (
-                "Describe patterns in the messages reviewed without generalizing to the full conversation. "
+                "Summarize the messages reviewed. Do not generalize beyond the evidence. "
                 "Respond only with a JSON object with an insights array of up to five items. "
                 "Each item must have text (one concise observation without citation markers) "
                 "and source_ids (an array of source IDs that directly support that observation). "
@@ -669,6 +694,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except (ValueError, TypeError, KeyError, IndexError):
             return jsonify(error="AI answer could not be verified. Try a more specific question."), 503
         scope_notice=(
+            f"Reviewed incoming messages from {summary_date}."
+            + (" The summary uses a sample of the most recent messages."
+               if candidate_count > len(evidence) else "")
+            if summary_day else
             "Only verified one-to-one messages WITH "+
             resolved["name"]+" were searched; third-party mentions were excluded."
             if prepared_discussion else
