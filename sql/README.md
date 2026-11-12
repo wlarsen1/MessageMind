@@ -31,3 +31,5 @@ Apply the [base schema](migrations/schema.sql) first. The order below follows th
 After semantic indexing has populated `message_embeddings`, run the [cosine vector index script](migrations/message_embeddings_vector_index.sql) as a standalone statement. It builds the same IVFFlat index used in production. The concurrent build can take longer than an interactive SQL editor request. If it times out, inspect `pg_index.indisvalid` before retrying.
 
 The [diagnostics folder](diagnostics/) contains the answer search check. See [troubleshooting](../docs/troubleshooting.md) for when to use it.
+
+For the **One-to-one only** Insights filter, apply [insights_conversation_scope.sql](migrations/insights_conversation_scope.sql) after the existing migrations and before deploying the app change.
