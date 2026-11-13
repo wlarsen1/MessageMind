@@ -11,13 +11,13 @@ FEATURES={
 }
 REQUIRED={
     "ask":("aiAssistantCard","aiAnswerForm","aiFollowupForm","aiAnswerOutput",
-           "aiNewChatButton","advancedSearchDrawer","searchForm","keyword",
-           "contact","results"),
+           "aiNewChatButton"),
     "insights":("insightsCard","insightsForm","insightsMonthly",
                 "advancedInsightsForm","advancedInsightsOutput"),
     "settings":("settingsCard","indexingToolsDrawer","semanticCard",
                 "semanticSearchForm","semanticStatusButton","batchIndexStart",
-                "legacyToolsDrawer","retrieveForm","retrieveResults",
+                "legacyToolsDrawer","advancedSearchDrawer","searchForm","keyword",
+                "contact","results","retrieveForm","retrieveResults",
                 "askForm","askKeyword","answer"),
 }
 VOID_TAGS={"area","base","br","col","embed","hr","img","input","link","meta",
