@@ -175,7 +175,7 @@ def _name_matches(record,name):
         return len(digits)>=10 and any(re.sub(r"\D","",n).endswith(digits[-10:]) for n in names)
     return False
 
-def _fetch_all_day(rest,start,end):
+def fetch_message_metadata(rest,start,end):
     """Paginate until all data is read. Never mistake a page for the full day."""
     results=[]
     page_size=500
@@ -236,7 +236,7 @@ def _direct_identity_groups(rows):
     people.sort(key=lambda p:(-p["total"],p["label"].casefold()))
     return people,ambiguous
 
-def _sources(rest,rows,tz):
+def fetch_message_sources(rest,rows,tz):
     from server.ai_answers import label_evidence
     selected=[]
     seen=set()
@@ -255,7 +255,7 @@ def _sources(rest,rows,tz):
 
 def activity_answer(rest,question,contact,tz,intent,now=None,alternates=()):
     a,b,label=bounds(question,tz,now)
-    rows=_fetch_all_day(rest,a,b)
+    rows=fetch_message_metadata(rest,a,b)
     people,ambiguous=_direct_identity_groups(rows)
     groups={}
     unclassified=0
@@ -336,7 +336,7 @@ def activity_answer(rest,question,contact,tz,intent,now=None,alternates=()):
         answer+=(f" Note: {ambiguous} direct thread label(s) with conflicting sender identities"
                  f" and {unclassified} unclassified message(s) were excluded from one-to-one counts.")
     answer+=" Results cover messages currently synchronized to MessageMind, not calls or in-person conversations."
-    source=_sources(rest,evidence,tz) if evidence else []
+    source=fetch_message_sources(rest,evidence,tz) if evidence else []
     return {"answer":answer,"sources":source,
             "insufficient_evidence":bool(not matched and kind in ("presence","message_count")),
             "retrieval_mode":"activity","context_count":len(source),

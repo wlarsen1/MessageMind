@@ -10,7 +10,10 @@ from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
 from server.retrieval_planner import RetrievalPlan, plan_retrieval
-from server.daily_summary import InvalidSummaryDate, parse_daily_summary, select_daily_messages
+from server.daily_summary import (
+    InvalidSummaryDate, parse_daily_summary, select_daily_messages,
+    parse_random_message, random_message_answer,
+)
 from server.direct_discussion_router import route_direct_discussion, verified_direct_discussion_hits
 from server.person_mentions_router import route_about_person, verified_person_mention_hits
 from server.chronological_router import route, chronological_answer
@@ -172,6 +175,17 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        random_day = parse_random_message(q)
+        if random_day:
+            if contact:
+                return jsonify(error="Clear the contact filter to pick a random message by day."), 400
+            try:
+                return jsonify(**random_message_answer(rest, random_day, tz))
+            except InvalidSummaryDate as exc:
+                return jsonify(error=str(exc)), 400
+            except (ValueError, KeyError, TypeError) as exc:
+                return safe_error("supabase_random_message", exc)
 
         # A "how did I get these results?" follow-up must not search new
         # semantic excerpts. Recompute a supported earlier exact ranking from
