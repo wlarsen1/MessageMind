@@ -1069,6 +1069,7 @@ function showFeatureTab(name,{remember=true,focus=false,scroll=false}={}){
   name="settings";
  }else if(name==="smart"||name==="legacy"){
   $("legacyToolsDrawer").open=true;
+  $(name==="smart"?"smartSearchDrawer":"legacyAskDrawer").open=true;
   name="settings";
  }
  if(!featureNames.includes(name))name="ask";
@@ -1126,6 +1127,8 @@ function resetFeatureTabs(){
  $("semanticPercent").textContent="Progress will appear after checking status.";
  $("advancedSearchDrawer").open=false;
  $("legacyToolsDrawer").open=false;
+ $("smartSearchDrawer").open=false;
+ $("legacyAskDrawer").open=false;
  $("indexingToolsDrawer").open=true;
  showFeatureTab("ask",{remember:false});
 }
