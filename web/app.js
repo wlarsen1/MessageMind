@@ -1062,7 +1062,8 @@ function showFeatureTab(name,{remember=true,focus=false,scroll=false}={}){
  // discoverable tool without carrying over search text or private content.
  if(name==="keyword"){
   $("advancedSearchDrawer").open=true;
-  name="ask";
+  $("legacyToolsDrawer").open=true;
+  name="settings";
  }else if(name==="semantic"){
   $("indexingToolsDrawer").open=true;
   name="settings";

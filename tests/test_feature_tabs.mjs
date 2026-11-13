@@ -100,11 +100,12 @@ test("left/right arrows, Home and End navigate among three tabs",()=>{
  assert.equal(prevented,4);
 });
 
-test("old Keyword tab preference opens Ask AI's Advanced Search",()=>{
+test("old Keyword tab preference opens Advanced Search inside Older Tools",()=>{
  const h=harness({savedTab:"keyword"});
- assert.equal(h.element("panel-ask").hidden,false);
+ assert.equal(h.element("panel-settings").hidden,false);
+ assert.equal(h.element("legacyToolsDrawer").open,true);
  assert.equal(h.element("advancedSearchDrawer").open,true);
- assert.equal(h.values.get("mm_active_tab"),"ask");
+ assert.equal(h.values.get("mm_active_tab"),"settings");
 });
 
 test("old Semantic and Legacy tab preferences open the correct Settings drawers",()=>{
