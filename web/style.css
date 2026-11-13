@@ -12,6 +12,7 @@ button:disabled{opacity:.55;cursor:wait}
 
 #aiAssistantCard p{color:#b7cbe6;line-height:1.5}
 #aiAnswerStatus{margin-top:14px;color:#d4e6ff;line-height:1.5}
+#aiAnswerQuestion{margin-bottom:12px}
 #aiAnswerOutput{margin-top:12px}
 #aiAnswerOutput h3{margin:16px 0 10px}
 .ai-answer-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;background:#101b2f;border:1px solid #3d5170;border-radius:12px;padding:16px}
