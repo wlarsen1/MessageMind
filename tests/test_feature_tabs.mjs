@@ -116,9 +116,11 @@ test("old Semantic and Legacy tab preferences open the correct Settings drawers"
  const legacy=harness({savedTab:"legacy"});
  assert.equal(legacy.element("panel-settings").hidden,false);
  assert.equal(legacy.element("legacyToolsDrawer").open,true);
+ assert.equal(legacy.element("legacyAskDrawer").open,true);
  const smart=harness({savedTab:"smart"});
  assert.equal(smart.element("panel-settings").hidden,false);
  assert.equal(smart.element("legacyToolsDrawer").open,true);
+ assert.equal(smart.element("smartSearchDrawer").open,true);
 });
 
 test("sign-out resets hidden tools and active preference without affecting tab switches",()=>{
