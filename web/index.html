@@ -35,11 +35,6 @@
  <p class="meta">Follow-up history stays in this browser tab's memory and is cleared on refresh, sign-out, or New conversation.</p>
 </div>
 </section>
-<details class="tool-drawer" id="advancedSearchDrawer">
- <summary>Advanced search · exact keywords</summary>
- <p class="meta">Find messages containing specific words or phrases without sending them to OpenAI.</p>
- <section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button id="keywordSearchButton" type="submit" class="mm-action-button">Search</button></form><div id="results"></div></section>
-</details>
 </div>
 <div class="feature-panel" id="panel-insights" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
 <section class="card" id="insightsCard">
@@ -163,6 +158,11 @@
   <details class="tool-drawer" id="legacyToolsDrawer">
    <summary>Older tools (optional)</summary>
    <p class="meta">These earlier search methods are kept for troubleshooting and comparisons. The Ask AI tab is recommended for everyday questions.</p>
+   <details class="tool-drawer" id="advancedSearchDrawer">
+    <summary>Advanced search · exact keywords</summary>
+    <p class="meta">Find messages containing specific words or phrases without sending them to OpenAI.</p>
+    <section class="card"><h2>Search messages</h2><form id="searchForm"><label>Keyword<input id="keyword" placeholder="golf, plans, etc."></label><label>Contact name or number<input id="contact" placeholder="Optional"></label><button id="keywordSearchButton" type="submit" class="mm-action-button">Search</button></form><div id="results"></div></section>
+   </details>
    <section class="card"><h2>Smart search preview</h2><p>Find potentially relevant messages using words from a question. No AI provider receives your messages.</p><form id="retrieveForm"><label>Search in everyday language<input id="retrieveQuestion" placeholder="What did we say about golfing Saturday?" required maxlength="400"></label><label>Contact name or number (optional)<input id="retrieveContact" placeholder="Optional"></label><button>Find messages</button></form><div id="retrieveResults"></div></section>
    <section class="card"><h2>Legacy keyword-based Ask AI</h2><form id="askForm"><label>Question<textarea id="question" placeholder="What did we decide about golfing?"></textarea></label><label>Search keyword<input id="askKeyword" placeholder="golf"></label><button>Ask</button><p class="meta provider-note">This AI search sends the question and matching message excerpts to OpenAI. API charges may apply.</p></form><div id="answer"></div></section>
   </details>
@@ -185,4 +185,4 @@
   <div class="conversation-controls"><button id="conversationLater" type="button" class="secondary">Load later messages</button></div>
  </div>
 </dialog>
-<script src="/app.js?v=insights-date-range-order" defer></script></body></html>
+<script src="/app.js?v=older-tools-search" defer></script></body></html>
