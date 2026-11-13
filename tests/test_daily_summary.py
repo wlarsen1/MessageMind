@@ -134,3 +134,49 @@ class DailySummaryTests(unittest.TestCase):
                 self.assertIn("Reviewed sent and received messages", result["scope_notice"])
                 self.assertEqual({source["guid"] for source in result["sources"]},
                                  {"Sent", "Received"})
+
+    def test_random_message_uses_synced_data_and_returns_one_source(self):
+        row = {"guid": "picked", "timestamp": "2026-11-12T20:00:00Z",
+               "direction": "Received", "conversation": "Test chat", "body": "Hello"}
+        for rows in ([], [row]):
+            with self.subTest(rows=len(rows)):
+                app = Flask(__name__)
+                queries = []
+
+                def rest(path):
+                    self.assertTrue(path.startswith("messages?"))
+                    filters = parse_qs(urlsplit(path).query)
+                    queries.append(filters)
+                    if "guid" in filters:
+                        self.assertEqual(filters["guid"], ["eq.picked"])
+                    else:
+                        self.assertEqual(filters["timestamp"], [
+                            "gte.2026-11-12T07:00:00+00:00",
+                            "lt.2026-11-13T07:00:00+00:00",
+                        ])
+                    return rows
+
+                def no_ai(*args):
+                    self.fail("Random message lookups should not call OpenAI")
+
+                register_answer(app, lambda: True, rest, no_ai, no_ai,
+                                lambda stage, exc: (jsonify(error=stage), 503))
+                with patch("server.daily_summary.bounds",
+                           return_value=("2026-11-12T07:00:00+00:00",
+                                         "2026-11-13T07:00:00+00:00",
+                                         "November 12, 2026")) as day_bounds:
+                    response = app.test_client().post("/api/assistant/answer", json={
+                        "question": "send me a random text from today",
+                        "timezone": "America/Denver", "consent": True,
+                    })
+                day_bounds.assert_called_once_with("today", ZoneInfo("America/Denver"))
+                result = response.get_json()
+                self.assertEqual(response.status_code, 200, result)
+                self.assertEqual(result["retrieval_mode"], "random_message")
+                self.assertEqual(len(queries), 2 if rows else 1)
+                if rows:
+                    self.assertEqual(result["sources"][0]["body"], "Hello")
+                    self.assertEqual(result["sources"][0]["guid"], "picked")
+                else:
+                    self.assertEqual(result["sources"], [])
+                    self.assertIn("No messages were found in your synced data", result["answer"])
