@@ -6,6 +6,7 @@ import json
 import os
 import re
 from datetime import datetime, timezone
+from server.authored_messages import authored_message_hits
 from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
@@ -298,6 +299,9 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             elif plan.scope == "mentions":
                 prepared_about = {"person": plan.person, "topic": plan.topic}
 
+        authored = bool(prepared_discussion and prepared_discussion.get("authored"))
+        if authored and contact:
+            return jsonify(error="Clear the contact filter to search by message author."), 400
         raw_contact=(contact or
                      (number_match.group(0).strip() if number_match else None) or
                      (prepared_discussion or {}).get("contact") or
@@ -463,6 +467,9 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             return jsonify(**outcome)
         # This wording means a conversation WITH someone, never messages
         # ABOUT that name. Unknown contacts must not fall back to broad search.
+        if authored and not resolved:
+            return jsonify(answer="I couldn't verify the sender. Try their synced contact name.",
+                           sources=[], insufficient_evidence=True, retrieval_mode="authored_messages")
         if prepared_discussion and not resolved:
             return jsonify(
                 answer="I couldn't verify a one-to-one conversation with "+
@@ -478,7 +485,23 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             )
 
         daily_summary = parse_daily_summary(q) if not contact else None
-        if daily_summary:
+        if authored:
+            try:
+                date_scope, inherited_date = resolve_followup_date(q, history, tz)
+            except ValueError as exc:
+                return jsonify(error=str(exc)), 400
+            try:
+                hits, candidate_count = authored_message_hits(
+                    rest, resolved["address"], prepared_discussion["topic"], date_scope
+                )
+            except (ValueError, KeyError, TypeError) as exc:
+                return safe_error("supabase_direct_discussion", exc)
+            retrieval_mode = "authored_messages"
+            today_local = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
+            context = previous_sources = []
+            indexed = total = keyword_only_anchors = 0
+            retrieval_fallback = context_warning = False
+        elif daily_summary:
             day, incoming_only = daily_summary
             summary_scope = "incoming messages" if incoming_only else "sent and received messages"
             try:
@@ -605,7 +628,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
 
         if not hits:
             if prepared_discussion or prepared_about:
-                scope_label=("one-to-one messages WITH "+resolved["name"]
+                scope_label=("messages sent by "+resolved["name"] if authored else
+                             "one-to-one messages WITH "+resolved["name"]
                              if prepared_discussion else
                              "messages explicitly MENTIONING "+
                              prepared_about["person"])
@@ -684,6 +708,13 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             "Questions that require counting all messages or calculating whole-history "
             "statistics cannot be answered from this limited sample. "
         )
+        if authored:
+            system += (
+                "This is an author-scoped search of direct and group chats. "
+                "Every supplied message was sent by the verified named contact. "
+                "The date range filters message timestamps. Describe only what "
+                "those messages support, and avoid claiming they cover the full history. "
+            )
         conversation_summary = daily_summary or (prepared_discussion and not prepared_discussion["topic"])
         if conversation_summary:
             system += (
@@ -745,6 +776,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             + (" The summary uses a sample of the most recent messages."
                if candidate_count > len(evidence) else "")
             if daily_summary else
+            "Searched messages sent by "+resolved["name"]+" in direct and group chats."
+            if authored else
             "Only verified one-to-one messages WITH "+
             resolved["name"]+" were searched; third-party mentions were excluded."
             if prepared_discussion else
