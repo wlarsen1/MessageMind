@@ -32,6 +32,29 @@ def rest(path,method="POST",data=None):
     return DATA
 
 class SharedContactResolverTests(unittest.TestCase):
+    def test_family_reference_matches_exact_label_and_preserves_ambiguity(self):
+        mom = {**DATA["contacts"][0], "names": ["Mom"], "labels": []}
+        unrelated = {**DATA["contacts"][1], "names": ["Mom Wilson"], "labels": []}
+        contacts = [mom, unrelated]
+
+        def family_directory(*args):
+            return {"identity_count": len(contacts), "contacts": contacts}
+
+        resolved, choices = resolve(family_directory, "My mom")
+        self.assertEqual(resolved["key"], mom["key"])
+        self.assertEqual(choices, [])
+
+        contacts.append({**DATA["contacts"][2], "names": ["Mom"], "labels": []})
+        resolved, choices = resolve(family_directory, "my mom")
+        self.assertIsNone(resolved)
+        self.assertEqual({item["candidate_key"] for item in choices},
+                         {contacts[0]["key"], contacts[2]["key"]})
+        selected, _ = resolve(family_directory, "my mom", selected_key=mom["key"])
+        self.assertEqual(selected["key"], mom["key"])
+
+        contacts[:] = [unrelated]
+        self.assertEqual(resolve(family_directory, "my mom"), (None, []))
+
     def test_exact_name_and_address(self):
         ben,choices=resolve(rest,"Ben (185th ward)")
         self.assertEqual(ben["name"],"Ben (185th ward)")

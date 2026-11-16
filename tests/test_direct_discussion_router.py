@@ -97,6 +97,22 @@ class DiscussionTests(unittest.TestCase):
         register_answer(app,lambda:True,rest,request_json,embed,safe)
         return app.test_client()
 
+    def test_my_mom_routes_to_verified_contact_search(self):
+        calls = []
+        mom = {**DIRECTORY["contacts"][0], "names": ["Mom"], "labels": []}
+        client = self._app(calls, directory={"identity_count": 1, "contacts": [mom]})
+        response = client.post("/api/assistant/answer", json={
+            "question": "What has my mom said about moving lately?",
+            "consent": True,
+        })
+        result = response.get_json()
+        self.assertEqual(response.status_code, 200, result)
+        self.assertEqual(result["retrieval_mode"], "direct_discussion")
+        self.assertEqual(result["sources"][0]["guid"], ROWS[0]["guid"])
+        params = next(data for path, data in calls if path == "rpc/mm_direct_discussion_search")
+        self.assertEqual(params["p_identity"], mom["address"])
+        self.assertIn("moving", params["p_search_text"])
+
     def test_ambiguous_trey_forces_selection(self):
         calls=[]
         client=self._app(calls)
