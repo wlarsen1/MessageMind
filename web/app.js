@@ -924,6 +924,9 @@ function clearAdvancedInsights(){
  $("advancedStarts").replaceChildren();
  $("advancedStartChats").replaceChildren();
  $("advancedComparisons").replaceChildren();
+ $("advancedComparisons").hidden=true;
+ $("insightsCompareLoad").disabled=false;
+ $("insightsCompareStatus").textContent="";
  $("advancedInsightsLoad").disabled=false;
  $("advancedInsightsStatus").textContent="";
 }
@@ -941,11 +944,10 @@ function insightDuration(minutes,samples){
 function renderAdvancedInsights(){
  if(!advancedData)return;
  const data=advancedData;
- const {contact, conversation_type, compare_a, compare_b}=data.filters||{};
+ const {contact, conversation_type}=data.filters||{};
  const chatType=conversation_type==="direct"?"One-to-one chats":"All chats";
  const overview=contact?chatType+" matching "+contact:chatType+" across all contacts";
- const comparison=compare_a&&compare_b?" · Comparing "+compare_a+" and "+compare_b:"";
- $("advancedInsightsScope").textContent=overview+comparison;
+ $("advancedInsightsScope").textContent=overview;
  $("advancedInsightsOutput").hidden=false;
  const r=data.response_times||{};
  const s=data.conversation_starts||{};
@@ -984,56 +986,49 @@ function renderAdvancedInsights(){
    label:c.label+" (you "+insightNum(c.by_me)+
     " / others "+insightNum(c.by_others)+")",total:c.total
  })),"label","total");
- const compares=$("advancedComparisons");
- compares.replaceChildren();
- const rows=data.comparisons||[];
- if(rows.length!==2){
-   compares.append(node("p","Enter two contact names above to compare their messages and your estimated replies.","meta"));
- }else{
-   const cards=node("div","","insights-compare-grid");
-   for(const row of rows){
-     const card=node("article","","insights-compare-card");
-     card.append(node("h5",row.label));
-     card.append(node("p","Total: "+insightNum(row.total)));
-     card.append(node("p","Sent: "+insightNum(row.sent)+
-       " · Received: "+insightNum(row.received)));
-     card.append(node("p","Your estimated median reply: "+
-       insightDuration(row.my_median_minutes,row.my_samples)));
-     card.append(node("p","Your estimated average reply: "+
-       insightDuration(row.my_avg_minutes,row.my_samples)));
-     card.append(node("p","Reply samples: "+insightNum(row.my_samples),"meta"));
-     cards.append(card);
-   }
-   compares.append(cards);
- }
 }
+
+function renderContactComparison(rows){
+ const cards=node("div","","insights-compare-grid");
+ for(const row of rows){
+   const card=node("article","","insights-compare-card");
+   card.append(node("h4",row.label));
+   card.append(node("p","Total: "+insightNum(row.total)));
+   card.append(node("p","Sent: "+insightNum(row.sent)+
+     " · Received: "+insightNum(row.received)));
+   card.append(node("p","Your estimated median reply: "+
+     insightDuration(row.my_median_minutes,row.my_samples)));
+   card.append(node("p","Your estimated average reply: "+
+     insightDuration(row.my_avg_minutes,row.my_samples)));
+   card.append(node("p","Reply samples: "+insightNum(row.my_samples),"meta"));
+   cards.append(card);
+ }
+ const output=$("advancedComparisons");
+ output.replaceChildren(cards);
+ output.hidden=false;
+}
+
+function requestAdvancedInsights(filters){
+ return api("/api/insights/advanced",{
+   method:"POST",
+   body:JSON.stringify({
+     ...insightsDateParams(),
+     conversation_type:$("insightsConversationType").value,
+     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
+     ...filters
+   })
+ });
+}
+
 async function loadAdvancedInsights(){
  if(advancedLoading||!token||!insightsData)return;
- const a=$("advancedCompareA").value.trim(),b=$("advancedCompareB").value.trim();
- if(Boolean(a)!==Boolean(b)){
-   $("advancedInsightsStatus").textContent="Enter both contact names to compare, or leave both blank.";
-   return;
- }
- if(a&&a.toLowerCase()===b.toLowerCase()){
-   $("advancedInsightsStatus").textContent="Choose two different contacts.";
-   return;
- }
- const epoch=++advancedEpoch;
+ const epoch=advancedEpoch;
  advancedLoading=true;
  $("advancedInsightsLoad").disabled=true;
  $("advancedInsightsOutput").hidden=true;
  $("advancedInsightsStatus").textContent="Analyzing activity and estimated response times…";
- const payload={
-   ...insightsDateParams(),
-   contact:$("insightsContact").value.trim(),
-   conversation_type:$("insightsConversationType").value,
-   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
-   compare_a:a,compare_b:b
- };
  try{
-   const response=await api("/api/insights/advanced",{
-     method:"POST",body:JSON.stringify(payload)
-   });
+   const response=await requestAdvancedInsights({contact:$("insightsContact").value.trim()});
    if(epoch!==advancedEpoch)return;
    advancedData=response;
    renderAdvancedInsights();
@@ -1050,6 +1045,41 @@ async function loadAdvancedInsights(){
    }
  }
 }
+async function loadContactComparison(){
+ const button=$("insightsCompareLoad");
+ if(button.disabled||!token||!insightsData)return;
+ const status=$("insightsCompareStatus");
+ const a=$("advancedCompareA").value.trim();
+ const b=$("advancedCompareB").value.trim();
+ if(!a||!b){
+   status.textContent="Enter both contact names.";
+   return;
+ }
+ if(a.toLowerCase()===b.toLowerCase()){
+   status.textContent="Choose two different contacts.";
+   return;
+ }
+ const epoch=advancedEpoch;
+ button.disabled=true;
+ $("advancedComparisons").hidden=true;
+ status.textContent="Comparing contacts…";
+ try{
+   const response=await requestAdvancedInsights({compare_a:a,compare_b:b});
+   if(epoch!==advancedEpoch)return;
+   if(response.comparisons?.length!==2)throw new Error("Comparison data was unavailable.");
+   renderContactComparison(response.comparisons);
+   status.textContent="";
+ }catch(err){
+   if(epoch===advancedEpoch)status.textContent="Couldn't compare contacts: "+err.message;
+ }finally{
+   if(epoch===advancedEpoch)button.disabled=false;
+ }
+}
+
+$("insightsCompareForm").onsubmit=e=>{
+ e.preventDefault();
+ loadContactComparison();
+};
 $("advancedInsightsForm").onsubmit=e=>{
  e.preventDefault();
  loadAdvancedInsights();
