@@ -12,7 +12,7 @@ WEEKDAY = {
     "friday": 4, "saturday": 5, "sunday": 6,
 }
 WEEK = re.compile(r"\b(this|next|last)\s+week(end)?\b", re.I)
-REL = re.compile(r"\b(today|tomorrow|yesterday)\b", re.I)
+REL = re.compile(r"\b(today|tomorrow|yesterday|lately|recently)\b", re.I)
 WEEKEND = re.compile(r"\b(this|coming|next|last)\s+weekend\b", re.I)
 WEEKDAY_QUERY = re.compile(
     r"\b(this|next|last)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I
@@ -81,8 +81,11 @@ def resolve_dates(question, tz, now_utc=None):
         label = modifier + " weekend"
     elif relative:
         word = relative.group(1).lower()
-        start = today + timedelta(days={"yesterday": -1,"today": 0,"tomorrow": 1}[word])
-        end = start + DAY
+        if word in {"lately", "recently"}:
+            start, end = today - 29 * DAY, today + DAY
+        else:
+            start = today + timedelta(days={"yesterday": -1, "today": 0, "tomorrow": 1}[word])
+            end = start + DAY
         label = word
     elif day_phrase:
         modifier, name = day_phrase.group(1).lower(), day_phrase.group(2).lower()
@@ -118,7 +121,7 @@ def resolve_dates(question, tz, now_utc=None):
     else:
         return None
 
-    planning = bool(PLANS.search(q))
+    planning = label not in {"lately", "recently"} and bool(PLANS.search(q))
     # Future arrangements are usually discussed in the recent past. Search that
     # lead-up period rather than messages sent on the event day alone.
     if planning:
