@@ -299,7 +299,7 @@ function displayAIAnswer(r,question,turnNumber){
      details.append(card);
    }
    output.append(details);
- }else if(!["random_message","statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation","rank_followup","rank_contact_choice","direct_discussion","person_mentions"].includes(r.retrieval_mode)){
+ }else if(!["authored_messages","random_message","statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation","rank_followup","rank_contact_choice","direct_discussion","person_mentions"].includes(r.retrieval_mode)){
    output.append(node("p","No supporting message citations were available.","meta"));
  }
  if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
@@ -364,7 +364,7 @@ function displayAIAnswer(r,question,turnNumber){
    if(r.insufficient_evidence&&!r.contact_choices?.length){
      output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
    }
- }else if(!["daily_summary","random_message"].includes(r.retrieval_mode)){
+ }else if(!["daily_summary","random_message","authored_messages"].includes(r.retrieval_mode)){
    const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
    output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
      r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
