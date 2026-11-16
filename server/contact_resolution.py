@@ -57,6 +57,13 @@ for family in NICKNAME_FAMILIES:
     for member in family:
         NICKNAMES.setdefault(member,set()).update(family)
 
+FAMILY_LABELS = frozenset({
+    "mom", "mum", "mother", "dad", "father", "stepmom", "stepdad",
+    "grandma", "grandmother", "grandpa", "grandfather",
+    "sister", "brother", "aunt", "uncle", "cousin",
+    "wife", "husband", "partner", "son", "daughter",
+})
+
 STOP={"me","myself","you","us","her","him","them","this","that","someone",
       "everybody","anyone","people","friends","contacts","all","the","a",
       "last","latest","recent","today","yesterday","dinner","lunch","week",
@@ -144,6 +151,11 @@ def candidate_score(needle,candidate):
     if not normalized or normalized in STOP:return 0
     names=[clean_name(n) for n in candidate["names"]]
     if normalized in names:return 110
+    # Match possessive family references to exact synced labels only.
+    if normalized.startswith("my "):
+        label = normalized[3:]
+        if label in FAMILY_LABELS:
+            return 100 if label in names else 0
     query_parts=normalized.split()
     if len(query_parts)>1:
         # A multi-word name must match a complete name; never silently guess
