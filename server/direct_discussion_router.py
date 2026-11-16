@@ -67,9 +67,11 @@ _P = (
     rf"^what\s+(?:have|did)\s+we\s+(?:discuss(?:ed)?|talk(?:ed)?)"
     rf"\s+(?:about\s+)?with\s+{_NAME}"
     rf"(?:\s+(?:about|regarding|on)\s+{_TOPIC})?$",
+)
+_AUTHORED = re.compile(
     rf"^what\s+(?:did|has)\s+{_NAME}\s+(?:say|said|text|texted|"
     rf"message|messaged|tell\s+me|told\s+me)\s+"
-    rf"(?:to\s+me\s+)?(?:about|regarding|on)\s+{_TOPIC}$",
+    rf"(?:to\s+me\s+)?(?:about|regarding|on)\s+{_TOPIC}$", re.I,
 )
 _PATTERNS=tuple(re.compile(p,re.I) for p in _P)
 _STOP={"me","someone","anyone","everyone","we","they","you","myself",
@@ -81,6 +83,11 @@ def route_direct_discussion(question):
     # Do not accidentally absorb "yesterday" into a participant's name.
     q=re.sub(r"\s+(?:today|yesterday|(?:last|this)\s+"
              r"(?:week|month|year)|in\s+20\d{2})$","",q,flags=re.I)
+    authored = _AUTHORED.fullmatch(q)
+    if authored:
+        name = " ".join(authored["name"].split()).strip(" .")
+        if len(name) >= 2 and name.casefold() not in _STOP:
+            return {"contact": name, "topic": authored["topic"], "authored": True}
     if re.search(r"\b(?:group\s+chats?|group\s+texts?)\b",q,re.I):
         return None  # This route only covers one-to-one chats.
     for pattern in _PATTERNS:

@@ -1,10 +1,13 @@
 """Private-conversation scope tests using synthetic messages only."""
 import json
 import unittest
+from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 from flask import Flask,jsonify
 from server.direct_discussion_router import route_direct_discussion,verified_direct_discussion_hits
 from server.ai_answers import register_answer
+from server.date_retrieval import resolve_dates
 
 DIRECTORY={
     "identity_count":2,"ambiguous_threads":0,"contacts":[
@@ -97,21 +100,54 @@ class DiscussionTests(unittest.TestCase):
         register_answer(app,lambda:True,rest,request_json,embed,safe)
         return app.test_client()
 
-    def test_my_mom_routes_to_verified_contact_search(self):
-        calls = []
+    def test_my_mom_lately_searches_only_her_recent_direct_and_group_messages(self):
+        app = Flask(__name__)
         mom = {**DIRECTORY["contacts"][0], "names": ["Mom"], "labels": []}
-        client = self._app(calls, directory={"identity_count": 1, "contacts": [mom]})
-        response = client.post("/api/assistant/answer", json={
-            "question": "What has my mom said about moving lately?",
-            "consent": True,
-        })
+        group = {**ROWS[0], "guid": "mom-group", "timestamp": "2026-11-03T22:00:00Z",
+                 "chat_kind": "group", "conversation": "Family",
+                 "body": "Would you want to move to either of these places?"}
+        direct = {**group, "guid": "mom-direct", "chat_kind": "direct", "body": "Hello"}
+        sent = {**group, "guid": "sent", "direction": "Sent", "body": "This is my new place"}
+        dad = {**group, "guid": "dad", "sender": "+18015550202", "body": "I might apply"}
+
+        def rest(path, method="GET", data=None):
+            if path == "rpc/mm_contact_directory":
+                return {"identity_count": 1, "contacts": [mom]}
+            self.assertTrue(path.startswith("messages?"), path)
+            params = parse_qs(urlsplit(path).query)
+            start = "timestamp.gte.2026-10-17T06:00:00+00:00"
+            if "guid" not in params:
+                self.assertEqual(params["timestamp"][0], start.removeprefix("timestamp."))
+                return [direct, group, sent, dad]
+            self.assertIn(start, params["and"][0])
+            self.assertEqual(params["guid"], ['in.("mom-direct","mom-group")'])
+            return [direct, group, sent, dad]
+
+        def answer(url, method, data, headers):
+            evidence = json.loads(data["messages"][1]["content"].split("EVIDENCE DATA (JSON): ")[1])
+            self.assertEqual([row["text"] for row in evidence], [group["body"], direct["body"]])
+            return {"choices": [{"message": {"content": json.dumps({
+                "answer": "She asked whether you would want to move. [M1]",
+                "cited_ids": ["M1"], "insufficient_evidence": False,
+            })}}]}
+
+        def no_embedding(*args):
+            self.fail("Author lookup should not depend on the message index")
+
+        register_answer(app, lambda: True, rest, answer, no_embedding,
+                        lambda stage, exc: (jsonify(error=str(exc)), 503))
+        now = datetime(2026, 11, 16, 5, 49, tzinfo=timezone.utc)
+        with patch("server.followup_context.resolve_dates",
+                   side_effect=lambda question, tz: resolve_dates(question, tz, now)):
+            response = app.test_client().post("/api/assistant/answer", json={
+                "question": "What has my mom said about moving lately?",
+                "consent": True, "timezone": "America/Denver",
+            })
         result = response.get_json()
         self.assertEqual(response.status_code, 200, result)
-        self.assertEqual(result["retrieval_mode"], "direct_discussion")
-        self.assertEqual(result["sources"][0]["guid"], ROWS[0]["guid"])
-        params = next(data for path, data in calls if path == "rpc/mm_direct_discussion_search")
-        self.assertEqual(params["p_identity"], mom["address"])
-        self.assertIn("moving", params["p_search_text"])
+        self.assertEqual(result["retrieval_mode"], "authored_messages")
+        self.assertEqual([source["guid"] for source in result["sources"]], ["mom-group"])
+        self.assertEqual(result["date_scope"]["event_end"], "2026-11-15")
 
     def test_ambiguous_trey_forces_selection(self):
         calls=[]
