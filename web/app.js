@@ -855,185 +855,8 @@ async function loadInsights(){
  button.setAttribute("aria-busy","true");
  where.textContent="Calculating statistics from your synchronized messages…";
  $("insightsDashboard").hidden=true;
- const payload={
-   ...insightsDateParams(),
-   contact:$("insightsContact").value.trim(),
-   conversation_type:$("insightsConversationType").value,
-   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
- };
  try{
-   const response=await api("/api/insights",{
-     method:"POST",body:JSON.stringify(payload)
-   });
-   if(current!==insightsEpoch)return;
-   insightsData=response;
-   renderInsights();
-   where.textContent="Statistics loaded. Use the filters or click a month to explore.";
- }catch(err){
-   if(current===insightsEpoch){
-     insightsData=null;
-     where.textContent="Couldn't load insights: "+err.message;
-   }
- }finally{
-   if(current===insightsEpoch){
-     insightsLoading=false;
-     button.disabled=false;
-     button.textContent="Load statistics";
-     button.removeAttribute("aria-busy");
-   }
- }
-}
-$("insightsForm").onsubmit=e=>{e.preventDefault();loadInsights();};
-$("insightsSeries").onchange=renderInsightsMonths;
-$("insightsMeaningful").onchange=renderInsightsWords;
-const insightsRange=$("insightsRange");
-const currentInsightsYear=new Date().getFullYear();
-for(let year=currentInsightsYear;year>=currentInsightsYear-12;year--){
- const option=node("option",String(year));
- option.value=String(year);
- insightsRange.append(option);
-}
-function updateInsightsDateFields(){
- const custom=insightsRange.value==="custom";
- for(const id of ["insightsStart","insightsEnd"]){
-   $(id+"Field").hidden=!custom;
-   $(id).disabled=!custom;
- }
-}
-function insightsDateParams(){
- const range=insightsRange.value;
- if(range==="custom")return {start_date:$("insightsStart").value,end_date:$("insightsEnd").value};
- if(range==="all")return {start_date:"",end_date:""};
- return {start_date:range+"-01-01",end_date:range+"-12-31"};
-}
-insightsRange.onchange=updateInsightsDateFields;
-updateInsightsDateFields();
-
-/* Advanced Insights: read-only statistics calculated in Supabase. */
-let advancedEpoch=0;
-let advancedLoading=false;
-let advancedData=null;
-function clearAdvancedInsights(){
- advancedEpoch++;
- advancedLoading=false;
- advancedData=null;
- $("advancedInsightsOutput").hidden=true;
- $("advancedInsightsKpis").replaceChildren();
- $("advancedHourly").replaceChildren();
- $("advancedWeekdays").replaceChildren();
- $("advancedStarts").replaceChildren();
- $("advancedStartChats").replaceChildren();
- $("advancedComparisons").replaceChildren();
- $("advancedInsightsLoad").disabled=false;
- $("advancedInsightsStatus").textContent="";
-}
-function insightHourLabel(hour){
- return new Intl.DateTimeFormat(undefined,{hour:"numeric",hour12:true}).format(
-   new Date(2026,0,1,hour,0,0));
-}
-function insightDuration(minutes,samples){
- if(!Number(samples))return "Not enough data";
- if(minutes===null||minutes===undefined)return "—";
- const n=Number(minutes);
- if(!Number.isFinite(n))return "—";
- return n<60?n.toFixed(1)+" min":(n/60).toFixed(1)+" hr";
-}
-function renderAdvancedInsights(){
- if(!advancedData)return;
- const data=advancedData;
- const {contact, conversation_type, compare_a, compare_b}=data.filters||{};
- const chatType=conversation_type==="direct"?"One-to-one chats":"All chats";
- const overview=contact?chatType+" matching "+contact:chatType+" across all contacts";
- const comparison=compare_a&&compare_b?" · Comparing "+compare_a+" and "+compare_b:"";
- $("advancedInsightsScope").textContent=overview+comparison;
- $("advancedInsightsOutput").hidden=false;
- const r=data.response_times||{};
- const s=data.conversation_starts||{};
- const myStarts=Number(s.by_me)||0,otherStarts=Number(s.by_others)||0;
- $("advancedInsightsKpis").replaceChildren(
-  insightMetric("Your median reply delay",
-     insightDuration(r.my_median_minutes,r.my_samples),
-     insightNum(r.my_samples)+" direction switches sampled"),
-  insightMetric("Their median reply delay",
-     insightDuration(r.their_median_minutes,r.their_samples),
-     insightNum(r.their_samples)+" direction switches sampled"),
-  insightMetric("Your average reply delay",
-     insightDuration(r.my_avg_minutes,r.my_samples)),
-  insightMetric("Their average reply delay",
-     insightDuration(r.their_avg_minutes,r.their_samples)),
-  insightMetric("Sessions you started",insightNum(myStarts)),
-  insightMetric("Sessions others started",insightNum(otherStarts))
- );
- const hours=(data.hourly||[]).map(x=>({
-   label:insightHourLabel(x.hour),total:x.total
- }));
- insightRankedList($("advancedHourly"),hours,"label","total");
- const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
- insightRankedList($("advancedWeekdays"),(data.weekdays||[]).map(x=>({
-   label:weekdays[x.day-1]||"Unknown",total:x.total
- })),"label","total");
- const totalSessions=myStarts+otherStarts;
- const startSummary=node("p","","meta");
- startSummary.textContent=totalSessions
-  ? ("You started "+(100*myStarts/totalSessions).toFixed(1)+
-     "% of identifiable sessions; others started "+
-     (100*otherStarts/totalSessions).toFixed(1)+"%.")
-  : "No session starts could be identified for these filters.";
- $("advancedStarts").replaceChildren(startSummary);
- insightRankedList($("advancedStartChats"),(data.top_initiated_chats||[]).map(c=>({
-   label:c.label+" (you "+insightNum(c.by_me)+
-    " / others "+insightNum(c.by_others)+")",total:c.total
- })),"label","total");
- const compares=$("advancedComparisons");
- compares.replaceChildren();
- const rows=data.comparisons||[];
- if(rows.length!==2){
-   compares.append(node("p","Enter two contact names above to compare their messages and your estimated replies.","meta"));
- }else{
-   const cards=node("div","","insights-compare-grid");
-   for(const row of rows){
-     const card=node("article","","insights-compare-card");
-     card.append(node("h5",row.label));
-     card.append(node("p","Total: "+insightNum(row.total)));
-     card.append(node("p","Sent: "+insightNum(row.sent)+
-       " · Received: "+insightNum(row.received)));
-     card.append(node("p","Your estimated median reply: "+
-       insightDuration(row.my_median_minutes,row.my_samples)));
-     card.append(node("p","Your estimated average reply: "+
-       insightDuration(row.my_avg_minutes,row.my_samples)));
-     card.append(node("p","Reply samples: "+insightNum(row.my_samples),"meta"));
-     cards.append(card);
-   }
-   compares.append(cards);
- }
-}
-async function loadAdvancedInsights(){
- if(advancedLoading||!token||!insightsData)return;
- const a=$("advancedCompareA").value.trim(),b=$("advancedCompareB").value.trim();
- if(Boolean(a)!==Boolean(b)){
-   $("advancedInsightsStatus").textContent="Enter both contact names to compare, or leave both blank.";
-   return;
- }
- if(a&&a.toLowerCase()===b.toLowerCase()){
-   $("advancedInsightsStatus").textContent="Choose two different contacts.";
-   return;
- }
- const epoch=++advancedEpoch;
- advancedLoading=true;
- $("advancedInsightsLoad").disabled=true;
- $("advancedInsightsOutput").hidden=true;
- $("advancedInsightsStatus").textContent="Analyzing activity and estimated response times…";
- const payload={
-   ...insightsDateParams(),
-   contact:$("insightsContact").value.trim(),
-   conversation_type:$("insightsConversationType").value,
-   timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
-   compare_a:a,compare_b:b
- };
- try{
-   const response=await api("/api/insights/advanced",{
-     method:"POST",body:JSON.stringify(payload)
-   });
+   const response=await requestAdvancedInsights({contact:$("insightsContact").value.trim()});
    if(epoch!==advancedEpoch)return;
    advancedData=response;
    renderAdvancedInsights();
@@ -1050,6 +873,41 @@ async function loadAdvancedInsights(){
    }
  }
 }
+async function loadContactComparison(){
+ const button=$("insightsCompareLoad");
+ if(button.disabled||!token||!insightsData)return;
+ const status=$("insightsCompareStatus");
+ const a=$("advancedCompareA").value.trim();
+ const b=$("advancedCompareB").value.trim();
+ if(!a||!b){
+   status.textContent="Enter both contact names.";
+   return;
+ }
+ if(a.toLowerCase()===b.toLowerCase()){
+   status.textContent="Choose two different contacts.";
+   return;
+ }
+ const epoch=advancedEpoch;
+ button.disabled=true;
+ $("advancedComparisons").hidden=true;
+ status.textContent="Comparing contacts…";
+ try{
+   const response=await requestAdvancedInsights({compare_a:a,compare_b:b});
+   if(epoch!==advancedEpoch)return;
+   if(response.comparisons?.length!==2)throw new Error("Comparison data was unavailable.");
+   renderContactComparison(response.comparisons);
+   status.textContent="";
+ }catch(err){
+   if(epoch===advancedEpoch)status.textContent="Couldn't compare contacts: "+err.message;
+ }finally{
+   if(epoch===advancedEpoch)button.disabled=false;
+ }
+}
+
+$("insightsCompareForm").onsubmit=e=>{
+ e.preventDefault();
+ loadContactComparison();
+};
 $("advancedInsightsForm").onsubmit=e=>{
  e.preventDefault();
  loadAdvancedInsights();
