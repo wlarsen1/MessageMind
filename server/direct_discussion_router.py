@@ -84,8 +84,10 @@ def route_direct_discussion(question):
     q=re.sub(r"\s+(?:today|yesterday|(?:last|this)\s+"
              r"(?:week|month|year)|in\s+20\d{2})$","",q,flags=re.I)
     authored = _AUTHORED.fullmatch(q)
-    if authored and authored["name"].casefold() not in _STOP:
-        return {"contact": authored["name"], "topic": authored["topic"], "authored": True}
+    if authored:
+        name = " ".join(authored["name"].split()).strip(" .")
+        if len(name) >= 2 and name.casefold() not in _STOP:
+            return {"contact": name, "topic": authored["topic"], "authored": True}
     if re.search(r"\b(?:group\s+chats?|group\s+texts?)\b",q,re.I):
         return None  # This route only covers one-to-one chats.
     for pattern in _PATTERNS:
