@@ -941,6 +941,11 @@ function insightDuration(minutes,samples){
 function renderAdvancedInsights(){
  if(!advancedData)return;
  const data=advancedData;
+ const {contact, conversation_type, compare_a, compare_b}=data.filters||{};
+ const chatType=conversation_type==="direct"?"One-to-one chats":"All chats";
+ const overview=contact?chatType+" matching "+contact:chatType+" across all contacts";
+ const comparison=compare_a&&compare_b?" · Comparing "+compare_a+" and "+compare_b:"";
+ $("advancedInsightsScope").textContent=overview+comparison;
  $("advancedInsightsOutput").hidden=false;
  const r=data.response_times||{};
  const s=data.conversation_starts||{};
