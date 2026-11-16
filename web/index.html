@@ -85,11 +85,6 @@
    <h3>Advanced Texting Insights</h3>
    <p class="meta">Explore your busiest hours and days, estimated response times and who tends to start a new texting session. Counts are computed from stored timestamps, not AI guesses.</p>
    <form id="advancedInsightsForm">
-    <div class="insights-filter-grid">
-     <label>Compare contact A (optional)<input id="advancedCompareA" maxlength="100" placeholder="Lydia"></label>
-     <label>Compare contact B (optional)<input id="advancedCompareB" maxlength="100" placeholder="Adrian"></label>
-    </div>
-    <p class="meta">Both comparison names are required to compare. Comparisons use the date range and conversation type above. Enter the two contacts you want to compare.</p>
     <button id="advancedInsightsLoad" type="submit">Load advanced insights</button>
    </form>
    <div id="advancedInsightsStatus" role="status" aria-live="polite"></div>
@@ -113,11 +108,20 @@
        <div id="advancedStarts"></div>
        <div id="advancedStartChats"></div>
      </section>
-     <section class="insights-subsection">
-       <h4>Compare contacts</h4>
-       <div id="advancedComparisons"></div>
-     </section>
    </div>
+  </section>
+  <section class="insights-subsection insights-advanced" aria-labelledby="insightsCompareTitle">
+   <h3 id="insightsCompareTitle">Compare Contacts</h3>
+   <p class="meta">Compare message counts and your estimated reply times for two contacts using the date range and conversation type above.</p>
+   <form id="insightsCompareForm">
+    <div class="insights-filter-grid">
+     <label>First contact<input id="advancedCompareA" maxlength="100" required></label>
+     <label>Second contact<input id="advancedCompareB" maxlength="100" required></label>
+    </div>
+    <button id="insightsCompareLoad" type="submit">Compare contacts</button>
+   </form>
+   <div id="insightsCompareStatus" role="status" aria-live="polite"></div>
+   <div id="advancedComparisons" hidden></div>
   </section>
   <p class="meta">All totals reflect your synchronized Supabase database, not necessarily every iMessage on every device. Month labels use your browser's timezone.</p>
  </div>
@@ -192,4 +196,4 @@
   <div class="conversation-controls"><button id="conversationLater" type="button" class="secondary">Load later messages</button></div>
  </div>
 </dialog>
-<script src="/app.js?v=advanced-insights-scope" defer></script></body></html>
+<script src="/app.js?v=separate-contact-comparison" defer></script></body></html>
