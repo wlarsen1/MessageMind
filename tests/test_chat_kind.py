@@ -1,4 +1,5 @@
 """Offline membership tests; synthetic iMessage chats, no real texts or network."""
+import plistlib
 import sqlite3
 import tempfile
 import unittest
@@ -30,6 +31,24 @@ class ChatKindTests(unittest.TestCase):
         self.assertEqual(result["conversation"],"Spotify 🎧")
         self.assertEqual(result["chat_kind"],"group")
         self.assertEqual(result["body"],"Test message")
+
+    def test_sync_preserves_chat_guid_and_archived_preview_title(self):
+        archive = plistlib.dumps({"$objects": [
+            "$null", {"$class": plistlib.UID(2), "title": plistlib.UID(3)},
+            {"$classname": "LPLinkMetadata"}, "Compare Saratoga and SLO",
+        ]}, fmt=plistlib.FMT_BINARY)
+        row = dict(guid="preview", date=600000000000000000, tapback=None,
+                   text="", attributed_body=None, sender="+12085550001",
+                   chat_style=43, display_name="Family", chat_identifier="family",
+                   linked_chat_count=1, apple_id=1, is_from_me=0,
+                   chat_guid="iMessage;+;chat123", link_payload=archive)
+        message = to_payload(row, {}, ["+12085550001"])
+        self.assertEqual(message["chat_guid"], "iMessage;+;chat123")
+        self.assertEqual(message["link_preview_title"], "Compare Saratoga and SLO")
+        self.assertNotIn("chat_guid", to_payload({**row, "linked_chat_count": 2},
+                                               {}, ["+12085550001"]))
+        self.assertIsNone(to_payload({**row, "link_payload": b"invalid"},
+                                     {}, ["+12085550001"]))
 
     def test_backfill_reads_only_guids_and_membership_fields(self):
         with sqlite3.connect(":memory:") as con:

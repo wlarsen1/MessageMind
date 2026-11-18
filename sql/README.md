@@ -35,3 +35,5 @@ The [diagnostics folder](diagnostics/) contains the answer search check. See [tr
 For the **One-to-one only** Insights filter, apply [insights_conversation_scope.sql](migrations/insights_conversation_scope.sql) after the existing migrations and before deploying the app change.
 
 Apply [insights_apostrophe_normalization.sql](migrations/insights_apostrophe_normalization.sql) after the conversation scope migration to normalize straight and curly apostrophes in both Insights dashboards.
+
+Apply [stable_chat_context.sql](migrations/stable_chat_context.sql) before using an updated Mac uploader. It adds optional chat IDs and local link preview titles. Older clients can continue to sync. Context is restricted to messages with the same stored chat ID.

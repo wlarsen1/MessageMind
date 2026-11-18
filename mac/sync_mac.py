@@ -14,6 +14,11 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+if __package__:
+    from .link_preview import link_preview_title
+else:
+    from link_preview import link_preview_title
+
 APPLE_EPOCH = datetime(2001, 1, 1, tzinfo=timezone.utc)
 STATE = Path.home() / ".messagemind-sync-state.json"
 DEFAULT_DB = Path.home() / "Library/Messages/chat.db"
@@ -88,9 +93,12 @@ def fetch_page(conn, recent, limit, cursor):
     cols = {r[1] for r in conn.execute("PRAGMA table_info(message)")}
     attr = "m.attributedBody" if "attributedBody" in cols else "NULL"
     tapback = "m.associated_message_type" if "associated_message_type" in cols else "NULL"
+    payload = "m.payload_data" if "payload_data" in cols else "NULL"
+    chat_guid = "c.guid" if any(r[1] == "guid" for r in conn.execute("PRAGMA table_info(chat)")) else "NULL"
     sql = f"""
         SELECT m.ROWID AS apple_id, m.guid, m.date, m.is_from_me, m.text,
                {attr} AS attributed_body, {tapback} AS tapback,
+               {payload} AS link_payload, {chat_guid} AS chat_guid,
                h.id AS sender, c.ROWID AS chat_id, c.chat_identifier,
                c.display_name, c.style AS chat_style,
                (SELECT count(*) FROM chat_message_join cmj_count
@@ -140,7 +148,8 @@ def to_payload(row, contacts, participants):
     if not row["guid"] or not row["date"] or row["tapback"] not in (None, 0):
         return None
     body = message_text(row["text"], row["attributed_body"])
-    if not body or len(body) > 20000:
+    preview_title = link_preview_title(row["link_payload"]) if "link_payload" in row.keys() else None
+    if (not body and not preview_title) or len(body) > 20000:
         return None
     when = timestamp(row["date"])
     if not when:
@@ -157,12 +166,19 @@ def to_payload(row, contacts, participants):
         label = contacts.get(normalize(person)) or person
         if not contact and person:
             contact = contacts.get(normalize(person))
-    return {"guid": row["guid"], "apple_id": row["apple_id"],
+    item = {"guid": row["guid"], "apple_id": row["apple_id"],
             "timestamp": when, "direction": "Sent" if row["is_from_me"] else "Received",
             "sender": sender, "contact_name": contact, "conversation": label,
             "body": body,
             "chat_kind": classify_chat(row["chat_style"],participants,
                                        row["linked_chat_count"])}
+    if "chat_guid" in row.keys() and row["linked_chat_count"] == 1:
+        chat_guid = row["chat_guid"]
+        if isinstance(chat_guid, str) and chat_guid.strip():
+            item["chat_guid"] = chat_guid
+    if preview_title:
+        item["link_preview_title"] = preview_title
+    return item
 
 
 def send_batch(url, key, batch):
