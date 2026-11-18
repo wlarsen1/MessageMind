@@ -48,6 +48,7 @@ class ExactLookupTests(unittest.TestCase):
             self.assertEqual(response.json["matched_count"], 1)
             self.assertEqual(response.json["sources"][0]["guid"], "first")
             self.assertIn(str(year), response.json["answer"])
+            self.assertEqual(response.json["insights"][1]["source_ids"], ["M1"])
 
     def test_dates_paginate_and_label_partial_display(self):
         def rest(path):
@@ -90,6 +91,7 @@ class ExactLookupTests(unittest.TestCase):
         })
         self.assertEqual(result.status_code, 200, result.json)
         self.assertIn("earliest synced message", result.json["answer"])
+        self.assertEqual(result.json["insights"][0]["source_ids"], ["M1"])
         self.assertEqual(result.json["sources"][0]["guid"], "first")
 
     def test_duplicate_names_do_not_choose_a_thread(self):
