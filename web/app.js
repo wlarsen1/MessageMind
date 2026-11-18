@@ -280,6 +280,7 @@ function displayAIAnswer(r,question,turnNumber){
      card.append(node("h4","Source "+(index+1)+" · "+(((s.contact_name&&/^\+?[\d\s().-]+$/.test(s.conversation||""))?s.contact_name:(s.conversation||s.contact_name||s.sender||"Conversation"))),"ai-source-head"),
        node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
        node("div",s.body));
+     if(s.link_preview_title)card.append(node("p","Link preview: "+s.link_preview_title,"meta"));
      const openButton=node("button","View surrounding conversation","secondary mm-action-button");
      openButton.type="button";
      openButton.addEventListener("click",async()=>{
