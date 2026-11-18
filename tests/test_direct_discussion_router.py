@@ -110,7 +110,15 @@ class DiscussionTests(unittest.TestCase):
         sent = {**group, "guid": "sent", "direction": "Sent", "body": "This is my new place"}
         dad = {**group, "guid": "dad", "sender": "+18015550202", "body": "I might apply"}
 
+        preview = {**group, "guid": "preview", "anchor_guid": group["guid"],
+                   "timestamp": "2026-11-03T21:59:00Z", "body": "",
+                   "link_preview_title": "Compare Saratoga and SLO"}
+        context = [preview, {**dad, "anchor_guid": group["guid"]}]
+
         def rest(path, method="GET", data=None):
+            if path == "rpc/mm_verified_chat_context":
+                self.assertEqual(set(data["p_anchor_guids"]), {"mom-group", "mom-direct"})
+                return context
             if path == "rpc/mm_contact_directory":
                 return {"identity_count": 1, "contacts": [mom]}
             self.assertTrue(path.startswith("messages?"), path)
@@ -125,10 +133,22 @@ class DiscussionTests(unittest.TestCase):
 
         def answer(url, method, data, headers):
             evidence = json.loads(data["messages"][1]["content"].split("EVIDENCE DATA (JSON): ")[1])
-            self.assertEqual([row["text"] for row in evidence], [group["body"], direct["body"]])
+            self.assertEqual([row["text"] for row in evidence if row["role"] == "verified author"],
+                             [group["body"], direct["body"]])
+            nearby = [row for row in evidence if row["role"] == "nearby context"]
+            if context:
+                self.assertEqual(nearby[0]["link_preview_title"], "Compare Saratoga and SLO")
+                self.assertEqual(nearby[1]["sender"], dad["sender"])
+                cited = [nearby[0]["source_id"], next(row["source_id"] for row in evidence
+                                                       if row["text"] == group["body"])]
+                answer_text = "She asked about Saratoga and SLO."
+            else:
+                self.assertEqual(nearby, [])
+                cited = [evidence[0]["source_id"]]
+                answer_text = "She asked about moving. I couldn't verify which places she meant."
             return {"choices": [{"message": {"content": json.dumps({
-                "answer": "She asked whether you would want to move. [M1]",
-                "cited_ids": ["M1"], "insufficient_evidence": False,
+                "answer": answer_text + " " + " ".join(f"[{ref}]" for ref in cited),
+                "cited_ids": cited, "insufficient_evidence": False,
             })}}]}
 
         def no_embedding(*args):
@@ -146,7 +166,17 @@ class DiscussionTests(unittest.TestCase):
         result = response.get_json()
         self.assertEqual(response.status_code, 200, result)
         self.assertEqual(result["retrieval_mode"], "authored_messages")
-        self.assertEqual([source["guid"] for source in result["sources"]], ["mom-group"])
+        self.assertEqual({source["guid"] for source in result["sources"]}, {"preview", "mom-group"})
+        self.assertIn("Saratoga and SLO", result["answer"])
+        context.clear()
+        with patch("server.followup_context.resolve_dates",
+                   side_effect=lambda question, tz: resolve_dates(question, tz, now)):
+            missing = app.test_client().post("/api/assistant/answer", json={
+                "question": "What has my mom said about moving lately?",
+                "consent": True, "timezone": "America/Denver",
+            })
+        self.assertEqual(missing.status_code, 200, missing.get_json())
+        self.assertIn("couldn't verify which places", missing.get_json()["answer"])
         self.assertEqual(result["date_scope"]["event_end"], "2026-11-15")
 
     def test_ambiguous_trey_forces_selection(self):
