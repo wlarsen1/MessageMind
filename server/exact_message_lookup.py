@@ -37,7 +37,10 @@ def parse_exact_lookup(question):
 
 def _result(answer, sources=(), incomplete=False, **metadata):
     return dict(answer=answer, sources=list(sources), insufficient_evidence=incomplete,
-                retrieval_mode="exact_messages", context_count=len(sources), **metadata)
+                retrieval_mode="exact_messages", context_count=len(sources),
+                insights=[dict(text=re.sub(r"\s*\[M\d+\]", "", answer),
+                               source_ids=[source["ref"] for source in sources])],
+                **metadata)
 
 
 def _literal_pattern(value):
@@ -59,9 +62,14 @@ def dated_messages_answer(rest, plan, tz):
         raise ValueError("Dated messages could not be loaded for citation")
     answer = f"Your synced data contains {len(rows):,} {description} for {label}."
     answer += f" Showing the first {len(sources)} in chronological order."
+    result = _result(answer, sources, matched_count=len(rows), displayed_count=len(sources))
+    result["insights"] = [dict(text=answer, source_ids=[])]
     for source in sources:
-        answer += f"\n• {source['local_time']} · {source.get('conversation') or 'Unnamed conversation'}: “{source['body']}” [{source['ref']}]"
-    return _result(answer, sources, matched_count=len(rows), displayed_count=len(sources))
+        result["insights"].append(dict(
+            text=f"{source['local_time']} · {source.get('conversation') or 'Unnamed conversation'}: “{source['body']}”",
+            source_ids=[source["ref"]],
+        ))
+    return result
 
 
 def group_endpoint_answer(rest, plan, tz):
