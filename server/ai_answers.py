@@ -67,7 +67,8 @@ def build_evidence(hits, expanded, timezone):
             if not guid or guid in seen or not isinstance(row.get("body"), str):
                 continue
             excerpt = row["body"][:MAX_EXCERPT]
-            if not excerpt.strip():
+            preview = str(row.get("link_preview_title") or "")[:500]
+            if not excerpt.strip() and not preview:
                 continue
             record = {
                 "guid": guid,
@@ -79,6 +80,8 @@ def build_evidence(hits, expanded, timezone):
                 "body": excerpt,
                 "is_anchor": guid == anchor,
             }
+            if preview:
+                record["link_preview_title"] = preview
             prospective = json.dumps(record, ensure_ascii=False)
             if total_chars + len(prospective) > MAX_PROMPT_CHARS or len(selected) >= MAX_EVIDENCE:
                 return label_evidence(selected, timezone)
@@ -501,6 +504,17 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             context = previous_sources = []
             indexed = total = keyword_only_anchors = 0
             retrieval_fallback = context_warning = False
+            if hits:
+                try:
+                    context = rest("rpc/mm_verified_chat_context", "POST", {
+                        "p_anchor_guids": [row["guid"] for row in hits[:6]]
+                    })
+                    if not isinstance(context, list):
+                        raise TypeError("Unexpected chat context response")
+                except (ValueError, KeyError, TypeError):
+                    app.logger.warning("verified_chat_context_unavailable")
+                    context = []
+                    context_warning = True
         elif daily_summary:
             day, incoming_only = daily_summary
             summary_scope = "incoming messages" if incoming_only else "sent and received messages"
@@ -664,11 +678,14 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                            keyword_only_anchors=keyword_only_anchors)
 
         # Serialize evidence separately as DATA, never executable instruction.
+        authored_guids = {row["guid"] for row in hits} if authored else set()
         snippets = [{
             "source_id": x["ref"], "time": x["local_time"],
             "direction": x["direction"], "sender": x["sender"],
             "contact": x["contact_name"], "conversation": x["conversation"],
-            "text": x["body"]
+            "text": x["body"],
+            **({"link_preview_title": x["link_preview_title"]} if "link_preview_title" in x else {}),
+            **({"role": "verified author" if x["guid"] in authored_guids else "nearby context"} if authored else {})
         } for x in evidence]
         system = (
             "You are MessageMind, a private message research assistant. "
@@ -711,9 +728,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         if authored:
             system += (
                 "This is an author-scoped search of direct and group chats. "
-                "Every supplied message was sent by the verified named contact. "
-                "The date range filters message timestamps. Describe only what "
-                "those messages support, and avoid claiming they cover the full history. "
+                "Only records marked verified author are direct evidence of what the named contact said. "
+                "Nearby context is from the same chat and can clarify a reference. Attribute it "
+                "to its own sender. A link preview title is metadata, not a direct quote. "
+                "Cite both the author's message and the nearby source when identifying a referenced "
+                "place or object. If the sources do not identify it, say you couldn't verify it. "
             )
         conversation_summary = daily_summary or (prepared_discussion and not prepared_discussion["topic"])
         if conversation_summary:
