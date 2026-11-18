@@ -11,6 +11,7 @@ from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
 from server.hybrid_retrieval import query_candidates
 from server.retrieval_planner import RetrievalPlan, plan_retrieval
+from server.exact_message_lookup import EXACT_SCOPES, parse_exact_lookup, exact_message_answer
 from server.daily_summary import (
     InvalidSummaryDate, parse_daily_summary, select_daily_messages,
     parse_random_message, random_message_answer,
@@ -180,6 +181,17 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
 
+        exact_plan = parse_exact_lookup(q)
+        if exact_plan:
+            if contact:
+                return jsonify(error="Clear the contact filter for this exact message lookup."), 400
+            try:
+                return jsonify(**exact_message_answer(rest, exact_plan, tz))
+            except ValueError as exc:
+                return jsonify(error=str(exc)), 400
+            except (KeyError, TypeError) as exc:
+                return safe_error("supabase_exact_messages", exc)
+
         random_day = parse_random_message(q)
         if random_day:
             if contact:
@@ -297,6 +309,13 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                     sources=[], insufficient_evidence=True,
                     retrieval_mode="contact_resolution", context_count=0,
                 )
+            if plan.scope in EXACT_SCOPES:
+                try:
+                    return jsonify(**exact_message_answer(rest, plan, tz))
+                except ValueError as exc:
+                    return jsonify(error=str(exc)), 400
+                except (KeyError, TypeError) as exc:
+                    return safe_error("supabase_exact_messages", exc)
             if plan.scope == "direct":
                 prepared_discussion = {"contact": plan.person, "topic": plan.topic}
             elif plan.scope == "mentions":
