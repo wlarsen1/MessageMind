@@ -219,9 +219,21 @@ def sync():
             if r["chat_kind"] not in ("direct","group","unknown"):
                 return jsonify(error="Invalid chat kind"),400
             item["chat_kind"]=r["chat_kind"]
+        for field, limit in (("chat_guid", 500), ("link_preview_title", 500)):
+            if field in r:
+                value = r[field]
+                if not isinstance(value, str) or not value.strip() or len(value) > limit or "\\x00" in value:
+                    return jsonify(error="Invalid message metadata"), 400
+                item[field] = value
         clean.append(item)
     try:
-        rest("messages?on_conflict=guid", "POST", clean, {"Prefer":"resolution=merge-duplicates,return=minimal"})
+        # PostgREST requires homogeneous rows within a bulk insert. Group
+        # legacy and enriched payloads by supplied columns to preserve old metadata.
+        batches = {}
+        for item in clean:
+            batches.setdefault(tuple(sorted(item)), []).append(item)
+        for items in batches.values():
+            rest("messages?on_conflict=guid", "POST", items, {"Prefer":"resolution=merge-duplicates,return=minimal"})
         return jsonify(upserted=len(clean))
     except ValueError: return jsonify(error="Sync failed"),503
 
