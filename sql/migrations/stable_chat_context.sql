@@ -53,7 +53,7 @@ returns table (
 )
 language sql stable security invoker
 set search_path = public
-as $
+as $$
  with anchor as (
      select m.guid, m.timestamp, m.conversation, m.chat_guid
        from public.messages m
@@ -103,7 +103,7 @@ as $
  )
  select * from selected
  order by "timestamp" asc, guid asc
-$;
+$$;
 
 revoke all on function public.mm_conversation_page(text,text,text,integer)
     from public, anon, authenticated;
