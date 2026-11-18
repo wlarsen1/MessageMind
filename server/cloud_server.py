@@ -222,7 +222,7 @@ def sync():
         for field, limit in (("chat_guid", 500), ("link_preview_title", 500)):
             if field in r:
                 value = r[field]
-                if not isinstance(value, str) or not value.strip() or len(value) > limit or "\\x00" in value:
+                if not isinstance(value, str) or not value.strip() or len(value) > limit or "\x00" in value:
                     return jsonify(error="Invalid message metadata"), 400
                 item[field] = value
         clean.append(item)
