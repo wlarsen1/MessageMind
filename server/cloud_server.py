@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 from flask import Flask, request, jsonify, send_from_directory
+from server.upstream_budget import upstream_timeout
 
 app = Flask(__name__)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -19,7 +20,7 @@ def request_json(url, method="GET", data=None, headers=None):
     req = urllib.request.Request(url, method=method, headers=headers or {},
         data=json.dumps(data).encode() if data is not None else None)
     try:
-        with urllib.request.urlopen(req, timeout=30) as response:
+        with urllib.request.urlopen(req, timeout=upstream_timeout()) as response:
             body = response.read()
             return json.loads(body) if body else None
     except urllib.error.HTTPError as e:

@@ -33,3 +33,27 @@ jobs:
         run: node --check web/app.js
       - name: Test feature tab navigation behavior
         run: node --test tests/test_feature_tabs.mjs
+
+  sql-tools:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-test-password
+          POSTGRES_DB: message_tools_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify message tools against synthetic PostgreSQL conversations
+        env:
+          PGPASSWORD: synthetic-test-password
+        run: psql -h localhost -U postgres -d message_tools_test -f tests/sql/message_tools.sql
