@@ -214,4 +214,6 @@ def register_semantic(app, allowed, rest, request_json):
                        notice="Results are only from messages explicitly indexed so far.")
 
     from server.ai_answers import register_answer
-    register_answer(app, allowed, rest, request_json, embedding_request, safe_error)
+    from server.message_agent import answer_with_tools
+    register_answer(app, allowed, rest, request_json, embedding_request, safe_error,
+                    tool_answer=answer_with_tools)

@@ -27,6 +27,8 @@ Apply the [base schema](migrations/schema.sql) first. The order below follows th
 23. [rank_followup_schema.sql](migrations/rank_followup_schema.sql)
 24. [direct_discussion_schema.sql](migrations/direct_discussion_schema.sql)
 25. [person_mention_schema.sql](migrations/person_mention_schema.sql)
+26. [stable_chat_context.sql](migrations/stable_chat_context.sql)
+27. [message_tools.sql](migrations/message_tools.sql)
 
 After semantic indexing has populated `message_embeddings`, run the [cosine vector index script](migrations/message_embeddings_vector_index.sql) as a standalone statement. It builds the same IVFFlat index used in production. The concurrent build can take longer than an interactive SQL editor request. If it times out, inspect `pg_index.indisvalid` before retrying.
 

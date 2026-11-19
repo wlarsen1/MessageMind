@@ -1,0 +1,241 @@
+"""Validated read-only tools and request-local evidence for the message assistant."""
+from datetime import date, datetime, time, timedelta, timezone
+import json
+
+from server.chronological_router import canonical_sender
+from server.contact_resolution import resolve
+from server.direct_discussion_router import verified_direct_discussion_hits
+from server.hybrid_retrieval import query_candidates
+
+from server.message_tool_schema import validate_arguments
+
+
+class MessageTools:
+    """Only this object can translate model handles into database identities."""
+
+    def __init__(self, rest, embedding_request, tz, selected_key=None, contact_filter=""):
+        self.rest = rest
+        self.embedding_request = embedding_request
+        self.tz = tz
+        self.selected_key = selected_key
+        self.contact_filter = contact_filter
+        self.contacts = {}
+        self.groups = {}
+        self.evidence = {}
+        self.by_guid = {}
+        self.choices = []
+        self.unresolved = False
+        self.notices = []
+        self.facts = []
+        self.evidence_chars = 0
+        self.query_cache = {}
+
+    def execute(self, name, arguments):
+        validate_arguments(name, arguments)
+        method = getattr(self, name)
+        cache_key = json.dumps([name, arguments], sort_keys=True)
+        if cache_key not in self.query_cache:
+            self.query_cache[cache_key] = method(**arguments)
+        return self.query_cache[cache_key]
+
+    def find_contact(self, name):
+        resolved, choices = resolve(self.rest, name, self.selected_key)
+        self.choices = choices
+        self.unresolved = not bool(resolved)
+        if not resolved:
+            return {"resolved": False, "choices": choices,
+                    "notice": "Ask for clarification. Do not use other people or global search as substitutes."}
+        if self.contact_filter:
+            fixed, alternatives = resolve(self.rest, self.contact_filter, self.selected_key)
+            if not fixed or alternatives or fixed["address"] != resolved["address"]:
+                raise ValueError("Contact conflicts with the owner's explicit filter")
+        if not resolved["address"]:
+            raise ValueError("This contact does not have a verified address")
+        handle = next((key for key, value in self.contacts.items()
+                       if value["address"] == resolved["address"]), None)
+        handle = handle or "C" + str(len(self.contacts) + 1)
+        self.contacts[handle] = resolved
+        return {"resolved": True, "target": handle, "name": resolved["name"],
+                "notice": "direct means exchanged one-to-one texts; author means their received texts in direct and group chats."}
+
+    def find_group(self, name):
+        result = self.rest("rpc/mm_tool_groups", "POST", {"p_name": name})
+        if not isinstance(result, dict) or not isinstance(result.get("groups"), list):
+            raise TypeError("Invalid group directory response")
+        rows = result["groups"]
+        # A partially replayed group has both old label-only rows and new ID
+        # rows. Offer the qualified stored-label population when exactly one
+        # stable thread is known. Multiple stable threads stay ambiguous.
+        exact = [row for row in rows if str(row.get("name", "")).casefold() == name.casefold()]
+        stable = [row for row in exact if row.get("chat_guid")]
+        if (len(stable) == 1 and len(exact) > 1 and len(exact) == len(rows)
+                and result.get("truncated") is not True):
+            rows = [dict(name=name, chat_guid=None,
+                         first_at=min(row["first_at"] for row in exact),
+                         last_at=max(row["last_at"] for row in exact),
+                         message_count=sum(row["message_count"] for row in exact))]
+        self.unresolved = not bool(rows)
+        output = []
+        exact_names = [row for row in rows if str(row.get("name", "")).casefold() == name.casefold()]
+        names = [str(row.get("name", "")).casefold() for row in rows]
+        ambiguous = len(exact_names) > 1 or result.get("truncated") is True
+        for row in rows[:20]:
+            handle = "G" + str(len(self.groups) + 1)
+            self.groups[handle] = dict(row, ambiguous=ambiguous or names.count(str(row["name"]).casefold())>1)
+            output.append({"target": handle, "name": row["name"], "first_date": row["first_at"],
+                           "last_date": row["last_at"], "message_count": row["message_count"],
+                           "stable_identity": bool(row.get("chat_guid"))})
+        return {"groups": output, "ambiguous": ambiguous,
+                "notice": "Ask the owner to distinguish same-named threads before reading."
+                if ambiguous else "Legacy records without chat IDs identify a stored group label only."}
+
+    def _filters(self, scope, target, start_date, end_date, direction):
+        if self.unresolved:
+            raise ValueError("Resolve the requested person or group before retrieving messages")
+        params = {"p_scope": scope, "p_direction": direction}
+        if scope in {"direct", "author"}:
+            contact = self.contacts.get(target)
+            if contact is None:
+                raise ValueError("Resolve a contact before using this scope")
+            params["p_identity"] = contact["address"]
+        elif scope == "group":
+            group = self.groups.get(target)
+            if group is None or group["ambiguous"]:
+                raise ValueError("Resolve one unambiguous group before reading")
+            params["p_chat_guid"] = group.get("chat_guid")
+            params["p_group_label"] = None if group.get("chat_guid") else group["name"]
+            if not group.get("chat_guid"):
+                notice = "Some group records lack stable chat IDs. Separate older threads with this name cannot be distinguished."
+                if notice not in self.notices:
+                    self.notices.append(notice)
+        elif target:
+            raise ValueError("Global scope does not accept a target")
+        if self.contact_filter and scope not in {"direct", "author"}:
+            raise ValueError("This request has an explicit contact filter")
+        for field, value in (("p_start", start_date), ("p_end", end_date)):
+            if value:
+                day = date.fromisoformat(value)
+                if day.isoformat() != value:
+                    raise ValueError("Use a YYYY-MM-DD calendar date")
+                if field == "p_end":
+                    day += timedelta(days=1)
+                params[field] = datetime.combine(day, time.min, tzinfo=self.tz).astimezone(timezone.utc).isoformat()
+        if params.get("p_start") and params.get("p_end") and params["p_start"] >= params["p_end"]:
+            raise ValueError("Date range ends before it starts")
+        return params
+
+    def _remember(self, rows):
+        from server.ai_answers import local_stamp
+        output = []
+        for row in rows:
+            guid = row.get("guid")
+            if not isinstance(guid, str) or not guid:
+                raise ValueError("Message has no verified ID")
+            ref = self.by_guid.get(guid)
+            if ref is None:
+                record = {key: row.get(key) for key in (
+                    "guid", "timestamp", "direction", "sender", "contact_name", "conversation", "chat_guid", "chat_kind")}
+                record.update(body=str(row.get("body") or "")[:900],
+                              link_preview_title=str(row.get("link_preview_title") or "")[:500])
+                size = len(json.dumps(record))
+                if len(self.evidence) >= 36 or self.evidence_chars + size > 32000:
+                    break
+                ref = "M" + str(len(self.evidence) + 1)
+                record.update(ref=ref, local_time=local_stamp(row.get("timestamp"), self.tz))
+                self.evidence[ref] = record
+                self.by_guid[guid] = ref
+                self.evidence_chars += size
+            record = self.evidence[ref]
+            preview = str(row.get("link_preview_title") or "")[:500]
+            if preview and not record.get("link_preview_title") and self.evidence_chars+len(preview)<=32000:
+                record["link_preview_title"] = preview
+                self.evidence_chars += len(preview)
+            output.append({key: value for key, value in record.items()
+                           if key not in {"guid", "chat_guid", "chat_kind"}})
+        return output
+
+    def _query(self, params):
+        data = self.rest("rpc/mm_tool_messages", "POST", params)
+        if (not isinstance(data, dict) or not isinstance(data.get("messages"), list)
+                or type(data.get("total_count")) is not int or data["total_count"] < 0):
+            raise TypeError("Invalid message population response")
+        for row in data["messages"]:
+            if params["p_scope"] == "direct" and (
+                    row.get("verified_identity") != params["p_identity"] or row.get("chat_kind") != "direct"):
+                raise ValueError("Message is outside the verified direct conversation")
+            if params["p_scope"] == "author" and (
+                    row.get("direction") != "Received" or canonical_sender(row.get("sender")) != params["p_identity"]):
+                raise ValueError("Message is outside the verified author scope")
+            if params.get("p_chat_guid") and row.get("chat_guid") != params["p_chat_guid"]:
+                raise ValueError("Message is from a different group thread")
+        return data
+
+    def read_messages(self, scope, target, start_date, end_date, direction, query, order, limit, offset):
+        params = self._filters(scope, target, start_date, end_date, direction)
+        params.update(p_query=query, p_order=order, p_limit=limit, p_offset=offset)
+        data = self._query(params)
+        records = self._remember(data["messages"])
+        fact = {"scope": scope, "target": target, "start_date": start_date, "end_date": end_date,
+                "direction": direction, "query": query, "total_count": data["total_count"],
+                "order": order, "offset": offset, "shown": len(records)}
+        fact["fact_id"] = "F" + str(len(self.facts) + 1)
+        self.facts.append(fact)
+        return {**fact, "messages": records,
+                "has_more": offset + len(records) < data["total_count"],
+                "notice": "This page is a subset of the counted synced population."}
+
+    def count_messages(self, scope, target, start_date, end_date, direction, query):
+        params = self._filters(scope, target, start_date, end_date, direction)
+        params.update(p_query=query, p_limit=0)
+        data = self._query(params)
+        if (type(data.get("sent")) is not int or type(data.get("received")) is not int
+                or data["sent"] + data["received"] != data["total_count"]):
+            raise ValueError("Inconsistent population counts")
+        fact = dict(scope=scope, target=target, start_date=start_date, end_date=end_date,
+                    direction=direction, query=query, total_count=data["total_count"],
+                    sent=data["sent"], received=data["received"])
+        fact["fact_id"] = "F" + str(len(self.facts) + 1)
+        self.facts.append(fact)
+        return fact
+
+    def search_topic(self, scope, target, start_date, end_date, direction, query):
+        params = self._filters(scope, target, start_date, end_date, direction)
+        # Exact lexical retrieval also covers unembedded messages and synced link titles.
+        params.update(p_query=query, p_order="relevance", p_limit=12)
+        lexical = self._query(params)["messages"]
+        semantic = []
+        if scope in {"all", "direct"}:
+            vectors, _ = self.embedding_request([query])
+            period = {"query_from": params.get("p_start"), "query_to": params.get("p_end")}
+            if scope == "direct":
+                semantic, _ = verified_direct_discussion_hits(
+                    self.rest, vectors[0], {"topic": query}, self.contacts[target], period)
+            else:
+                semantic, _, _ = query_candidates(self.rest, vectors[0], query, "", period)
+            semantic = [row for row in semantic if direction == "either" or row.get("direction") == direction]
+        records = self._remember(lexical + semantic)
+        return {"messages": list({row["ref"]: row for row in records}.values()),
+                "complete": False, "notice": "Relevance sample. Never use this result to claim no messages exist or to calculate an exact first, last or count."}
+
+    def open_context(self, source_ids):
+        if any(ref not in self.evidence for ref in source_ids):
+            raise ValueError("Only messages retrieved in this request can be expanded")
+        guids = [self.evidence[ref]["guid"] for ref in source_ids]
+        rows = self.rest("rpc/mm_verified_chat_context", "POST", {"p_anchor_guids": guids})
+        if not isinstance(rows, list):
+            raise TypeError("Invalid verified context response")
+        if any(row.get("anchor_guid") not in guids for row in rows):
+            raise ValueError("Context returned an unrequested anchor")
+        records = self._remember(rows)
+        return {"messages": records,
+                "notice": "Only stable-ID same-thread context is returned. A missing result can mean legacy chat IDs are unavailable. Attribute every message to its own sender."}
+
+    def restore_history_sources(self, history):
+        # Client-supplied answer text and source IDs are never trusted as evidence.
+        guids = list(dict.fromkeys(guid for turn in history for guid in turn["source_guids"]))[-6:]
+        if not guids or self.contact_filter:
+            return []
+        rows = self.rest("rpc/mm_answer_context", "POST", {"p_guids": guids, "p_radius": 0})
+        if not isinstance(rows, list) or any(row.get("guid") not in guids for row in rows):
+            raise ValueError("Invalid prior source response")
+        return self._remember(rows)

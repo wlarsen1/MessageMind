@@ -7,3 +7,27 @@
 5. Confirm owner login works, unauthenticated requests to `/api/messages` return 401, and a synthetic message can be synced and found.
 
 Run the Mac uploader separately. See [Mac sync](mac-sync.md).
+
+## Ask AI message tools
+
+Apply [stable_chat_context.sql](../sql/migrations/stable_chat_context.sql), then
+[message_tools.sql](../sql/migrations/message_tools.sql) before deploying the
+tool workflow. Both migrations are additive and restrict execution to the backend
+service role.
+
+The primary Ask AI research path uses the read-only tools in
+`server/message_tool_schema.py`, the request-local identity and evidence registry
+in `server/message_tools.py`, and the bounded model conversation in
+`server/message_agent.py`. Existing exact statistics and ranking selection paths
+continue to use their verified calculators.
+
+Each request can perform up to 12 calls over six retrieval rounds, with at most
+36 cited message records and a 100-second upstream deadline. The Gunicorn config
+allows 120 seconds and the browser allows 150 seconds. No new Python package is
+required. `MM_AI_TOOL_WORKFLOW=0` selects the previous research dispatcher during
+a rollback.
+
+Contact and group handles are reverified per request. Stable chat IDs constrain
+context expansion. Legacy group labels are explicitly qualified, and duplicate
+stable group names require clarification. Prior browser answers are not evidence.
+Tool definitions expose no SQL, database credentials, URLs, or write operations.

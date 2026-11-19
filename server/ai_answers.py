@@ -156,7 +156,7 @@ def validate_insights(output, evidence, tz):
     return insights, sources, coverage
 
 
-def register_answer(app, allowed, rest, request_json, embedding_request, safe_error):
+def register_answer(app, allowed, rest, request_json, embedding_request, safe_error, tool_answer=None):
     @app.post("/api/assistant/answer")
     def answer_with_sources():
         if not allowed():
@@ -180,6 +180,35 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             tz = ZoneInfo(tzname) if isinstance(tzname, str) and len(tzname) <= 64 else ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
             tz = ZoneInfo("UTC")
+
+        # Existing complete-database calculations have their own verified
+        # outputs and selection UI. General message research uses the tool loop.
+        calculation = any((
+            route_top_contacts(q), route_rank_followup(q, history),
+            route_statistics(q), route_extrema(q), route_activity(q),
+            route_chat_overview(q), route_word_mentions(q),
+            is_calculation_followup(q),
+        )) if tool_answer else False
+        if (tool_answer and os.getenv("MM_AI_TOOL_WORKFLOW", "1") != "0"
+                and "rank_selected" not in d and not calculation):
+            selected_key = d.get("selected_contact_key")
+            if selected_key is not None and (
+                not isinstance(selected_key, str) or len(selected_key)>250
+                or not selected_key.startswith(("phone:", "email:", "thread:"))
+            ):
+                return jsonify(error="Invalid contact selection"), 400
+            api_key = os.getenv("OPENAI_API_KEY")
+            if not api_key:
+                return jsonify(error="OpenAI API key not configured in Render"), 503
+            try:
+                outcome = tool_answer(q, history, tz, rest, request_json, embedding_request,
+                                      api_key, CHAT_MODEL, contact_filter=contact,
+                                      selected_key=selected_key)
+                return jsonify(**outcome)
+            except (ValueError, TypeError, KeyError, IndexError, RuntimeError):
+                app.logger.warning("message_tool_workflow_unavailable")
+                return jsonify(error="The message investigation could not be completed. "
+                                     "Please retry your question."), 503
 
         exact_plan = parse_exact_lookup(q)
         if exact_plan:

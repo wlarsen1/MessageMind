@@ -1,0 +1,296 @@
+"""Regressions for iterative retrieval through the real authenticated answer route."""
+import json
+import unittest
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from flask import Flask, jsonify
+
+from server.ai_answers import register_answer
+from server.message_agent import answer_with_tools
+from server.message_tools import MessageTools
+from server.upstream_budget import upstream_budget, upstream_timeout
+
+FILTER = dict(scope="all", target="", start_date=None, end_date=None, direction="either")
+READ = dict(**FILTER, query="", order="newest", limit=12, offset=0)
+
+
+def call(tool_name, **arguments):
+    return {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "call_" + tool_name, "type": "function",
+         "function": {"name": tool_name, "arguments": json.dumps(arguments)}},
+    ]}
+
+
+def finish(text, refs=(), facts=(), insufficient=False):
+    return {"role": "assistant", "content": json.dumps({
+        "insights": [{"text": text, "source_ids": list(refs), "fact_ids": list(facts)}],
+        "insufficient_evidence": insufficient, "clarification": "",
+    })}
+
+
+def row(guid="message", **overrides):
+    return {**dict(guid=guid, timestamp="2026-11-03T22:20:00Z", direction="Received",
+                   sender="+18015550001", contact_name="Mom", conversation="Family",
+                   body="Would you want to move to either of these places?",
+                   chat_guid="family-one", chat_kind="group"), **overrides}
+
+
+def population(rows, total=None):
+    return dict(messages=rows, total_count=total if total is not None else len(rows),
+                sent=sum(r["direction"] == "Sent" for r in rows),
+                received=sum(r["direction"] == "Received" for r in rows))
+
+
+class MessageAgentTests(unittest.TestCase):
+    def client(self, rest, steps, *, allowed=True):
+        self.payloads = []
+        responses = iter(steps)
+        def request_json(url, method, payload, headers):
+            self.payloads.append(payload)
+            return {"choices": [{"message": next(responses)}]}
+        app = Flask(__name__)
+        register_answer(app, lambda: allowed, rest, request_json,
+                        lambda _: ([[0.0]], 0), lambda stage, exc: (jsonify(error=stage), 503),
+                        tool_answer=answer_with_tools)
+        return app.test_client()
+
+    def post(self, client, question, **extra):
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic", "MM_AI_TOOL_WORKFLOW": "1"}):
+            return client.post("/api/assistant/answer", json={
+                "question": question, "timezone": "America/Denver", "consent": True, **extra,
+            })
+
+    def directory(self, name="Mom", duplicate=False):
+        def contact(number):
+            return dict(key="phone:" + number, address="phone:" + number,
+                        names=[name], labels=[name], latest="2026-11-03T22:20:00Z")
+        contacts = [contact("18015550001")]
+        if duplicate:
+            contacts.append(contact("18015550002"))
+        return dict(contacts=contacts, identity_count=len(contacts))
+
+    def test_moving_investigation_reads_same_thread_preview_then_cites_both(self):
+        def rest(path, method, params):
+            if path == "rpc/mm_contact_directory":
+                return self.directory()
+            if path == "rpc/mm_tool_messages":
+                self.assertEqual(params["p_scope"], "author")
+                self.assertEqual(params["p_identity"], "phone:18015550001")
+                return population([row()])
+            self.assertEqual(path, "rpc/mm_verified_chat_context")
+            self.assertEqual(params["p_anchor_guids"], ["message"])
+            return [row("link", anchor_guid="message", body="",
+                        link_preview_title="Compare Saratoga And SLO")]
+        client = self.client(rest, [
+            call("find_contact", name="my mom"),
+            call("search_topic", **{**FILTER, "scope": "author", "target": "C1"}, query="moving"),
+            call("open_context", source_ids=["M1"]),
+            finish("Your mom asked about moving to Saratoga or SLO.", ["M1", "M2"]),
+        ])
+        result = self.post(client, "Has my mother brought up any places we could relocate?")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(len(result.json["sources"]), 2)
+        self.assertEqual(result.json["sources"][1]["link_preview_title"], "Compare Saratoga And SLO")
+        self.assertEqual(result.json["tool_calls"], 3)
+        data = json.loads(self.payloads[-1]["messages"][-1]["content"])
+        self.assertIn("Compare Saratoga", data["messages"][0]["link_preview_title"])
+
+    def test_missing_context_does_not_invent_locations(self):
+        def rest(path, method, params):
+            if path.endswith("directory"):
+                return self.directory()
+            return population([row()]) if path.endswith("messages") else []
+        client = self.client(rest, [
+            call("find_contact", name="Mom"),
+            call("read_messages", **{**READ, "scope": "author", "target": "C1"}),
+            call("open_context", source_ids=["M1"]),
+            finish("Your mom asked about moving, but the places could not be verified.", ["M1"], insufficient=True),
+        ])
+        result = self.post(client, "What were the places Mom was considering?")
+        self.assertTrue(result.json["insufficient_evidence"])
+        self.assertNotIn("Saratoga", result.json["answer"])
+
+    def test_both_years_use_exact_local_dates_and_received_direction(self):
+        for year in (2025, 2026):
+            def rest(path, method, params):
+                self.assertEqual(params["p_start"], f"{year}-08-15T06:00:00+00:00")
+                self.assertEqual(params["p_end"], f"{year}-08-16T06:00:00+00:00")
+                self.assertEqual(params["p_direction"], "Received")
+                return population([row(timestamp=f"{year}-08-15T12:00:00Z")], 13)
+            client = self.client(rest, [
+                call("read_messages", **{**READ, "direction": "Received",
+                                        "start_date": f"{year}-08-15", "end_date": f"{year}-08-15"}),
+                finish("There are 13 synced received messages.", ["M1"], ["F1"]),
+            ])
+            result = self.post(client, f"Anything come in on August 15, {year}?")
+            self.assertEqual(result.status_code, 200, result.json)
+            self.assertEqual(result.json["lookup_facts"][0]["total_count"], 13)
+
+    def test_bird_mansion_uses_resolved_group_and_database_order(self):
+        def rest(path, method, params):
+            if path.endswith("groups"):
+                return {"groups": [dict(name="Bird Mansion", chat_guid="bird-one",
+                                        first_at="2026-03-10", last_at="2026-04-01", message_count=30)],
+                        "truncated": False}
+            self.assertEqual(params["p_chat_guid"], "bird-one")
+            self.assertEqual(params["p_order"], "oldest")
+            self.assertEqual(params["p_limit"], 1)
+            return population([row("bird", conversation="Bird Mansion", chat_guid="bird-one")], 30)
+        client = self.client(rest, [
+            call("find_group", name="Bird Mansion"),
+            call("read_messages", **{**READ, "scope": "group", "target": "G1", "order": "oldest", "limit": 1}),
+            finish("Here is the earliest synced Bird Mansion message.", ["M1"]),
+        ])
+        result = self.post(client, "How did the Bird Mansion conversation begin?")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json["sources"][0]["guid"], "bird")
+
+    def test_relationship_question_reuses_direct_scope_and_can_read_more(self):
+        def rest(path, method, params):
+            if path.endswith("directory"):
+                return self.directory("Jordyn")
+            self.assertEqual(params["p_scope"], "direct")
+            return population([row(params["p_order"], chat_kind="direct",
+                                   verified_identity="phone:18015550001", conversation="Jordyn")], 120)
+        client = self.client(rest, [
+            call("find_contact", name="Jordyn"),
+            call("read_messages", **{**READ, "scope": "direct", "target": "C1"}),
+            call("read_messages", **{**READ, "scope": "direct", "target": "C1", "order": "oldest"}),
+            finish("These sampled exchanges with Jordyn are casual.", ["M1", "M2"]),
+        ])
+        result = self.post(client, "How do Jordyn and I come across when we text?")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(len(result.json["sources"]), 2)
+
+    def test_duplicate_contacts_return_existing_picker_and_selection_is_verified(self):
+        client = self.client(lambda *args: self.directory("Sam", True), [
+            call("find_contact", name="Sam"),
+        ])
+        result = self.post(client, "What is my dynamic with Sam?")
+        self.assertEqual(len(result.json["contact_choices"]), 2)
+        self.assertFalse(result.json["sources"])
+        tools = MessageTools(lambda *args: self.directory("Sam", True), None, ZoneInfo("UTC"),
+                             selected_key="phone:18015550002")
+        self.assertTrue(tools.find_contact("Sam")["resolved"])
+        self.assertEqual(tools.contacts["C1"]["address"], "phone:18015550002")
+
+    def test_partially_replayed_group_uses_qualified_label_population(self):
+        responses = iter([
+            {"groups": [dict(name="Bird Mansion", chat_guid=guid, first_at="2026-01-01",
+                            last_at="2026-11-01", message_count=10) for guid in (None, "bird")]},
+            population([row(conversation="Bird Mansion")], 20),
+        ])
+        tools = MessageTools(lambda *args: next(responses), None, ZoneInfo("UTC"))
+        result = tools.find_group("Bird Mansion")
+        self.assertFalse(result["groups"][0]["stable_identity"])
+        tools.execute("read_messages", {**READ, "scope": "group", "target": "G1"})
+        self.assertTrue(tools.notices)
+
+    def test_duplicate_group_names_cannot_be_read_by_guessing_a_handle(self):
+        tools = MessageTools(lambda *args: {"groups": [
+            dict(name="Bird Mansion", chat_guid=key, first_at="2026-01-01",
+                 last_at="2026-11-01", message_count=10) for key in ("one", "two")
+        ]}, None, ZoneInfo("UTC"))
+        tools.find_group("Bird")
+        with self.assertRaises(ValueError):
+            tools.execute("read_messages", {**READ, "scope": "group", "target": "G1"})
+
+    def test_unverified_scope_and_forged_citations_are_rejected(self):
+        client = self.client(lambda *args: population([row()]), [
+            call("read_messages", **READ),
+            finish("An unsupported statement", ["M999"]),
+        ])
+        result = self.post(client, "Tell me about my texts")
+        self.assertTrue(result.json["insufficient_evidence"])
+        self.assertEqual(result.json["sources"], [])
+        tools = MessageTools(lambda *args: self.fail("Unresolved scope queried"), None, ZoneInfo("UTC"))
+        with self.assertRaises(ValueError):
+            tools.execute("read_messages", {**READ, "scope": "direct", "target": "C99"})
+        with self.assertRaises(ValueError):
+            tools.execute("open_context", {"source_ids": ["M1"]})
+
+    def test_cross_person_or_cross_group_rpc_results_fail_validation(self):
+        tools = MessageTools(lambda *args: population([row(chat_guid="wrong")]), None, ZoneInfo("UTC"))
+        tools.groups["G1"] = dict(chat_guid="correct", ambiguous=False)
+        with self.assertRaises(ValueError):
+            tools.execute("read_messages", {**READ, "scope": "group", "target": "G1"})
+
+    def test_tool_argument_errors_can_be_corrected_on_next_round(self):
+        client = self.client(lambda *args: population([row()]), [
+            call("read_messages", **{**READ, "limit": 50000}),
+            call("read_messages", **READ),
+            finish("A verified message.", ["M1"]),
+        ])
+        result = self.post(client, "Show a message")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json["tool_calls"], 2)
+
+    def test_exact_count_can_be_answered_without_sending_message_bodies(self):
+        client = self.client(lambda *args: dict(messages=[], total_count=10, sent=4, received=6), [
+            call("count_messages", **FILTER, query=""),
+            finish("There are 10 synced messages, 4 sent and 6 received.", facts=["F1"]),
+        ])
+        result = self.post(client, "Please calculate my overall texting volume.")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json["sources"], [])
+        self.assertFalse(result.json["insufficient_evidence"])
+
+    def test_unbounded_model_loop_stops_and_returns_verified_final_answer(self):
+        client = self.client(lambda *args: population([row()]), [
+            *[call("read_messages", **READ) for _ in range(6)],
+            finish("A retrieved message.", ["M1"]),
+        ])
+        result = self.post(client, "Tell me about my texts")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertNotIn("tools", self.payloads[-1])
+
+    def test_owner_authentication_and_consent_precede_model_or_database(self):
+        for allowed, consent in ((False, True), (True, False)):
+            client = self.client(lambda *args: self.fail("Database touched"), [], allowed=allowed)
+            result = self.post(client, "Show my messages", consent=consent)
+            self.assertIn(result.status_code, (400, 401))
+            self.assertFalse(self.payloads)
+
+    def test_no_contact_filter_is_applied_to_prior_evidence_silently(self):
+        tools = MessageTools(lambda *args: self.fail("Prior sources should be excluded"), None,
+                             ZoneInfo("UTC"), contact_filter="Mom")
+        self.assertEqual(tools.restore_history_sources([{"source_guids": ["other"]}]), [])
+
+    def test_current_sources_are_refetched_and_previous_answers_are_not_sent(self):
+        def rest(path, method, params):
+            self.assertEqual(params["p_radius"], 0)
+            return [row("old")]
+        client = self.client(rest, [finish("A verified earlier message.", ["M1"])])
+        result = self.post(client, "What did she mean?", history=[dict(
+            question="What did Mom say?", answer="UNVERIFIED_ANSWER", source_guids=["old"],
+        )])
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertNotIn("UNVERIFIED_ANSWER", json.dumps(self.payloads))
+        self.assertEqual(result.json["sources"][0]["guid"], "old")
+
+    def test_deployed_registration_uses_tools_without_phrase_routing(self):
+        from server.semantic_search import register_semantic
+        app = Flask(__name__)
+        calls = []
+        def request_json(url, method, payload, headers):
+            calls.append(payload)
+            message = (call("read_messages", **READ) if len(calls)==1
+                       else finish("A verified message.", ["M1"]))
+            return {"choices": [{"message": message}]}
+        register_semantic(app, lambda: True, lambda *args: population([row()]), request_json)
+        response = self.post(app.test_client(), "Show a text from the database please")
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json["retrieval_mode"], "message_tools")
+        self.assertIn("tools", calls[0])
+
+    def test_shared_upstream_deadline_is_reset(self):
+        self.assertEqual(upstream_timeout(), 30)
+        with upstream_budget(0):
+            with self.assertRaises(ValueError):
+                upstream_timeout()
+        self.assertEqual(upstream_timeout(), 30)
+
+
+if __name__ == "__main__":
+    unittest.main()

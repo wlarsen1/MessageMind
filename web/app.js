@@ -365,7 +365,7 @@ function displayAIAnswer(r,question,turnNumber){
    if(r.insufficient_evidence&&!r.contact_choices?.length){
      output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
    }
- }else if(!["daily_summary","random_message","authored_messages","exact_messages"].includes(r.retrieval_mode)){
+ }else if(!["daily_summary","random_message","authored_messages","exact_messages","message_tools"].includes(r.retrieval_mode)){
    const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
    output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
      r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
@@ -535,7 +535,7 @@ async function submitAIChatTurn(isFollowup){
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
    const r=await api("/api/assistant/answer",{
      method:"POST",
-     timeoutMs:90000,
+     timeoutMs:150000,
      body:JSON.stringify({
        question:q,contact:"",timezone,consent:true,
        history:isFollowup?aiChatTurns.slice(-3):[]
