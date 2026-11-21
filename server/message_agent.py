@@ -45,7 +45,9 @@ For relationship/tone analysis use query empty and inspect both recent and older
 messages when possible. Describe the actual date range and sample limitations.
 For a topic such as moving, try related wording when needed and open_context for
 references such as 'these places'. Nearby messages may come from other speakers.
-Sent means the owner sent the message. Received means another sender sent it.
+The explicit speaker field identifies who wrote each message. Sent means you
+wrote it. Received means the other sender wrote it. A conversation label names
+the chat, not the speaker. Never attribute your sent messages to the contact.
 A link_preview_title is synced metadata. It can identify named places, but does
 not give you access to the linked page. Cite both a speaker's reference and the
 nearby source that names the places. Say when you cannot verify the locations.
@@ -150,6 +152,8 @@ Revise unsupported claims before returning the final JSON. A question such as
 'are you going with us?' or an invitation such as 'you should pull up' proves an
 invitation/question only. It does not prove that the owner accepted or will go.
 A location/address alone does not establish an event date or attendance.
+Check every quoted or paraphrased speaker against the explicit speaker field.
+A message with speaker "you" was written by the owner even when the chat is Mom.
 For each event, check its actual date relative to the source's local sent date
 and whether acceptance, cancellation or a change is supported. Describe possible
 plans and invitations using that uncertainty. If attendance is unconfirmed,

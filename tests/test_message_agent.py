@@ -371,6 +371,17 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(len(result.json["sources"]), 1)
         self.assertFalse(result.json["insufficient_evidence"])
 
+    def test_evidence_labels_owner_as_speaker_in_a_contacts_thread(self):
+        tools = MessageTools(None, None, ZoneInfo("UTC"))
+        records = tools._remember([
+            row("owner", direction="Sent", sender=None, contact_name=None, conversation="Mom",
+                body="I will check where we are doing the escape room"),
+            row("mom", direction="Received", contact_name="Mom"),
+        ])
+        self.assertEqual(records[0]["speaker"], "you")
+        self.assertEqual(records[1]["speaker"], "Mom")
+        self.assertEqual(tools.evidence["M1"]["speaker"], "you")
+
     def test_shared_upstream_deadline_is_reset(self):
         self.assertEqual(upstream_timeout(), 30)
         with upstream_budget(0):
