@@ -142,7 +142,11 @@ class MessageTools:
                 if len(self.evidence) >= 36 or self.evidence_chars + size > 32000:
                     break
                 ref = "M" + str(len(self.evidence) + 1)
-                record.update(ref=ref, local_time=local_stamp(row.get("timestamp"), self.tz))
+                record.update(
+                    ref=ref, local_time=local_stamp(row.get("timestamp"), self.tz),
+                    speaker="you" if row.get("direction") == "Sent" else (
+                        row.get("contact_name") or row.get("sender") or "unknown sender"),
+                )
                 self.evidence[ref] = record
                 self.by_guid[guid] = ref
                 self.evidence_chars += size
