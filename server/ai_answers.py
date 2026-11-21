@@ -185,7 +185,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
         # outputs and selection UI. General message research uses the tool loop.
         calculation = any((
             route_top_contacts(q), route_rank_followup(q, history),
-            route_statistics(q), route_extrema(q), route_activity(q),
+            route_statistics(q), route_extrema(q),
             route_chat_overview(q), route_word_mentions(q),
             is_calculation_followup(q),
         )) if tool_answer else False

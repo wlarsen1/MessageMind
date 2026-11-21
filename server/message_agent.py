@@ -4,7 +4,7 @@ import json
 from time import monotonic
 
 from server.message_tools import MessageTools
-from server.message_tool_schema import TOOLS
+from server.message_tool_schema import TOOLS, ANSWER_FORMAT
 from server.upstream_budget import upstream_budget
 
 MAX_ROUNDS = 6
@@ -23,7 +23,16 @@ ambiguous, ask the owner to choose. Do not substitute unrelated conversations.
 For what a person SAID, use author scope, which includes direct and group chats.
 For texts WITH someone or relationship analysis, use direct scope. For mentions
 ABOUT someone, use topic search and distinguish mentions from verified authors.
-For a whole-day question, use read_messages with an explicit local date range.
+Distinguish MESSAGE dates from EVENT dates. A request for messages received
+today uses read_messages restricted to today. A request for plans, appointments
+or commitments today asks when an event happens. Use search_event_plans for the
+event date, including earlier messages where it was arranged. Never conclude an
+event is unverified after searching only messages sent that day. Resolve words
+such as tomorrow and Saturday relative to each source's local sent date, verify
+the event falls in the target window, and check acceptance or cancellation in
+open_context. If a planning search finds no support, describe that limited search.
+For who texted whom or group activity in a date range, use message_activity.
+For a whole-day message listing, use read_messages with an explicit local date range.
 For first/last use oldest/newest with limit 1, offset 0, query empty. For a random
 text use random. For exact counts use count_messages. A relevance sample cannot
 establish a first/last message, whole-history total, or absence.
@@ -60,7 +69,7 @@ class AssistantUnavailable(RuntimeError):
 def _complete(request_json, messages, model, api_key, *, tools=True, required=False):
     payload = {
         "model": model, "temperature": 0, "max_completion_tokens": 1000,
-        "response_format": {"type": "json_object"}, "messages": messages,
+        "response_format": ANSWER_FORMAT, "messages": messages,
     }
     if tools:
         payload.update(tools=TOOLS, tool_choice="required" if required else "auto",
@@ -88,7 +97,7 @@ def _finish(message, tools, calls, rounds):
         if not isinstance(item, dict) or not isinstance(item.get("text"), str):
             continue
         refs = item.get("source_ids")
-        fact_refs = item.get("fact_ids")
+        fact_refs = item.get("fact_ids", [])
         if not isinstance(refs, list) or not isinstance(fact_refs, list):
             continue
         # Reject an entire claim with invented citations rather than silently
