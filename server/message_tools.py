@@ -26,6 +26,7 @@ class MessageTools:
         self.choices = []
         self.unresolved = False
         self.notices = []
+        self.event_windows = []
         self.facts = []
         self.evidence_chars = 0
         self.query_cache = {}
@@ -240,6 +241,7 @@ class MessageTools:
                   + (f" through {event_end_date}" if event_end != event_start else "") + ".")
         if notice not in self.notices:
             self.notices.append(notice)
+        self.event_windows.append({"start_date": event_start_date, "end_date": event_end_date})
         return {"event_start_date": event_start_date, "event_end_date": event_end_date,
                 "message_start_date": search_start.isoformat(), "message_end_date": search_end.isoformat(),
                 "messages": list(records.values()), "complete": False,
