@@ -307,6 +307,7 @@ class MessageAgentTests(unittest.TestCase):
                  event_end_date="2026-11-21", query="dinner Saturday"),
             call("open_context", source_ids=["M1"]),
             finish("You agreed to dinner today at six.", ["M1", "M2"]),
+            finish("You agreed to dinner today at six.", ["M1", "M2"]),
         ])
         with patch("server.message_tools.datetime", wraps=datetime) as clock:
             clock.now.return_value = fixed
@@ -317,6 +318,25 @@ class MessageAgentTests(unittest.TestCase):
         self.assertIn("2026-11-19", result.json["evidence_coverage"]["first_date"])
         self.assertIn("MESSAGE dates from EVENT dates", INSTRUCTIONS)
         self.assertEqual(self.payloads[-1]["response_format"]["type"], "json_schema")
+
+    def test_planning_review_can_correct_invitation_overstatement(self):
+        invitation = row("invite", body="Are you going to the volleyball game with us?",
+                         timestamp="2026-11-21T19:30:00Z")
+        def rest(path, method, params):
+            return [invitation] if path == "rpc/mm_hybrid_answer_search" else population([invitation])
+        client = self.client(rest, [
+            call("search_event_plans", scope="all", target="", event_start_date="2026-11-21",
+                 event_end_date="2026-11-21", query="volleyball"),
+            finish("You have confirmed volleyball plans.", ["M1"]),
+            finish("Your mom asked about volleyball. Your attendance is unconfirmed.", ["M1"],
+                   insufficient=True),
+        ])
+        result = self.post(client, "Do I have plans today?")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertIn("unconfirmed", result.json["answer"])
+        self.assertTrue(result.json["insufficient_evidence"])
+        self.assertNotIn("tools", self.payloads[-1])
+        self.assertIn("target_event_windows", self.payloads[-1]["messages"][-1]["content"])
 
     def test_planning_followup_is_not_intercepted_as_a_contact_presence_query(self):
         client = self.client(lambda *args: population([row()]), [
