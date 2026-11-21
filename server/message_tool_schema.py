@@ -40,6 +40,21 @@ TOOLS = [
                   "samples, not complete counts or earliest/latest proof. Try alternate topic words "
                   "or read_messages when evidence is missing. Author scope includes that contact's group messages.",
                   {**FILTERS, "query": {"type": "string", "minLength": 1, "maxLength": 300}}),
+    function_tool("search_event_plans", "Investigate arrangements for an EVENT date. "
+                  "Searches messages from the preceding three weeks as well as the event day. "
+                  "Use this for plans, appointments or commitments, including 'plans today'. "
+                  "Message timestamps alone do not establish the event date.",
+                  {"scope": FILTERS["scope"], "target": FILTERS["target"],
+                   "event_start_date": {"type": "string", "minLength": 10, "maxLength": 10},
+                   "event_end_date": {"type": "string", "minLength": 10, "maxLength": 10},
+                   "query": QUERY}),
+    function_tool("message_activity", "Verify who exchanged messages or which groups had activity "
+                  "in a message-date window. This computes activity, not plans or event dates.",
+                  {"kind": {"type": "string", "enum": ["list_people", "count_people", "groups", "presence", "message_count"]},
+                   "target": FILTERS["target"],
+                   "start_date": {"type": "string", "minLength": 10, "maxLength": 10},
+                   "end_date": {"type": "string", "minLength": 10, "maxLength": 10},
+                   "direction": {"type": "string", "enum": ["total", "sent", "received"]}}),
     function_tool("open_context", "Read nearby messages from the same stable thread as cited messages. "
                   "Only source IDs returned in this request are accepted. Identify speakers separately.",
                   {"source_ids": {"type": "array", "minItems": 1, "maxItems": 6,
@@ -74,3 +89,28 @@ def validate_arguments(name, arguments):
                                   or any(not isinstance(item, str) or len(item)>10 for item in value)):
             raise ValueError("Invalid source references")
 
+
+ANSWER_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "message_answer",
+        "strict": True,
+        "schema": {
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "insights": {"type": "array", "maxItems": 5, "items": {
+                    "type": "object", "additionalProperties": False,
+                    "properties": {
+                        "text": {"type": "string", "maxLength": 700},
+                        "source_ids": {"type": "array", "items": {"type": "string"}},
+                        "fact_ids": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["text", "source_ids", "fact_ids"],
+                }},
+                "insufficient_evidence": {"type": "boolean"},
+                "clarification": {"type": "string", "maxLength": 500},
+            },
+            "required": ["insights", "insufficient_evidence", "clarification"],
+        },
+    },
+}

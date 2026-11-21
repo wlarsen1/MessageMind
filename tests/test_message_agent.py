@@ -2,6 +2,7 @@
 import json
 import unittest
 from unittest.mock import patch
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Flask, jsonify
@@ -283,6 +284,72 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(response.json["retrieval_mode"], "message_tools")
         self.assertIn("tools", calls[0])
+
+    def test_event_plans_search_lead_up_messages_then_context(self):
+        from server.message_agent import INSTRUCTIONS
+        requests = []
+        fixed = datetime(2026, 11, 21, 19, tzinfo=timezone.utc)
+        arranged = row("arranged", timestamp="2026-11-19T20:00:00Z",
+                       body="See you Saturday at six for dinner.")
+        def rest(path, method, params):
+            requests.append((path, params))
+            if path == "rpc/mm_tool_messages":
+                self.assertEqual(params["p_start"], "2026-10-31T06:00:00+00:00")
+                self.assertEqual(params["p_end"], "2026-11-22T07:00:00+00:00")
+                return population([arranged])
+            if path == "rpc/mm_hybrid_answer_search":
+                return [arranged]
+            self.assertEqual(path, "rpc/mm_verified_chat_context")
+            return [row("accepted", anchor_guid="arranged", timestamp="2026-11-19T20:01:00Z",
+                        direction="Sent", body="Yes, see you then!")]
+        client = self.client(rest, [
+            call("search_event_plans", scope="all", target="", event_start_date="2026-11-21",
+                 event_end_date="2026-11-21", query="dinner Saturday"),
+            call("open_context", source_ids=["M1"]),
+            finish("You agreed to dinner today at six.", ["M1", "M2"]),
+        ])
+        with patch("server.message_tools.datetime", wraps=datetime) as clock:
+            clock.now.return_value = fixed
+            result = self.post(client, "Do I have any plans today?")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(len(result.json["sources"]), 2)
+        self.assertIn("2026-10-31", result.json["scope_notice"])
+        self.assertIn("2026-11-19", result.json["evidence_coverage"]["first_date"])
+        self.assertIn("MESSAGE dates from EVENT dates", INSTRUCTIONS)
+        self.assertEqual(self.payloads[-1]["response_format"]["type"], "json_schema")
+
+    def test_planning_followup_is_not_intercepted_as_a_contact_presence_query(self):
+        client = self.client(lambda *args: population([row()]), [
+            call("read_messages", **READ),
+            finish("A retrieved message.", ["M1"]),
+        ])
+        result = self.post(client, "Check messages from the past three weeks for arrangements for today, "
+                           "November 21, 2026. Plans may have been made on an earlier day. What can you verify?")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json["retrieval_mode"], "message_tools")
+
+    def test_message_activity_remains_available_as_a_typed_model_tool(self):
+        def rest(path):
+            self.assertIn("messages?", path)
+            return []
+        tools = MessageTools(rest, None, ZoneInfo("America/Denver"))
+        result = tools.execute("message_activity", dict(
+            kind="count_people", target="", start_date="2026-11-21", end_date="2026-11-21", direction="total",
+        ))
+        self.assertEqual(result["fact_id"], "F1")
+        self.assertIn("0 distinct verified", result["calculation"])
+
+    def test_message_claim_without_unused_fact_ids_is_preserved(self):
+        message = finish("A supported message claim.", ["M1"])
+        content = json.loads(message["content"])
+        del content["insights"][0]["fact_ids"]
+        message["content"] = json.dumps(content)
+        client = self.client(lambda *args: population([row()]), [
+            call("read_messages", **READ), message,
+        ])
+        result = self.post(client, "Show a text")
+        self.assertEqual(len(result.json["sources"]), 1)
+        self.assertFalse(result.json["insufficient_evidence"])
 
     def test_shared_upstream_deadline_is_reset(self):
         self.assertEqual(upstream_timeout(), 30)

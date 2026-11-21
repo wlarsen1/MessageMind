@@ -253,8 +253,8 @@ def fetch_message_sources(rest,rows,tz):
         selected.append(example)
     return label_evidence(selected,tz)
 
-def activity_answer(rest,question,contact,tz,intent,now=None,alternates=()):
-    a,b,label=bounds(question,tz,now)
+def activity_answer(rest,question,contact,tz,intent,now=None,alternates=(),date_range=None):
+    a,b,label=date_range or bounds(question,tz,now)
     rows=fetch_message_metadata(rest,a,b)
     people,ambiguous=_direct_identity_groups(rows)
     groups={}

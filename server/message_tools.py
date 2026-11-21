@@ -217,6 +217,54 @@ class MessageTools:
         return {"messages": list({row["ref"]: row for row in records}.values()),
                 "complete": False, "notice": "Relevance sample. Never use this result to claim no messages exist or to calculate an exact first, last or count."}
 
+    def search_event_plans(self, scope, target, event_start_date, event_end_date, query):
+        # Event dates and message dates are separate inputs. Interpret the event
+        # through a lead-up window instead of filtering messages to its day.
+        self._filters(scope, target, event_start_date, event_end_date, "either")
+        event_start = date.fromisoformat(event_start_date)
+        event_end = date.fromisoformat(event_end_date)
+        today = datetime.now(timezone.utc).astimezone(self.tz).date()
+        search_start = min(today, event_start) - timedelta(days=21)
+        search_end = min(today, event_end)
+        topic = query or ("arrangements appointments and activities scheduled for "
+                          + event_start.strftime("%A %B %d %Y"))
+        relevant = []
+        if query or scope in {"all", "direct"}:
+            relevant = self.search_topic(scope, target, search_start.isoformat(),
+                                         search_end.isoformat(), "either", topic)["messages"]
+        recent = self.read_messages(scope, target, search_start.isoformat(),
+                                    search_end.isoformat(), "either", "", "newest", 12, 0)
+        records = {record["ref"]: record for record in relevant + recent["messages"]}
+        notice = (f"Searched messages sent from {search_start.isoformat()} through "
+                  f"{search_end.isoformat()} for arrangements on {event_start_date}"
+                  + (f" through {event_end_date}" if event_end != event_start else "") + ".")
+        if notice not in self.notices:
+            self.notices.append(notice)
+        return {"event_start_date": event_start_date, "event_end_date": event_end_date,
+                "message_start_date": search_start.isoformat(), "message_end_date": search_end.isoformat(),
+                "messages": list(records.values()), "complete": False,
+                "notice": "Verify each event date from message content and same-thread context. "
+                          "Resolve tomorrow and weekdays relative to that message's local timestamp. "
+                          "An old plan for a different date is insufficient. Check nearby context "
+                          "for acceptance, changes or cancellation."}
+
+    def message_activity(self, kind, target, start_date, end_date, direction):
+        from server.activity_router import activity_answer
+        from server.contact_resolution import as_target
+        named = kind in {"presence", "message_count"}
+        params = self._filters("direct" if named else "all", target, start_date, end_date, "either")
+        contact = as_target(params["p_identity"]) if named else None
+        period = start_date if start_date == end_date else start_date + " through " + end_date
+        result = activity_answer(self.rest, "", contact, self.tz,
+                                 {"kind": kind, "direction": direction},
+                                 date_range=(params["p_start"], params["p_end"], period))
+        records = self._remember(result["sources"])
+        fact = {"fact_id": "F" + str(len(self.facts) + 1),
+                "calculation": result["answer"], "start_date": start_date,
+                "end_date": end_date, "activity": result.get("activity")}
+        self.facts.append(fact)
+        return {**fact, "messages": records}
+
     def open_context(self, source_ids):
         if any(ref not in self.evidence for ref in source_ids):
             raise ValueError("Only messages retrieved in this request can be expanded")
