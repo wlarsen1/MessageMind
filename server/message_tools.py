@@ -3,7 +3,7 @@ from datetime import date, datetime, time, timedelta, timezone
 import json
 
 from server.chronological_router import canonical_sender
-from server.contact_resolution import resolve
+from server.contact_resolution import resolve, choice_prompt
 from server.direct_discussion_router import verified_direct_discussion_hits
 from server.hybrid_retrieval import query_candidates
 
@@ -45,7 +45,8 @@ class MessageTools:
         self.unresolved = not bool(resolved)
         if not resolved:
             return {"resolved": False, "choices": choices,
-                    "notice": "Ask for clarification. Do not use other people or global search as substitutes."}
+                    "notice": choice_prompt(name, choices) if choices else
+                    "Ask for clarification. Do not use other people or global search as substitutes."}
         if self.contact_filter:
             fixed, alternatives = resolve(self.rest, self.contact_filter, self.selected_key)
             if not fixed or alternatives or fixed["address"] != resolved["address"]:

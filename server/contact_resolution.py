@@ -192,13 +192,23 @@ def resolve(rest,name,selected_key=None):
         if len(selected)!=1:
             raise ValueError("Invalid or stale contact selection")
         return selected[0],[]
-    if len(matches)==1:return matches[0],[]
+    # A unique nickname candidate is still only a possible identity.
+    # Confirm it before retrieving messages from that person's address.
+    if len(matches)==1 and score!=80:return matches[0],[]
     # No source message GUID or message body is needed for a name choice.
     choices=[{"candidate_key":c["key"],"label":c["name"],
               "sender":as_target(c["address"]) or "",
-              "latest_timestamp":c["latest"]}
+              "latest_timestamp":c["latest"],
+              "match_kind":"nickname" if score==80 else "name"}
              for c in matches[:20]]
     return None,choices
+
+def choice_prompt(name, choices):
+    if len(choices)==1 and choices[0].get("match_kind")=="nickname":
+        return (f"I found {choices[0]['label']} as a possible nickname match for '{name}'. "
+                "Please confirm the contact below before I search their messages.")
+    return f"More than one contact matches '{name}'. Choose the correct person below."
+
 
 def extract_contact(question):
     for pattern in (CONTACT_IN_QUESTION,PERSON_SAID):

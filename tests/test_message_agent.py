@@ -188,6 +188,32 @@ class MessageAgentTests(unittest.TestCase):
         tools.execute("read_messages", {**READ, "scope": "group", "target": "G1"})
         self.assertTrue(tools.notices)
 
+    def test_nickname_only_match_returns_picker_before_reading_messages(self):
+        client = self.client(lambda *args: self.directory("Katie Larsen"), [
+            call("find_contact", name="Kate"),
+        ])
+        result = self.post(client, "What are the vibes with my conversation with Kate?")
+        self.assertEqual(result.status_code,200,result.json)
+        self.assertEqual(result.json["retrieval_mode"],"contact_resolution")
+        self.assertIn("possible nickname match",result.json["answer"])
+        self.assertEqual(result.json["contact_choices"][0]["label"],"Katie Larsen")
+        self.assertFalse(result.json["sources"])
+        def rest(path, method, params):
+            if path.endswith("directory"):
+                return self.directory("Katie Larsen")
+            self.assertEqual(params["p_identity"],"phone:18015550001")
+            return population([row(chat_kind="direct",verified_identity="phone:18015550001")])
+        client = self.client(rest, [
+            call("find_contact", name="Kate"),
+            call("read_messages", **{**READ,"scope":"direct","target":"C1"}),
+            finish("A verified exchange.",["M1"]),
+        ])
+        result = self.post(client, "What are the vibes with my conversation with Kate?",
+                           selected_contact_key="phone:18015550001")
+        self.assertEqual(result.status_code,200,result.json)
+        self.assertEqual(result.json["retrieval_mode"],"message_tools")
+        self.assertEqual(len(result.json["sources"]),1)
+
     def test_duplicate_group_names_cannot_be_read_by_guessing_a_handle(self):
         tools = MessageTools(lambda *args: {"groups": [
             dict(name="Bird Mansion", chat_guid=key, first_at="2026-01-01",

@@ -22,7 +22,7 @@ from server.chronological_router import route, chronological_answer
 from server.statistics_router import route_statistics, statistics_answer
 from server.message_extrema_router import route_extrema, extrema_answer
 from server.activity_router import route_activity, activity_answer
-from server.contact_resolution import resolve, as_target, extract_contact, lookup_intent
+from server.contact_resolution import resolve, as_target, extract_contact, lookup_intent, choice_prompt
 from server.word_mentions_router import route_word_mentions, word_mentions_answer
 from server.chat_overview_router import route_chat_overview, chat_overview_answer
 from server.top_contacts_router import route_top_contacts, top_contacts_answer, is_calculation_followup, explanation_for_previous_question
@@ -386,8 +386,7 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 return safe_error("supabase_contact_directory",exc)
             if alternatives:
                 return jsonify(
-                    answer="More than one verified contact matches '"+raw_contact+
-                           "'. Choose the correct person below:",
+                    answer=choice_prompt(raw_contact, alternatives),
                     sources=[],contact_choices=alternatives,
                     insufficient_evidence=True,retrieval_mode="contact_resolution",
                     context_count=0,indexed=0,total_messages=0,
