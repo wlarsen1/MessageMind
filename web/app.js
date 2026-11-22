@@ -571,7 +571,7 @@ async function submitAIChatTurn(isFollowup){
    }
    $("aiAnswerForm").hidden=true;
    $("aiFollowupPanel").hidden=false;
-   feedback.textContent="Answer ready. You can ask a follow-up or open a cited conversation.";
+   feedback.textContent="";
    inlineStatus.textContent="";
    inlineStatus.classList.remove("ai-request-error");
    retry.hidden=true;
