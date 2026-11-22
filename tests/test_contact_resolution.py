@@ -66,12 +66,35 @@ class SharedContactResolverTests(unittest.TestCase):
         self.assertEqual(full["name"],"Treyden Hall")
 
     def test_nickname_and_short_name(self):
-        bob,_=resolve(rest,"Bob")
-        self.assertEqual(bob["name"],"Robert Wilson")
+        bob,choices=resolve(rest,"Bob")
+        self.assertIsNone(bob)
+        self.assertEqual([choice["label"] for choice in choices],["Robert Wilson"])
+        self.assertEqual(choices[0]["match_kind"],"nickname")
+        selected,_=resolve(rest,"Bob",selected_key=choices[0]["candidate_key"])
         full,_=resolve(rest,"Robert Wilson")
-        self.assertEqual(bob["key"],full["key"])
+        self.assertEqual(selected["key"],full["key"])
         shortened,_=resolve(rest,"Treyden")
         self.assertEqual(shortened["key"],"phone:18015550100")
+
+    def test_kate_does_not_silently_select_katie(self):
+        katie = {"key":"phone:18015550600","address":"phone:18015550600",
+                 "names":["Katie Larsen"],"labels":["Katie Larsen"],"latest":None}
+        contacts = [katie]
+        def directory(*args):
+            return {"contacts":contacts,"identity_count":len(contacts)}
+        found, choices = resolve(directory,"Kate")
+        self.assertIsNone(found)
+        self.assertEqual([choice["label"] for choice in choices],["Katie Larsen"])
+        chosen,_ = resolve(directory,"Kate",choices[0]["candidate_key"])
+        self.assertEqual(chosen["name"],"Katie Larsen")
+        kate = {"key":"phone:18015550700","address":"phone:18015550700",
+                "names":["Kate Swenson (185th Ward)"],"labels":[],"latest":None}
+        contacts.append(kate)
+        found, choices = resolve(directory,"Kate")
+        self.assertEqual(found["name"],"Kate Swenson (185th Ward)")
+        self.assertEqual(choices,[])
+        with self.assertRaises(ValueError):
+            resolve(directory,"Kate",selected_key=katie["key"])
 
     def test_ambiguous_prefix_never_guesses(self):
         selected,choices=resolve(rest,"Trey")

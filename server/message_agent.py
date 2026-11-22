@@ -224,7 +224,7 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                              "content": json.dumps(result, ensure_ascii=False)})
             if tools.choices:
                 return dict(
-                    answer="More than one verified contact matches. Choose the correct person below.",
+                    answer=result["notice"],
                     sources=[], contact_choices=tools.choices, insufficient_evidence=True,
                     retrieval_mode="contact_resolution", context_count=0,
                 )

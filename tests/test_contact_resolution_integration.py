@@ -67,8 +67,13 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn("Treyden Hall",result["answer"])
         self.assertEqual(result["sources"][0]["guid"],"real-guid-treyden")
 
-    def test_bob_resolves_to_robert_for_statistics(self):
-        result=self.ask("How many messages have I exchanged with Bob?")
+    def test_bob_requires_confirmation_before_statistics(self):
+        question="How many messages have I exchanged with Bob?"
+        result=self.ask(question)
+        self.assertEqual(result["retrieval_mode"],"contact_resolution")
+        self.assertIn("possible nickname match",result["answer"])
+        self.assertFalse(any(path=="rpc/mm_direct_contact_statistics" for path,_ in self.calls))
+        result=self.ask(question,selected_contact_key="phone:18015550202")
         self.assertEqual(result["retrieval_mode"],"statistics")
         self.assertIn("Robert Wilson",result["answer"])
         self.assertIn("10",result["answer"])
