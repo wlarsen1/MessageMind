@@ -79,10 +79,10 @@ class MessageAgentTests(unittest.TestCase):
                 self.assertEqual(params["p_scope"], "author")
                 self.assertEqual(params["p_identity"], "phone:18015550001")
                 return population([row()])
-            self.assertEqual(path, "rpc/mm_verified_chat_context")
-            self.assertEqual(params["p_anchor_guids"], ["message"])
-            return [row("link", anchor_guid="message", body="",
-                        link_preview_title="Compare Saratoga And SLO")]
+            self.assertEqual(path, "rpc/mm_thread_context")
+            self.assertEqual(params["p_anchor_guid"], "message")
+            return {"available": True, "messages": [row("link", body="",
+                        link_preview_title="Compare Saratoga And SLO")]}
         client = self.client(rest, [
             call("find_contact", name="my mom"),
             call("search_topic", **{**FILTER, "scope": "author", "target": "C1"}, query="moving"),
@@ -325,9 +325,9 @@ class MessageAgentTests(unittest.TestCase):
                 return population([arranged])
             if path == "rpc/mm_hybrid_answer_search":
                 return [arranged]
-            self.assertEqual(path, "rpc/mm_verified_chat_context")
-            return [row("accepted", anchor_guid="arranged", timestamp="2026-11-19T20:01:00Z",
-                        direction="Sent", body="Yes, see you then!")]
+            self.assertEqual(path, "rpc/mm_thread_context")
+            return {"available": True, "messages": [row("accepted", timestamp="2026-11-19T20:01:00Z",
+                        direction="Sent", body="Yes, see you then!")]}
         client = self.client(rest, [
             call("search_event_plans", scope="all", target="", event_start_date="2026-11-21",
                  event_end_date="2026-11-21", query="dinner Saturday"),
@@ -344,6 +344,25 @@ class MessageAgentTests(unittest.TestCase):
         self.assertIn("2026-11-19", result.json["evidence_coverage"]["first_date"])
         self.assertIn("MESSAGE dates from EVENT dates", INSTRUCTIONS)
         self.assertEqual(self.payloads[-1]["response_format"]["type"], "json_schema")
+
+    def test_thread_booking_preserves_speakers_and_rejects_same_name_decoy(self):
+        venue = row("venue", conversation="Kate", chat_guid="kate-thread", direction="Sent",
+                    body="7:45 at Escapes in Time in Orem")
+        day = row("day", conversation="Kate", chat_guid="kate-thread", contact_name="Kate",
+                  timestamp="2026-11-16T22:53:00Z", body="Saturday works!")
+        booked = row("booked", conversation="Kate", chat_guid="kate-thread", direction="Sent",
+                     timestamp="2026-11-18T00:37:00Z", body="We got it booked and are all set")
+        def rest(path, method, params):
+            self.assertEqual(params["p_anchor_guid"], "venue")
+            return dict(available=True, messages=[day, venue, booked], has_newer=False)
+        tools = MessageTools(rest, lambda _: ([[0.0]], 0), ZoneInfo("America/Denver"))
+        tools._remember([venue])
+        result = tools.read_thread("M1", "around", None, 6)
+        self.assertEqual([r["speaker"] for r in result["messages"]], ["Kate", "you", "you"])
+        self.assertIn("Escapes in Time", result["messages"][1]["body"])
+        with patch.object(tools, "rest", return_value=dict(available=True, messages=[day, row("decoy", chat_guid="other-kate")])):
+            with self.assertRaises(ValueError):
+                tools.read_thread("M1", "around", None, 6)
 
     def test_planning_review_can_correct_invitation_overstatement(self):
         invitation = row("invite", body="Are you going to the volleyball game with us?",

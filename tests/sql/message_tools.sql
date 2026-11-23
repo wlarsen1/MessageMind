@@ -59,3 +59,37 @@ select jsonb_agg(to_jsonb(c)) into result from public.mm_verified_chat_context(a
 assert exists(select from jsonb_array_elements(result) r where r->>'guid'='link'), 'preview is nearby';
 assert not exists(select from jsonb_array_elements(result) r where r->>'guid'='decoy'), 'same-name decoy excluded';
 end $$;
+\ir ../../sql/migrations/thread_context.sql
+insert into public.messages(guid,timestamp,direction,conversation,body,chat_guid,chat_kind) values
+('kate-day','2026-11-16T20:00:00Z','Received','Kate','Saturday works!','kate-thread','direct'),
+('kate-venue','2026-11-17T20:24:00Z','Sent','Kate','7:45 at Escapes in Time in Orem','kate-thread','direct'),
+('kate-yes','2026-11-17T22:20:00Z','Received','Kate','Yup!','kate-thread','direct'),
+('kate-booked','2026-11-18T00:37:00Z','Sent','Kate','We got it booked and are all set','kate-thread','direct'),
+('kate-decoy','2026-11-17T21:00:00Z','Received','Kate','different person','different-kate-thread','direct');
+do $$
+declare result jsonb; anchor_row public.messages; changed integer;
+begin
+result:=public.mm_thread_context('kate-venue','around',null,2);
+assert jsonb_array_length(result->'messages')=4, 'booking assembled across multiple days';
+assert exists(select from jsonb_array_elements(result->'messages') r where r->>'guid'='kate-booked'), 'booking confirmation included';
+assert not exists(select from jsonb_array_elements(result->'messages') r where r->>'guid'='kate-decoy'), 'same-label thread excluded';
+result:=public.mm_thread_context('mom-move','around',null,6);
+assert exists(select from jsonb_array_elements(result->'messages') r where r->>'guid'='link'), 'moving preview available';
+assert not exists(select from jsonb_array_elements(result->'messages') r where r->>'guid'='decoy'), 'duplicate named group isolated';
+result:=public.mm_thread_context('kate-venue','around',null,1);
+assert (result->>'has_newer')::boolean, 'more context signaled';
+result:=public.mm_thread_context('kate-venue','newer','kate-yes',1);
+assert result->'messages'->0->>'guid'='kate-booked', 'newer cursor page';
+result:=public.mm_thread_context('kate-venue','older','kate-venue',1);
+assert result->'messages'->0->>'guid'='kate-day', 'older cursor spans days';
+result:=public.mm_thread_context('kate-venue','around','kate-decoy',6);
+assert not (result->>'available')::boolean and jsonb_array_length(result->'messages')=0, 'foreign thread cursor rejected';
+result:=public.mm_thread_context('day-first');
+assert not (result->>'available')::boolean, 'missing thread ID explicit';
+select * into anchor_row from public.messages where guid='day-first';
+changed:=public.mm_backfill_thread_metadata('[{"guid":"day-first","chat_guid":"old-mom","chat_kind":"direct","contact_name":"Mom Renamed","body":"forged"},{"guid":"not-synced","chat_guid":"old-mom","chat_kind":"direct"}]');
+assert changed=1, 'metadata only updates existing records';
+assert (select body=anchor_row.body and timestamp=anchor_row.timestamp and direction=anchor_row.direction and chat_guid='old-mom' from public.messages where guid='day-first'), 'body direction timestamp preserved';
+assert not has_function_privilege('anon','public.mm_thread_context(text,text,text,integer)','EXECUTE'), 'thread tool private';
+assert not has_function_privilege('authenticated','public.mm_backfill_thread_metadata(jsonb)','EXECUTE'), 'metadata service role only';
+end $$;

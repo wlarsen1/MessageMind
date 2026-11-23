@@ -54,6 +54,12 @@ def parse_contacts(raw):
 
 
 def load_contacts():
+    if __package__:
+        from .contacts_agent import APP, read_live_contacts
+    else:
+        from contacts_agent import APP, read_live_contacts
+    if APP.is_dir():
+        return parse_contacts(read_live_contacts())
     helper = Path(__file__).with_name("contacts_helper.swift")
     if not helper.is_file():
         raise RuntimeError("contacts_helper.swift is missing")
@@ -214,6 +220,7 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=20, help="Max rows to examine (default 20)")
     parser.add_argument("--batch-size", type=int, default=50, help="Upload 1-100 at a time")
     parser.add_argument("--contacts", action="store_true", help="Legacy macOS Contacts helper")
+    parser.add_argument("--contacts-cache", type=Path, default=None, help="Private local contact snapshot")
     parser.add_argument("--contacts-file", type=Path, default=None, help="Local exported vCard file")
     parser.add_argument("--upload", action="store_true", help="Actually upload; otherwise preview only")
     parser.add_argument("--acknowledge-cloud-storage", action="store_true",
@@ -232,9 +239,15 @@ def main(argv=None):
     key = os.getenv("MESSAGEMIND_SYNC_KEY", "")
     if args.upload and (not url.startswith("https://") or len(key) < 32):
         parser.error("Configure MESSAGEMIND_CLOUD_URL (https) and MESSAGEMIND_SYNC_KEY first")
-    if args.contacts and args.contacts_file:
-        parser.error("Choose --contacts-file or --contacts, not both")
-    if args.contacts_file:
+    if sum(bool(option) for option in (args.contacts, args.contacts_file, args.contacts_cache))>1:
+        parser.error("Choose one contact source")
+    if args.contacts_cache:
+        if __package__:
+            from .contact_cache import read_contacts
+        else:
+            from contact_cache import read_contacts
+        contacts = read_contacts(args.contacts_cache)
+    elif args.contacts_file:
         if __package__:
             from .vcf_contacts import load_vcf
         else:
@@ -260,7 +273,7 @@ def main(argv=None):
             raise RuntimeError("Database changed and saved cursor is ahead; won't reset automatically")
         print(("UPLOAD" if args.upload else "PREVIEW ONLY")
               + " | " + ("recent" if recent else "incremental")
-              + " | contact names " + ("on" if (args.contacts or args.contacts_file) else "off"))
+              + " | contact names " + ("on" if (args.contacts or args.contacts_file or args.contacts_cache) else "off"))
         while args.all or examined < args.limit:
             remaining = args.limit - examined if not args.all else args.batch_size
             count = remaining if recent else min(args.batch_size, remaining)

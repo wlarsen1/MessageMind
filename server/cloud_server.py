@@ -264,6 +264,40 @@ def sync_contact_names():
         return jsonify(error="Contact name repair unavailable; run contact_names_schema.sql"),503
 
 
+@app.post("/api/sync/thread-metadata")
+def sync_thread_metadata():
+    key=request.headers.get("X-Sync-Key","")
+    if not SYNC or len(SYNC)<32 or not hmac.compare_digest(key,SYNC):
+        return jsonify(error="Unauthorized"),401
+    batch=request.get_json(silent=True)
+    if not isinstance(batch,list) or not 1<=len(batch)<=100:
+        return jsonify(error="Expected 1-100 thread metadata records"),400
+    clean=[]
+    for row in batch:
+        if not isinstance(row,dict):
+            return jsonify(error="Invalid thread metadata"),400
+        item={field:row.get(field) for field in ("guid","chat_guid","chat_kind")}
+        if (not isinstance(item["guid"],str) or not 1<=len(item["guid"])<=250
+            or not isinstance(item["chat_guid"],str) or not 1<=len(item["chat_guid"].strip())<=500
+            or item["chat_kind"] not in ("direct","group","unknown")
+            or any(ord(char)<32 for char in item["guid"]+item["chat_guid"])):
+            return jsonify(error="Invalid thread metadata"),400
+        if "contact_name" in row:
+            name=row["contact_name"]
+            if (item["chat_kind"]!="direct" or not isinstance(name,str)
+                or not 1<=len(name.strip())<=160 or any(ord(char)<32 for char in name)):
+                return jsonify(error="Invalid contact metadata"),400
+            item["contact_name"]=name.strip()
+        clean.append(item)
+    try:
+        updated=rest("rpc/mm_backfill_thread_metadata","POST",{"p_items":clean})
+        if type(updated) is not int or not 0<=updated<=len(clean):
+            raise ValueError("Invalid metadata acknowledgment")
+        return jsonify(accepted=len(clean),updated=updated)
+    except (ValueError,TypeError):
+        return jsonify(error="Thread metadata update unavailable"),503
+
+
 @app.post("/api/sync/chat-kind")
 def backfill_chat_kind():
     """Metadata-only historical sync, authenticated by the existing Mac sync key."""

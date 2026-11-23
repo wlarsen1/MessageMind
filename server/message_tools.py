@@ -152,6 +152,8 @@ class MessageTools:
                 self.by_guid[guid] = ref
                 self.evidence_chars += size
             record = self.evidence[ref]
+            if row.get("chat_guid") and not record.get("chat_guid"):
+                record["chat_guid"] = row["chat_guid"]
             preview = str(row.get("link_preview_title") or "")[:500]
             if preview and not record.get("link_preview_title") and self.evidence_chars+len(preview)<=32000:
                 record["link_preview_title"] = preview
@@ -239,7 +241,7 @@ class MessageTools:
             relevant = self.search_topic(scope, target, search_start.isoformat(),
                                          search_end.isoformat(), "either", topic)["messages"]
         recent = self.read_messages(scope, target, search_start.isoformat(),
-                                    search_end.isoformat(), "either", "", "newest", 12, 0)
+                                    search_end.isoformat(), "either", "", "newest", 6, 0)
         records = {record["ref"]: record for record in relevant + recent["messages"]}
         notice = (f"Searched messages sent from {search_start.isoformat()} through "
                   f"{search_end.isoformat()} for arrangements on {event_start_date}"
@@ -272,18 +274,36 @@ class MessageTools:
         self.facts.append(fact)
         return {**fact, "messages": records}
 
-    def open_context(self, source_ids):
-        if any(ref not in self.evidence for ref in source_ids):
-            raise ValueError("Only messages retrieved in this request can be expanded")
-        guids = [self.evidence[ref]["guid"] for ref in source_ids]
-        rows = self.rest("rpc/mm_verified_chat_context", "POST", {"p_anchor_guids": guids})
-        if not isinstance(rows, list):
-            raise TypeError("Invalid verified context response")
-        if any(row.get("anchor_guid") not in guids for row in rows):
-            raise ValueError("Context returned an unrequested anchor")
+    def read_thread(self, source_id, mode, cursor_source_id, page_size):
+        if source_id not in self.evidence or (
+                cursor_source_id is not None and cursor_source_id not in self.evidence):
+            raise ValueError("Only retrieved source IDs can be used for thread pages")
+        anchor = self.evidence[source_id]
+        cursor = self.evidence[cursor_source_id] if cursor_source_id else None
+        data = self.rest("rpc/mm_thread_context", "POST", {
+            "p_anchor_guid": anchor["guid"], "p_mode": mode,
+            "p_cursor_guid": cursor["guid"] if cursor else None, "p_page_size": page_size,
+        })
+        if not isinstance(data, dict) or not isinstance(data.get("messages"), list):
+            raise TypeError("Invalid thread context response")
+        rows = data["messages"]
+        threads = {row.get("chat_guid") for row in rows}
+        if rows and (None in threads or len(threads)!=1
+                     or (anchor.get("chat_guid") and threads!={anchor["chat_guid"]})):
+            raise ValueError("Thread page contains mixed or unverified chat IDs")
         records = self._remember(rows)
-        return {"messages": records,
-                "notice": "Only stable-ID same-thread context is returned. A missing result can mean legacy chat IDs are unavailable. Attribute every message to its own sender."}
+        return {"available": data.get("available") is True, "messages": records,
+                "evidence_limit_reached": len(records) < len(rows),
+                "has_older": data.get("has_older") is True, "has_newer": data.get("has_newer") is True,
+                "notice": "Read other pages when an agreement spans several messages. "
+                          "Missing stable chat IDs require the Mac metadata backfill."}
+
+    def open_context(self, source_ids):
+        pages = [self.read_thread(ref, "around", None, 6) for ref in source_ids]
+        records = {row["ref"]: row for page in pages for row in page["messages"]}
+        return {"messages": list(records.values()), "available": all(page["available"] for page in pages),
+                "notice": "Context stays within each verified stable thread and can span hours or days. "
+                          "Use read_thread to page further. Attribute each message to its explicit speaker."}
 
     def restore_history_sources(self, history):
         # Client-supplied answer text and source IDs are never trusted as evidence.

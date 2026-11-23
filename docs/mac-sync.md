@@ -31,3 +31,13 @@ python3 mac/sync_mac.py --all --batch-size 50 --state /path/to/replay-checkpoint
 ```
 
 Add the same `--contacts-file` or `--contacts` option you normally use. Messages linked to multiple local chats are excluded from verified context. Link titles depend on the archive format and the data available on that Mac.
+
+### Background contact names and historical thread IDs
+
+Build the dedicated local Contacts app with `python3 -m mac.contacts_agent` from the repository root (also built by the scheduled-sync installer). Open `~/Library/Application Support/MessageMind/MessageMind Contacts.app` once and allow Contacts access. macOS grants access separately from Terminal. Future scheduled runs read through that app and keep a private, atomic local snapshot. If access fails, sync logs explicitly report use of the previous snapshot, falling back to the old VCF only when no snapshot exists.
+
+After installing [thread_context.sql](../sql/migrations/thread_context.sql) and deploying the server, update the Mac scripts together. The five-minute job refreshes changed contact labels and backfills up to 500 historical messages' stable chat IDs per run, newest first. This maintenance runs even when no new texts arrived. Its separate resumable checkpoint advances only after the server acknowledges each batch. Historical backfill uploads message GUIDs, chat GUIDs, classification and optional matched direct-contact names; it never uploads message bodies or the entire contact book. It updates existing synced records and does not import missing texts or preview titles.
+
+`python3 -m mac.thread_metadata --limit 500` previews a pass. Add `--upload --acknowledge-cloud-storage` to apply metadata using the existing sync credential. Allow the scheduled job to finish before running manual maintenance. Completion is recorded in `~/Library/Application Support/MessageMind/thread-metadata.json`; normal incremental message sync uses its own existing checkpoint.
+
+AI thread expansion uses chronological pages within a verified chat GUID, even when messages are hours or days apart. A same-named group chat is a separate thread. If a source lacks a stable chat ID, the tool reports that limitation rather than joining conversations by their display names. Answers still depend on synced evidence and must cite the actual messages supporting a location or agreement.

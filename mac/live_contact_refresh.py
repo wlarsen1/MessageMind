@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import tempfile
 from pathlib import Path
 
 if __package__:
@@ -38,11 +39,13 @@ def snapshot(contacts):
 def save_state(value):
     STATE.parent.mkdir(parents=True,exist_ok=True)
     os.chmod(STATE.parent,0o700)
-    temp=STATE.with_suffix(".tmp")
-    with temp.open("w",encoding="utf-8") as out:
-        os.chmod(temp,0o600)
-        json.dump(value,out)
-    os.replace(temp,STATE)
+    fd,temp=tempfile.mkstemp(prefix=".contact-refresh-",dir=STATE.parent)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as out:
+            json.dump(value,out)
+        os.replace(temp,STATE)
+    finally:
+        if os.path.exists(temp):os.unlink(temp)
 
 def read_state():
     if not STATE.is_file():
@@ -87,8 +90,8 @@ def changed_contact_map(current,prior):
     return {address:name for address,name in current.items()
             if prior.get(fingerprint(address)) != fingerprint(name)}
 
-def refresh(max_messages=500, upload=False):
-    contacts=load_contacts() # raises if macOS Contacts permission is missing
+def refresh(max_messages=500, upload=False, contacts=None):
+    contacts=load_contacts() if contacts is None else contacts # raises if macOS Contacts permission is missing
     if not contacts:
         raise RuntimeError("Mac Contacts returned no addresses; not modifying stored names")
     current=snapshot(contacts)
@@ -172,6 +175,7 @@ def refresh(max_messages=500, upload=False):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--contacts-cache", type=Path)
     p.add_argument("--limit",type=int,default=500,
                    help="Maximum verified messages per run (default 500)")
     p.add_argument("--upload",action="store_true",
@@ -181,7 +185,14 @@ def main():
     if not 1<=args.limit<=5000:p.error("--limit must be 1–5000")
     if args.upload and not args.acknowledge_cloud_storage:
         p.error("Upload requires --acknowledge-cloud-storage")
-    refresh(args.limit,args.upload)
+    contacts = None
+    if args.contacts_cache:
+        if __package__:
+            from .contact_cache import read_contacts
+        else:
+            from contact_cache import read_contacts
+        contacts = read_contacts(args.contacts_cache)
+    refresh(args.limit,args.upload,contacts)
 
 if __name__=="__main__":
     try:main()
