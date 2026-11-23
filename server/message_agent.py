@@ -30,7 +30,11 @@ event date, including earlier messages where it was arranged. Never conclude an
 event is unverified after searching only messages sent that day. Resolve words
 such as tomorrow and Saturday relative to each source's local sent date, verify
 the event falls in the target window, and check acceptance or cancellation in
-open_context. A question asking whether you will attend and a group invitation
+read_thread. If a plan is mentioned without its time, venue or confirmation,
+search_topic using that event's topic and read_thread around the relevant source.
+Follow chronological pages across hours or days until the proposal, acceptance,
+and any booking confirmation are found or the available evidence is exhausted.
+A question asking whether you will attend and a group invitation
 do not establish your attendance. Describe invitations and tentative possibilities
 as such. Only call your participation confirmed when the evidence records your
 acceptance or an explicit agreement. If no confirmed plans are established, say

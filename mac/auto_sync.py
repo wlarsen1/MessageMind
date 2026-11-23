@@ -28,49 +28,51 @@ def main():
             capture_output=True, text=True, timeout=20)
         if key.returncode != 0 or len(key.stdout.strip()) < 32:
             raise RuntimeError("Sync key unavailable from macOS Keychain; re-run installer")
-        helper=ROOT/"contacts_helper.swift"
-        # Check background TCC access without printing any private contact
-        # information. If macOS denies background access, keep message sync
-        # working with the last exported VCF rather than stalling it.
-        live=False
-        if helper.is_file():
-            try:
-                probe=subprocess.run(["/usr/bin/swift",str(helper),"--check"],
-                    cwd=ROOT,capture_output=True,text=True,timeout=45)
-                live=probe.returncode==0
-            except (OSError,subprocess.TimeoutExpired):
-                live=False
-        if not live and not CONTACTS.is_file():
-            raise RuntimeError("Contacts permission unavailable and no VCF fallback; configure Contacts access")
+        if __package__:
+            from .sync_mac import load_contacts
+            from .contact_cache import CACHE, read_contacts, save_contacts
+            from .vcf_contacts import load_vcf
+        else:
+            from sync_mac import load_contacts
+            from contact_cache import CACHE, read_contacts, save_contacts
+            from vcf_contacts import load_vcf
+        try:
+            contacts = load_contacts()
+            save_contacts(contacts)
+            print("Contact names refreshed from macOS Contacts.", flush=True)
+        except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
+            if CACHE.is_file():
+                contacts = read_contacts(CACHE)
+            elif CONTACTS.is_file():
+                contacts = load_vcf(CONTACTS)
+                save_contacts(contacts)
+            else:
+                raise RuntimeError("Contacts unavailable and no usable local snapshot")
+            print("Contacts access unavailable; using the last local snapshot. "
+                  "Open MessageMind Contacts to authorize background updates.", flush=True)
 
         env = os.environ.copy()
         env["MESSAGEMIND_SYNC_KEY"] = key.stdout.strip()
         env["MESSAGEMIND_CLOUD_URL"] = "https://messagemind.onrender.com"
+        flags = ["--upload", "--acknowledge-cloud-storage"]
         cmd = [sys.executable, str(ROOT / "sync_runner.py"),
-               "--max-records", "500", "--batch-size", "50"]
-        mode=["--contacts-live"] if live else ["--contacts-file",str(CONTACTS)]
-        flags=["--upload","--acknowledge-cloud-storage"]
-        result=subprocess.run(cmd+mode+flags,cwd=ROOT,env=env,check=False)
-        if result.returncode and live and CONTACTS.is_file():
-            # The launch agent may have different Contacts permissions than
-            # Terminal. Fall back to VCF for delivery, not for name refreshing.
-            print("Live Contacts access failed during sync; retrying with previous VCF snapshot.",file=sys.stderr)
-            live=False
-            result=subprocess.run(cmd+["--contacts-file",str(CONTACTS)]+flags,
-                                  cwd=ROOT,env=env,check=False)
+               "--max-records", "500", "--batch-size", "50",
+               "--contacts-cache", str(CACHE)]
+        result = subprocess.run(cmd + flags, cwd=ROOT, env=env, check=False)
         if result.returncode:
             raise RuntimeError("Synchronization failed; existing checkpoint retained")
-        if live:
-            # This sends only GUID + matched name; never contact-book JSON
-            # or message bodies. Errors won't stop the next message sync.
-            refresh=subprocess.run([sys.executable,str(ROOT/"live_contact_refresh.py"),
-                                    "--limit","500","--upload",
-                                    "--acknowledge-cloud-storage"],
-                                    cwd=ROOT,env=env,capture_output=True,text=True,timeout=240)
-            if refresh.returncode:
-                print("Live Contacts metadata refresh deferred; see manual --preview checks.",file=sys.stderr)
-            elif refresh.stdout.strip():
-                print(refresh.stdout.strip(),flush=True)
+        # Maintenance runs even when no new messages arrived. Each task owns
+        # its checkpoint and advances only after the server acknowledges a batch.
+        for script in ("live_contact_refresh.py", "thread_metadata.py"):
+            result = subprocess.run(
+                [sys.executable, str(ROOT / script), "--limit", "500",
+                 "--contacts-cache", str(CACHE)] + flags,
+                cwd=ROOT, env=env, capture_output=True, text=True, timeout=240,
+            )
+            if result.returncode:
+                print(script + " deferred; inspect its manual preview.", file=sys.stderr)
+            elif result.stdout.strip():
+                print(result.stdout.strip(), flush=True)
 
 if __name__ == "__main__":
     try:

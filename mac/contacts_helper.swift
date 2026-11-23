@@ -3,6 +3,7 @@
 // Never writes Contacts or sends data over the network.
 import Foundation
 import Contacts
+import Darwin
 
 func fail(_ reason: String, _ status: Int32 = 2) -> Never {
     fputs("MessageMind Contacts: \(reason)\n", stderr)
@@ -14,10 +15,15 @@ final class PermissionResult: @unchecked Sendable {
 }
 
 let args = CommandLine.arguments
-if args.count != 2 || !["--check", "--authorize", "--json"].contains(args[1]) {
-    fail("Usage: swift contacts_helper.swift --authorize | --check | --json")
+// A bundled app launched without arguments is its one-time authorization UI.
+let mode = args.count == 1 && Bundle.main.bundleIdentifier == "com.messagemind.contacts"
+    ? "--authorize" : (args.count > 1 ? args[1] : "")
+let snapshotPath = mode == "--snapshot" && args.count == 3 ? args[2] : nil
+guard ["--check", "--authorize", "--json", "--snapshot"].contains(mode),
+      (mode != "--snapshot" || snapshotPath != nil) else {
+    fail("Usage: contacts_helper --authorize | --check | --json | --snapshot PATH")
 }
-let mode = args[1]
+umask(0o077)
 let store = CNContactStore()
 var status = CNContactStore.authorizationStatus(for: .contacts)
 
@@ -77,7 +83,12 @@ do {
 }
 do {
     let data = try JSONSerialization.data(withJSONObject: records)
-    FileHandle.standardOutput.write(data)
+    if let output = snapshotPath {
+        try data.write(to: URL(fileURLWithPath: output), options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: output)
+    } else {
+        FileHandle.standardOutput.write(data)
+    }
 } catch {
     fail("Unable to encode contact data")
 }

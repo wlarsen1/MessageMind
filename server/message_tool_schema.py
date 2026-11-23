@@ -55,7 +55,14 @@ TOOLS = [
                    "start_date": {"type": "string", "minLength": 10, "maxLength": 10},
                    "end_date": {"type": "string", "minLength": 10, "maxLength": 10},
                    "direction": {"type": "string", "enum": ["total", "sent", "received"]}}),
-    function_tool("open_context", "Read nearby messages from the same stable thread as cited messages. "
+    function_tool("read_thread", "Read a verified thread chronologically across time gaps. "
+                  "Use around for both sides of a source, then older/newer with a returned source "
+                  "as cursor to gather the proposal, acceptance and booking confirmation.",
+                  {"source_id": {"type":"string","maxLength":10},
+                   "mode": {"type":"string","enum":["around","older","newer"]},
+                   "cursor_source_id": {"type":["string","null"],"maxLength":10},
+                   "page_size": {"type":"integer","minimum":1,"maximum":12}}),
+    function_tool("open_context", "Read chronological context from the same stable thread across gaps of hours or days. "
                   "Only source IDs returned in this request are accepted. Identify speakers separately.",
                   {"source_ids": {"type": "array", "minItems": 1, "maxItems": 6,
                                   "items": {"type": "string", "maxLength": 10}}}),
