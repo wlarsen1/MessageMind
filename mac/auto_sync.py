@@ -36,9 +36,11 @@ def main():
             from sync_mac import load_contacts
             from contact_cache import CACHE, read_contacts, save_contacts
             from vcf_contacts import load_vcf
+        contacts_live = False
         try:
             contacts = load_contacts()
             save_contacts(contacts)
+            contacts_live = True
             print("Contact names refreshed from macOS Contacts.", flush=True)
         except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
             if CACHE.is_file():
@@ -64,9 +66,13 @@ def main():
         # Maintenance runs even when no new messages arrived. Each task owns
         # its checkpoint and advances only after the server acknowledges a batch.
         for script in ("live_contact_refresh.py", "thread_metadata.py"):
+            # A stale fallback must never overwrite names repaired by a newer
+            # authorized Contacts read. Thread IDs can still be backfilled.
+            if script == "live_contact_refresh.py" and not contacts_live:
+                continue
+            contact_flags = ["--contacts-cache", str(CACHE)] if contacts_live else []
             result = subprocess.run(
-                [sys.executable, str(ROOT / script), "--limit", "500",
-                 "--contacts-cache", str(CACHE)] + flags,
+                [sys.executable, str(ROOT / script), "--limit", "500"] + contact_flags + flags,
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=240,
             )
             if result.returncode:

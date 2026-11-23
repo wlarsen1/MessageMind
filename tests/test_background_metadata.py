@@ -85,6 +85,20 @@ class BackgroundMetadataTests(unittest.TestCase):
         self.assertEqual([Path(c[1]).name for c in calls[1:]], ['sync_runner.py','live_contact_refresh.py','thread_metadata.py'])
         self.assertTrue(all('--contacts-cache' in c for c in calls[1:]))
 
+    def test_stale_fallback_never_reverts_cloud_names(self):
+        from mac import sync_mac
+        from subprocess import CompletedProcess
+        cache = self.base/'contacts.json'
+        contact_cache.save_contacts({'us:5550000001':'Old Name'}, cache)
+        calls = []
+        def run(command, **kwargs):
+            calls.append(command)
+            return CompletedProcess(command, 0, 'x'*40 if 'security' in command[0] else '', '')
+        with patch.object(auto_sync, 'LOCK', self.base/'sync.lock'), patch.object(contact_cache, 'CACHE', cache), patch.object(sync_mac, 'load_contacts', side_effect=RuntimeError('permission denied')), patch.object(auto_sync.subprocess, 'run', side_effect=run):
+            auto_sync.main()
+        self.assertEqual([Path(c[1]).name for c in calls[1:]], ['sync_runner.py','thread_metadata.py'])
+        self.assertNotIn('--contacts-cache', calls[-1])
+
     def test_metadata_endpoint_is_authenticated_and_strips_message_text(self):
         with patch.object(cloud_server, 'SYNC', 'x'*40), patch.object(cloud_server, 'rest', return_value=1) as rest:
             client = cloud_server.app.test_client()
