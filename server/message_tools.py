@@ -8,15 +8,17 @@ from server.direct_discussion_router import verified_direct_discussion_hits
 from server.hybrid_retrieval import query_candidates
 
 from server.message_tool_schema import validate_arguments
+from server.request_dates import RequestDates
 
 
 class MessageTools:
     """Only this object can translate model handles into database identities."""
 
-    def __init__(self, rest, embedding_request, tz, selected_key=None, contact_filter=""):
+    def __init__(self, rest, embedding_request, tz, selected_key=None, contact_filter="", request_dates=None):
         self.rest = rest
         self.embedding_request = embedding_request
         self.tz = tz
+        self.request_dates = request_dates or RequestDates()
         self.selected_key = selected_key
         self.contact_filter = contact_filter
         self.contacts = {}
@@ -26,7 +28,11 @@ class MessageTools:
         self.choices = []
         self.unresolved = False
         self.notices = []
-        self.event_windows = []
+        self.event_windows = ([self.request_dates.events.as_dict()]
+                              if self.request_dates.events else [])
+        for kind, window in self.request_dates.as_dict().items():
+            if window:
+                self.notices.append(f"Request {kind.replace('_', ' ')}: {window['start_date']} through {window['end_date']} ({tz}).")
         self.facts = []
         self.evidence_chars = 0
         self.query_cache = {}
@@ -124,12 +130,14 @@ class MessageTools:
                 params[field] = datetime.combine(day, time.min, tzinfo=self.tz).astimezone(timezone.utc).isoformat()
         if params.get("p_start") and params.get("p_end") and params["p_start"] >= params["p_end"]:
             raise ValueError("Date range ends before it starts")
-        return params
+        return self.request_dates.constrain_messages(params, self.tz)
 
     def _remember(self, rows):
         from server.ai_answers import local_stamp
         output = []
         for row in rows:
+            if not self.request_dates.contains_message(row.get("timestamp"), self.tz):
+                continue
             guid = row.get("guid")
             if not isinstance(guid, str) or not guid:
                 raise ValueError("Message has no verified ID")
@@ -168,6 +176,8 @@ class MessageTools:
                 or type(data.get("total_count")) is not int or data["total_count"] < 0):
             raise TypeError("Invalid message population response")
         for row in data["messages"]:
+            if not self.request_dates.contains_message(row.get("timestamp"), self.tz):
+                raise ValueError("Database result is outside the request date scope")
             if params["p_scope"] == "direct" and (
                     row.get("verified_identity") != params["p_identity"] or row.get("chat_kind") != "direct"):
                 raise ValueError("Message is outside the verified direct conversation")
@@ -178,10 +188,18 @@ class MessageTools:
                 raise ValueError("Message is from a different group thread")
         return data
 
+    def _effective_dates(self, params):
+        start = (datetime.fromisoformat(params["p_start"]).astimezone(self.tz).date().isoformat()
+                 if params.get("p_start") else None)
+        end = ((datetime.fromisoformat(params["p_end"]).astimezone(self.tz).date()
+                - timedelta(days=1)).isoformat() if params.get("p_end") else None)
+        return start, end
+
     def read_messages(self, scope, target, start_date, end_date, direction, query, order, limit, offset):
         params = self._filters(scope, target, start_date, end_date, direction)
         params.update(p_query=query, p_order=order, p_limit=limit, p_offset=offset)
         data = self._query(params)
+        start_date, end_date = self._effective_dates(params)
         records = self._remember(data["messages"])
         fact = {"scope": scope, "target": target, "start_date": start_date, "end_date": end_date,
                 "direction": direction, "query": query, "total_count": data["total_count"],
@@ -196,6 +214,7 @@ class MessageTools:
         params = self._filters(scope, target, start_date, end_date, direction)
         params.update(p_query=query, p_limit=0)
         data = self._query(params)
+        start_date, end_date = self._effective_dates(params)
         if (type(data.get("sent")) is not int or type(data.get("received")) is not int
                 or data["sent"] + data["received"] != data["total_count"]):
             raise ValueError("Inconsistent population counts")
@@ -228,9 +247,9 @@ class MessageTools:
     def search_event_plans(self, scope, target, event_start_date, event_end_date, query):
         # Event dates and message dates are separate inputs. Interpret the event
         # through a lead-up window instead of filtering messages to its day.
-        self._filters(scope, target, event_start_date, event_end_date, "either")
-        event_start = date.fromisoformat(event_start_date)
-        event_end = date.fromisoformat(event_end_date)
+        event_start, event_end = self.request_dates.constrain_events(
+            date.fromisoformat(event_start_date), date.fromisoformat(event_end_date))
+        event_start_date, event_end_date = event_start.isoformat(), event_end.isoformat()
         today = datetime.now(timezone.utc).astimezone(self.tz).date()
         search_start = min(today, event_start) - timedelta(days=21)
         search_end = min(today, event_end)
@@ -263,6 +282,7 @@ class MessageTools:
         named = kind in {"presence", "message_count"}
         params = self._filters("direct" if named else "all", target, start_date, end_date, "either")
         contact = as_target(params["p_identity"]) if named else None
+        start_date, end_date = self._effective_dates(params)
         period = start_date if start_date == end_date else start_date + " through " + end_date
         result = activity_answer(self.rest, "", contact, self.tz,
                                  {"kind": kind, "direction": direction},
@@ -291,9 +311,12 @@ class MessageTools:
         if rows and (None in threads or len(threads)!=1
                      or (anchor.get("chat_guid") and threads!={anchor["chat_guid"]})):
             raise ValueError("Thread page contains mixed or unverified chat IDs")
-        records = self._remember(rows)
+        scoped_rows = [row for row in rows
+                       if self.request_dates.contains_message(row.get("timestamp"), self.tz)]
+        records = self._remember(scoped_rows)
         return {"available": data.get("available") is True, "messages": records,
-                "evidence_limit_reached": len(records) < len(rows),
+                "evidence_limit_reached": len(records) < len(scoped_rows),
+                "outside_request_dates_excluded": len(rows) - len(scoped_rows),
                 "has_older": data.get("has_older") is True, "has_newer": data.get("has_newer") is True,
                 "notice": "Read other pages when an agreement spans several messages. "
                           "Missing stable chat IDs require the Mac metadata backfill."}

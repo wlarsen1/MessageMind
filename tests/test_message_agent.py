@@ -44,10 +44,13 @@ def population(rows, total=None):
 
 
 class MessageAgentTests(unittest.TestCase):
-    def client(self, rest, steps, *, allowed=True):
+    def client(self, rest, steps, *, allowed=True, date_plan=None):
         self.payloads = []
         responses = iter(steps)
         def request_json(url, method, payload, headers):
+            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "request_dates":
+                plan = date_plan or dict(message_dates=None, event_dates=None, clarification="")
+                return {"choices": [{"message": {"role": "assistant", "content": json.dumps(plan)}}]}
             self.payloads.append(payload)
             return {"choices": [{"message": next(responses)}]}
         app = Flask(__name__)
@@ -96,6 +99,54 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(result.json["tool_calls"], 3)
         data = json.loads(self.payloads[-1]["messages"][-1]["content"])
         self.assertIn("Compare Saratoga", data["messages"][0]["link_preview_title"])
+
+    def test_early_november_plan_is_enforced_through_real_answer_route(self):
+        plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",
+                                     phrase="early November 2026"),event_dates=None,clarification="")
+        queried=[]
+        def rest(path, method, params):
+            if path.endswith("directory"):
+                return self.directory()
+            if path.endswith("mm_tool_messages"):
+                queried.append(params)
+                self.assertEqual(params["p_start"],"2026-11-01T06:00:00+00:00")
+                self.assertEqual(params["p_end"],"2026-11-11T07:00:00+00:00")
+                return population([row()])
+            return dict(available=True,messages=[
+                row("link",body="",link_preview_title="Compare Saratoga and SLO"),
+                row("late",timestamp="2026-11-18T20:00:00Z",body="casita")])
+        client=self.client(rest,[
+            call("find_contact",name="Mom"),
+            call("read_messages",**{**READ,"scope":"author","target":"C1",
+                "start_date":"2026-11-18","end_date":"2026-11-22"}),
+            call("search_topic",**{**FILTER,"scope":"author","target":"C1"},query="moving"),
+            call("open_context",source_ids=["M1"]),
+            finish("Your mom asked about Saratoga and SLO.",["M1","M2"]),
+        ],date_plan=plan)
+        response=self.post(client,"What did my mom say about moving in early November 2026?")
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(len(queried),1)
+        self.assertEqual([r["guid"] for r in response.json["sources"]],["message","link"])
+        self.assertEqual(response.json["evidence_coverage"]["last_date"],"2026-11-03")
+        self.assertIn("2026-11-10",response.json["scope_notice"])
+        self.assertEqual(response.json["request_dates"]["message_dates"]["start_date"],"2026-11-01")
+
+    def test_invalid_date_plan_does_not_fall_back_to_unbounded_search(self):
+        client=self.client(lambda *args:self.fail("Invalid plan reached database"),[],
+            date_plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",
+                                             phrase="invented date"),event_dates=None,clarification=""))
+        response=self.post(client,"Show my messages")
+        self.assertEqual(response.status_code,503)
+        self.assertFalse(self.payloads)
+
+    def test_unresolved_dates_ask_before_retrieving_any_messages(self):
+        client=self.client(lambda *args:self.fail("Unresolved dates reached database"),[],
+            date_plan=dict(message_dates=None,event_dates=None,clarification="Which year do you mean?"))
+        response=self.post(client,"What did Mom say that November?")
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json["retrieval_mode"],"date_clarification")
+        self.assertEqual(response.json["sources"],[])
+        self.assertFalse(self.payloads)
 
     def test_missing_context_does_not_invent_locations(self):
         def rest(path, method, params):
@@ -301,6 +352,9 @@ class MessageAgentTests(unittest.TestCase):
         app = Flask(__name__)
         calls = []
         def request_json(url, method, payload, headers):
+            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "request_dates":
+                return {"choices": [{"message": {"role":"assistant", "content":json.dumps(
+                    dict(message_dates=None,event_dates=None,clarification=""))}}]}
             calls.append(payload)
             message = (call("read_messages", **READ) if len(calls)==1
                        else finish("A verified message.", ["M1"]))
