@@ -9,7 +9,8 @@ from zoneinfo import ZoneInfo
 
 from server.message_agent import answer_with_tools
 from server.message_tools import MessageTools
-from server.request_dates import parse_dates, plan_dates, RequestDates, DateWindow
+from server.request_dates import parse_dates, RequestDates, DateWindow
+from server.request_plan import plan_request, SubjectPlan
 from datetime import date
 from server.cloud_server import request_json
 from server.ai_answers import CHAT_MODEL
@@ -25,6 +26,10 @@ def grade(result, expected):
     for field in ('message_dates', 'event_dates'):
         if field in expected and dates.get(field) != expected[field]:
             failures.append(field + ' differs from the expected window')
+    if 'subject_scopes' in expected and [s['scope'] for s in result.get('planned_subjects',[])] != expected['subject_scopes']:
+        failures.append('Incorrect planned conversation scope')
+    if 'subject_directions' in expected and [s['direction'] for s in result.get('planned_subjects',[])] != expected['subject_directions']:
+        failures.append('Incorrect planned message direction')
     sources = result.get('sources', [])
     guids = {row['guid'] for row in sources}
     for guid in expected.get('required_sources', []):
@@ -77,7 +82,7 @@ def check_fixtures(corpus, backend):
                     raise ValueError('Gold citation outside expected dates: ' + guid)
     for case in corpus['date_cases']:
         data = {kind: ({**window, 'phrase': 'fixture'} if window else None)
-                for kind, window in case['expect'].items()}
+                for kind, window in case['expect'].items() if kind in {'message_dates','event_dates'}}
         parse_dates(json.dumps({**data, 'clarification':''}), 'fixture')
     # Verify the adapter's RPC contracts through the production tools, not just
     # the presence of fixture rows. No model response is supplied in this mode.
@@ -105,6 +110,16 @@ def check_fixtures(corpus, backend):
     ids = {tools.evidence[row['ref']]['guid'] for row in recovered['population_context']['messages']}
     if ids != {'mom-late'} or tools.recover_empty_search() is not None:
         raise ValueError('Bounded same-author/day recovery failed')
+    tools = MessageTools(backend.rest,None,ZoneInfo(corpus['timezone']),request_dates=RequestDates(
+        messages=DateWindow(date(2026,11,1),date(2026,11,10))))
+    if not tools.bind_subjects([SubjectPlan('author','Mom','Received')]):
+        raise ValueError('Synthetic author subject did not resolve')
+    result=tools.execute('search_topic',dict(scope='direct',target='C1',start_date=None,
+        end_date=None,direction='either',query='moving'))
+    if {tools.evidence[r['ref']]['guid'] for r in result['messages']} != {'mom-move'}:
+        raise ValueError('Author plan was narrowed to direct messages')
+    if tools.coverage.searches[-1]['scope']!='author':
+        raise ValueError('Plan scope was not enforced')
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
 
 
@@ -117,10 +132,11 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None):
                 continue
             start = monotonic()
             try:
-                result = plan_dates(case['question'],case.get('previous_questions',[]),
+                result = plan_request(case['question'],case.get('previous_questions',[]),
                                     corpus['today'],tz,send,model,key)
-                failures = grade({'request_dates': result.as_dict()},case['expect'])
-                if result.clarification:
+                failures = grade({'request_dates': result.dates.as_dict(),
+                                  'planned_subjects':[s.as_dict() for s in result.subjects]},case['expect'])
+                if result.dates.clarification:
                     failures.append('Unexpected clarification')
             except (ValueError, KeyError, TypeError, RuntimeError):
                 failures = ['Date evaluation could not complete']
@@ -139,7 +155,8 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None):
                     history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']]))
                     detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
                                   request_dates=result.get('request_dates'),
-                                  retrieval_coverage=result.get('retrieval_coverage'))
+                                  retrieval_coverage=result.get('retrieval_coverage'),
+                                  planned_subjects=result.get('planned_subjects'))
                 except (ValueError, KeyError, TypeError, RuntimeError):
                     failures,detail = ['Answer evaluation could not complete'],{}
                 report.append(dict(case=case['id'],turn=index+1,suite='answers',failures=failures,

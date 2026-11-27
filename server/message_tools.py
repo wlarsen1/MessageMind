@@ -39,17 +39,69 @@ class MessageTools:
         self.evidence_chars = 0
         self.query_cache = {}
         self.coverage = SearchCoverage()
+        self.bound_subjects = []
 
     def execute(self, name, arguments):
         validate_arguments(name, arguments)
+        arguments = self._planned_arguments(name,arguments)
         method = getattr(self, name)
         cache_key = json.dumps([name, arguments], sort_keys=True)
         if cache_key not in self.query_cache:
             self.query_cache[cache_key] = method(**arguments)
         return self.query_cache[cache_key]
 
+    def bind_subjects(self, subjects):
+        bindings=[]
+        for subject in subjects:
+            if subject.scope=="group":
+                result=self.find_group(subject.phrase)
+                candidates=[g for g in result["groups"] if g["name"].casefold()==subject.phrase.casefold()]
+                candidates=candidates or result["groups"]
+                if result["ambiguous"] or len(candidates)!=1:
+                    self.clarification_prompt=self.clarification_prompt or "Which saved group do you mean?"
+                    return False
+                target=candidates[0]["target"]
+            else:
+                result=self.find_contact(subject.phrase)
+                if not result["resolved"]:
+                    self.clarification_prompt=result["notice"]
+                    return False
+                target=result["target"]
+            if any(b["target"]==target for b in bindings):
+                raise SearchScopeError("This request gives conflicting scopes for one subject")
+            bindings.append(dict(scope=subject.scope,target=target,direction=subject.direction))
+        self.bound_subjects=bindings
+        return True
+
+    def planned_subjects(self):
+        return [{**binding,"name":(self.groups if binding["scope"]=="group" else self.contacts)
+                 [binding["target"]]["name"]} for binding in self.bound_subjects]
+
+    def _planned_arguments(self,name,arguments):
+        if not self.bound_subjects or name not in {
+                "read_messages","search_topic","count_messages","search_event_plans","message_activity"}:
+            return arguments
+        binding=next((b for b in self.bound_subjects if b["target"]==arguments.get("target")),None)
+        if binding is None and len(self.bound_subjects)==1 and not arguments.get("target"):
+            binding=self.bound_subjects[0]
+        if binding is None:
+            raise SearchScopeError("Use one of the research plan's resolved targets")
+        if name=="message_activity":
+            if binding["scope"]!="direct" or arguments["kind"] not in {"presence","message_count"}:
+                raise SearchScopeError("Use read_messages or count_messages for this planned scope")
+            direction={"either":"total","Sent":"sent","Received":"received"}[binding["direction"]]
+            return {**arguments,"target":binding["target"],"direction":direction}
+        result={**arguments,"scope":binding["scope"],"target":binding["target"]}
+        if "direction" in result:
+            result["direction"]=binding["direction"]
+        return result
+
     def find_contact(self, name):
         resolved, choices = resolve(self.rest, name, self.selected_key)
+        if self.bound_subjects:
+            allowed={self.contacts[b["target"]]["address"] for b in self.bound_subjects if b["scope"]!="group"}
+            if not resolved or (allowed and resolved["address"] not in allowed):
+                raise SearchScopeError("Use the research plan's already resolved subjects")
         self.choices = choices
         self.unresolved = not bool(resolved)
         self.clarification_prompt = ("I couldn't resolve that contact. Which saved contact do you mean?"
@@ -72,6 +124,14 @@ class MessageTools:
                 "notice": "direct means exchanged one-to-one texts; author means their received texts in direct and group chats."}
 
     def find_group(self, name):
+        if self.bound_subjects:
+            matches=[b for b in self.bound_subjects if b["scope"]=="group"
+                     and name.casefold() in self.groups[b["target"]]["name"].casefold()]
+            if not matches:
+                raise SearchScopeError("Use the planned targets; read_thread supplies same-thread context")
+            return {"groups":[dict(target=b["target"],name=self.groups[b["target"]]["name"],
+                                   stable_identity=bool(self.groups[b["target"]].get("chat_guid"))) for b in matches],
+                    "ambiguous":len(matches)>1}
         result = self.rest("rpc/mm_tool_groups", "POST", {"p_name": name})
         if not isinstance(result, dict) or not isinstance(result.get("groups"), list):
             raise TypeError("Invalid group directory response")
@@ -106,6 +166,11 @@ class MessageTools:
                 if ambiguous else "Legacy records without chat IDs identify a stored group label only."}
 
     def _filters(self, scope, target, start_date, end_date, direction):
+        if self.bound_subjects:
+            binding=next((b for b in self.bound_subjects if b["target"]==target),None)
+            if binding is None or scope!=binding["scope"]:
+                raise SearchScopeError("Search scope conflicts with the validated research plan")
+            direction=binding["direction"]
         if self.unresolved:
             raise ValueError("Resolve the requested person or group before retrieving messages")
         if scope == "author" and direction == "Sent":
@@ -142,7 +207,7 @@ class MessageTools:
             raise ValueError("Date range ends before it starts")
         return self.request_dates.constrain_messages(params, self.tz)
 
-    def _remember(self, rows):
+    def _remember(self, rows, *, context=False):
         from server.ai_answers import local_stamp
         output = []
         for row in rows:
@@ -155,7 +220,7 @@ class MessageTools:
             if ref is None:
                 record = {key: row.get(key) for key in (
                     "guid", "timestamp", "direction", "sender", "contact_name", "conversation", "chat_guid", "chat_kind")}
-                record.update(body=str(row.get("body") or "")[:900],
+                record.update(context_only=context,body=str(row.get("body") or "")[:900],
                               link_preview_title=str(row.get("link_preview_title") or "")[:500])
                 size = len(json.dumps(record))
                 if len(self.evidence) >= 36 or self.evidence_chars + size > 32000:
@@ -170,6 +235,8 @@ class MessageTools:
                 self.by_guid[guid] = ref
                 self.evidence_chars += size
             record = self.evidence[ref]
+            if not context:
+                record["context_only"] = False
             if row.get("chat_guid") and not record.get("chat_guid"):
                 record["chat_guid"] = row["chat_guid"]
             preview = str(row.get("link_preview_title") or "")[:500]
@@ -226,6 +293,7 @@ class MessageTools:
 
     def read_messages(self, scope, target, start_date, end_date, direction, query, order, limit, offset):
         params = self._filters(scope, target, start_date, end_date, direction)
+        direction = params["p_direction"]
         params.update(p_query=query, p_order=order, p_limit=limit, p_offset=offset)
         data = self._query(params)
         start_date, end_date = self._effective_dates(params)
@@ -243,6 +311,7 @@ class MessageTools:
 
     def count_messages(self, scope, target, start_date, end_date, direction, query):
         params = self._filters(scope, target, start_date, end_date, direction)
+        direction = params["p_direction"]
         params.update(p_query=query, p_limit=0)
         data = self._query(params)
         start_date, end_date = self._effective_dates(params)
@@ -259,6 +328,7 @@ class MessageTools:
 
     def search_topic(self, scope, target, start_date, end_date, direction, query):
         params = self._filters(scope, target, start_date, end_date, direction)
+        direction = params["p_direction"]
         # Exact lexical retrieval also covers unembedded messages and synced link titles.
         params.update(p_query=query, p_order="relevance", p_limit=12)
         population = self._query(params)
@@ -349,7 +419,7 @@ class MessageTools:
             raise ValueError("Thread page contains mixed or unverified chat IDs")
         scoped_rows = [row for row in rows
                        if self.request_dates.contains_message(row.get("timestamp"), self.tz)]
-        records = self._remember(scoped_rows)
+        records = self._remember(scoped_rows,context=True)
         return {"available": data.get("available") is True, "messages": records,
                 "evidence_limit_reached": len(records) < len(scoped_rows),
                 "outside_request_dates_excluded": len(rows) - len(scoped_rows),
@@ -367,7 +437,7 @@ class MessageTools:
     def restore_history_sources(self, history):
         # Client-supplied answer text and source IDs are never trusted as evidence.
         guids = list(dict.fromkeys(guid for turn in history for guid in turn["source_guids"]))[-6:]
-        if not guids or self.contact_filter:
+        if not guids or self.contact_filter or self.bound_subjects:
             return []
         rows = self.rest("rpc/mm_answer_context", "POST", {"p_guids": guids, "p_radius": 0})
         if not isinstance(rows, list) or any(row.get("guid") not in guids for row in rows):

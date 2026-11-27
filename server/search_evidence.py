@@ -55,6 +55,18 @@ def calculation_text(fact):
     return text + '. This count applies to synchronized data only.'
 
 
-def absence_proven(facts):
-    return bool(facts) and all(f.get('kind')=='population_count' and f.get('total_count')==0
-                               and not f.get('query') for f in facts)
+def absence_proven(facts, request_dates=None, subjects=()):
+    if not facts or any(f.get('kind')!='population_count' or f.get('total_count')!=0
+                        or f.get('query') for f in facts):
+        return False
+    if request_dates is not None:
+        window=request_dates.messages
+        expected=(window.start.isoformat(),window.end.isoformat()) if window else (None,None)
+        if any((f.get('start_date'),f.get('end_date'))!=expected for f in facts):
+            return False
+    if subjects:
+        expected={(s['scope'],s['target'],s['direction']) for s in subjects}
+        proven={(f.get('scope'),f.get('target'),f.get('direction')) for f in facts}
+        if not expected <= proven:
+            return False
+    return True

@@ -1,6 +1,6 @@
 # Retrieval evaluations
 
-This is a versioned synthetic question-and-answer corpus for MessageMind's existing research workflow. It covers eight date interpretations and ten answer turns: inherited/replaced dates, paraphrases, an explicit historical day, duplicate group names, Kate versus Katie, ambiguous Jordyn contacts, a multi-day booking, and unverified locations.
+This is a versioned synthetic question-and-answer corpus for MessageMind's existing research workflow. It covers eight request-plan interpretations and ten answer turns: inherited/replaced dates, paraphrases, an explicit historical day, duplicate group names, Kate versus Katie, ambiguous Jordyn contacts, a multi-day booking, and unverified locations.
 
 ## Free checks in CI
 
@@ -23,7 +23,7 @@ export MESSAGEMIND_EVAL_DATABASE_URL='dbname=messagemind_evaluation'
 python3 -m tests.evaluation.run --check-fixtures
 ```
 
-Configure `OPENAI_API_KEY` privately in your environment. Do not commit or paste it into a report. Date-only evaluations need no database:
+Configure `OPENAI_API_KEY` privately in your environment. Do not commit or paste it into a report. Request-plan evaluations (the `dates` suite, which now checks dates and subject scope) need no database:
 
 ```sh
 python3 -m tests.evaluation.run --suite dates --case inherit --output /tmp/mm-eval-inherit.json
@@ -32,10 +32,16 @@ python3 -m tests.evaluation.run --suite answers --case moving_followups --output
 python3 -m tests.evaluation.run --suite all --output /tmp/mm-eval-all.json
 ```
 
-The default model matches the production research model. `--model` allows an explicit comparison. Each invocation runs cases once, reports requests/tokens, and exits nonzero on failure. Repeat manually to assess consistency; a single pass is not a reliability percentage. Answer cases call `answer_with_tools`, including its actual date planner and final-answer validation, against the real PostgreSQL retrieval functions. No canned model responses are supplied. Follow-ups carry reverified source GUIDs through the same history shape used by the app; a failed turn stops later dependent turns.
+The default model matches the production research model. `--model` allows an explicit comparison. Each invocation runs cases once, reports requests/tokens, and exits nonzero on failure. Repeat manually to assess consistency; a single pass is not a reliability percentage. Answer cases call `answer_with_tools`, including its actual date/subject planner, scoped retrieval and independent final-claim review, against the real PostgreSQL retrieval functions. No canned model responses are supplied. Follow-ups carry reverified source GUIDs through the same history shape used by the app; a failed turn stops later dependent turns.
 
 Grading checks required and forbidden citations, requested windows, allowed stable thread IDs, supported answer details, ambiguity selection and evidence sufficiency. Expected words are grounded details, not exact prose snapshots. Failing results should be inspected rather than loosening the gold expectations to make a model pass. Reports include synthetic answer text and source GUIDs, never the API key or real message data.
 
 ## Coverage limits
 
 The fixture backend supplies a synthetic contact directory and reverified prior messages. It uses real lexical and chronological SQL, but deliberately returns no semantic/embedding candidates. It therefore does not validate embedding recall, production imports, browser authentication or UI rendering. Live account acceptance checks remain separate. Date-only cases use the corpus's fixed local clock; answer cases use explicit historical dates and the production clock. Neither CI fixture validation nor scripted unit tests should be presented as a real-model evaluation run.
+
+## Scope and claim verification
+
+The planner binds verified target handles, author/direct/group scope and direction before retrieval. Author research includes that person's received group messages, rather than only one-to-one chats. Tool arguments cannot narrow an author plan into a direct search or widen a planned target into global retrieval. Context from the same stable thread is marked separately from primary author evidence. Scoped follow-ups replan from user questions and fetch fresh evidence instead of reusing unscoped historical source IDs.
+
+Narrative answers get an independent verification pass that sees the request plan, search coverage, sources and exact facts. It classifies claims by meaning rather than trusting the draft's labels. Claims classified as absence must pass server proof rules for the complete planned population and dates. This adds a bounded model request and some latency; it does not make semantic verification infallible. Fixture/contract tests exercise enforcement deterministically, while actual-model runs and live acceptance checks assess interpretation and review quality.
