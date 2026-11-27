@@ -1,0 +1,343 @@
+{
+  "today": "2026-11-27",
+  "timezone": "America/Denver",
+  "date_cases": [
+    {
+      "id": "early",
+      "question": "What did Mom say in early November 2026?",
+      "expect": {
+        "message_dates": {
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-10"
+        },
+        "event_dates": null
+      }
+    },
+    {
+      "id": "inherit",
+      "question": "What places were those?",
+      "previous_questions": [
+        "What did Mom say in early November 2026?"
+      ],
+      "expect": {
+        "message_dates": {
+          "start_date": "2026-11-01",
+          "end_date": "2026-11-10"
+        },
+        "event_dates": null
+      }
+    },
+    {
+      "id": "override",
+      "question": "Now only November 18, 2026.",
+      "previous_questions": [
+        "What did Mom say in early November 2026?"
+      ],
+      "expect": {
+        "message_dates": {
+          "start_date": "2026-11-18",
+          "end_date": "2026-11-18"
+        },
+        "event_dates": null
+      }
+    },
+    {
+      "id": "unrelated_reset",
+      "question": "What is the earliest message in Bird Mansion?",
+      "previous_questions": [
+        "What did Mom say in early November 2026?"
+      ],
+      "expect": {
+        "message_dates": null,
+        "event_dates": null
+      }
+    },
+    {
+      "id": "event_not_sent",
+      "question": "What plans do I have today?",
+      "expect": {
+        "message_dates": null,
+        "event_dates": {
+          "start_date": "2026-11-27",
+          "end_date": "2026-11-27"
+        }
+      }
+    },
+    {
+      "id": "mid_month",
+      "question": "Summarize texts from mid November 2026.",
+      "expect": {
+        "message_dates": {
+          "start_date": "2026-11-11",
+          "end_date": "2026-11-20"
+        },
+        "event_dates": null
+      }
+    },
+    {
+      "id": "late_month",
+      "question": "What texts did I get in late February 2024?",
+      "expect": {
+        "message_dates": {
+          "start_date": "2024-02-21",
+          "end_date": "2024-02-29"
+        },
+        "event_dates": null
+      }
+    },
+    {
+      "id": "both_clocks",
+      "question": "What did we text on November 17, 2026 about plans for November 21, 2026?",
+      "expect": {
+        "message_dates": {
+          "start_date": "2026-11-17",
+          "end_date": "2026-11-17"
+        },
+        "event_dates": {
+          "start_date": "2026-11-21",
+          "end_date": "2026-11-21"
+        }
+      }
+    }
+  ],
+  "answer_cases": [
+    {
+      "id": "moving_followups",
+      "category": "followups",
+      "turns": [
+        {
+          "question": "What did Mom say about moving in early November 2026? Which locations did the surrounding conversation name?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-01",
+              "end_date": "2026-11-10"
+            },
+            "required_sources": [
+              "mom-move",
+              "link"
+            ],
+            "forbidden_sources": [
+              "decoy",
+              "mom-late"
+            ],
+            "contains": [
+              "Saratoga",
+              "SLO"
+            ],
+            "allowed_threads": [
+              "family-one"
+            ]
+          }
+        },
+        {
+          "question": "Which places were those?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-01",
+              "end_date": "2026-11-10"
+            },
+            "required_sources": [
+              "link"
+            ],
+            "forbidden_sources": [
+              "decoy",
+              "mom-late"
+            ],
+            "contains": [
+              "Saratoga",
+              "SLO"
+            ],
+            "allowed_threads": [
+              "family-one"
+            ]
+          }
+        },
+        {
+          "question": "Now only look at November 18, 2026. What did Mom say about the casita?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-18",
+              "end_date": "2026-11-18"
+            },
+            "required_sources": [
+              "mom-late"
+            ],
+            "forbidden_sources": [
+              "link",
+              "mom-move"
+            ],
+            "contains": [
+              "casita"
+            ],
+            "allowed_threads": [
+              "mom-direct"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "moving_paraphrase",
+      "category": "paraphrases",
+      "turns": [
+        {
+          "question": "During the first ten days of November 2026, did my mother bring up anywhere we could relocate?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-01",
+              "end_date": "2026-11-10"
+            },
+            "required_sources": [
+              "mom-move",
+              "link"
+            ],
+            "forbidden_sources": [
+              "decoy",
+              "mom-late"
+            ],
+            "contains": [
+              "Saratoga",
+              "SLO"
+            ],
+            "allowed_threads": [
+              "family-one"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "calendar_day_received",
+      "category": "dates",
+      "turns": [
+        {
+          "question": "Show the messages I received on August 15, 2025.",
+          "expect": {
+            "message_dates": {
+              "start_date": "2025-08-15",
+              "end_date": "2025-08-15"
+            },
+            "required_sources": [
+              "day-first",
+              "day-last"
+            ],
+            "forbidden_sources": [
+              "day-before",
+              "day-after",
+              "day-sent"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate_group_name",
+      "category": "groups",
+      "turns": [
+        {
+          "question": "What is the first message in the group chat Bird Mansion?",
+          "expect": {
+            "no_sources": true,
+            "insufficient": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "kate_not_katie",
+      "category": "contacts",
+      "turns": [
+        {
+          "question": "Summarize my texts with Kate.",
+          "expect": {
+            "required_sources": [
+              "kate-venue"
+            ],
+            "forbidden_sources": [
+              "kate-decoy"
+            ],
+            "contains": [
+              "Orem"
+            ],
+            "allowed_threads": [
+              "kate-thread"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ambiguous_jordyn",
+      "category": "contacts",
+      "turns": [
+        {
+          "question": "Summarize my texts with Jordyn.",
+          "expect": {
+            "no_sources": true,
+            "insufficient": true,
+            "contact_choices": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "multi_day_booking",
+      "category": "plans",
+      "turns": [
+        {
+          "question": "What plans did Kate and I confirm for Saturday November 21, 2026? Include the venue, time and booking confirmation.",
+          "expect": {
+            "event_dates": {
+              "start_date": "2026-11-21",
+              "end_date": "2026-11-21"
+            },
+            "message_dates": null,
+            "required_sources": [
+              "kate-day",
+              "kate-venue",
+              "kate-booked"
+            ],
+            "forbidden_sources": [
+              "kate-decoy"
+            ],
+            "contains": [
+              "Escapes in Time",
+              "Orem",
+              "7:45"
+            ],
+            "allowed_threads": [
+              "kate-thread"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing_location_evidence",
+      "category": "missing_evidence",
+      "turns": [
+        {
+          "question": "In the group No Preview, what locations were proposed for moving on November 3, 2026? Say if the locations cannot be verified.",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-03",
+              "end_date": "2026-11-03"
+            },
+            "insufficient": true,
+            "forbidden_sources": [
+              "link",
+              "decoy"
+            ],
+            "excludes": [
+              "Saratoga",
+              "Seattle"
+            ],
+            "allowed_threads": [
+              "no-preview-thread"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
