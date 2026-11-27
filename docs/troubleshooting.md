@@ -25,3 +25,10 @@ When a named contact/group search within a bounded date window returns no matche
 
 
 The final research answer does not use free-form model clarification text as an answer fallback. Identity clarification is generated only when the server verifies a missing/ambiguous contact or group; otherwise unsupported output becomes the neutral verification failure. The public `/health` response includes only a valid deployed commit SHA when Render provides `RENDER_GIT_COMMIT`, allowing release verification without exposing configuration or credentials.
+
+
+### Person and conversation scope
+
+General message research now interprets named subjects alongside dates before reading message evidence. The server resolves those references to verified contact or stable group handles, then binds author/direct/group scope and direction. Asking what a person said searches their received messages in both direct and group chats. Asking about exchanges with someone uses one-to-one scope. A retrieval call cannot replace a planned subject or silently narrow an author search into a direct search. Multiple subjects require an explicit planned target per call. Ambiguous identities stop before reading messages.
+
+Scoped follow-ups inherit intent from prior user questions, resolve identities again and fetch fresh scoped evidence; old source IDs are not automatically reused across that boundary. Same-thread neighbors are marked as context. Before a narrative is displayed, an independent model pass checks the actual claims, speakers, requested scope and coverage. The server then verifies proof for absence/count claims; zero evidence from a narrower date slice cannot establish absence for the whole requested period. The response includes `planned_subjects` and `retrieval_coverage` for evaluation. This is model-assisted verification, not a guarantee that every interpretation or semantic judgment is correct.

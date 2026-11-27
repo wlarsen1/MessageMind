@@ -45,13 +45,20 @@ def population(rows, total=None):
 
 
 class MessageAgentTests(unittest.TestCase):
-    def client(self, rest, steps, *, allowed=True, date_plan=None):
+    def client(self, rest, steps, *, allowed=True, date_plan=None, subjects=(), review_result=None):
         self.payloads = []
+        self.review_payloads = []
         responses = iter(steps)
         def request_json(url, method, payload, headers):
-            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "request_dates":
-                plan = date_plan or dict(message_dates=None, event_dates=None, clarification="")
+            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
+                plan = {**(date_plan or dict(message_dates=None, event_dates=None, clarification="")),"subjects":list(subjects)}
                 return {"choices": [{"message": {"role": "assistant", "content": json.dumps(plan)}}]}
+            if "Verify proposed claims" in payload["messages"][0]["content"]:
+                data=json.loads(payload["messages"][-1]["content"])
+                self.review_payloads.append(payload)
+                if not data["target_event_windows"]:
+                    message=review_result or {"role":"assistant","content":data["proposed_answer"]}
+                    return {"choices":[{"message":message}]}
             self.payloads.append(payload)
             return {"choices": [{"message": next(responses)}]}
         app = Flask(__name__)
@@ -148,6 +155,57 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(response.json["retrieval_mode"],"date_clarification")
         self.assertEqual(response.json["sources"],[])
         self.assertFalse(self.payloads)
+
+    def test_planned_author_scope_cannot_be_narrowed_to_direct_or_global(self):
+        plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",
+                                     phrase="early November 2026"),event_dates=None,clarification="")
+        def rest(path,method,params):
+            if path.endswith('directory'):return self.directory()
+            self.assertEqual(params['p_scope'],'author')
+            self.assertEqual(params['p_direction'],'Received')
+            return population([row()])
+        for scope,target in [('direct','C1'),('all','')]:
+            client=self.client(rest,[call('read_messages',**{**READ,'scope':scope,'target':target}),
+                finish('Your mom asked about moving.',['M1'])],date_plan=plan,
+                subjects=[dict(scope='author',phrase='my mom',direction='Received')])
+            result=self.post(client,'What did my mom say about moving in early November 2026?')
+            self.assertEqual(result.status_code,200,result.json)
+            self.assertEqual(result.json['planned_subjects'][0]['scope'],'author')
+            self.assertEqual(result.json['sources'][0]['chat_kind'],'group')
+            self.assertIn('planned_subjects',self.review_payloads[-1]['messages'][-1]['content'])
+
+    def test_independent_review_reclassifies_source_backed_broad_negative(self):
+        client=self.client(lambda *args:population([row()],total=2),[
+            call('read_messages',**READ),
+            finish('Mom never mentioned moving in this period.',['M1'],['F1'])],
+            review_result=finish('Mom never mentioned moving in this period.',['M1'],['F1'],claim_type='absence'))
+        result=self.post(client,'What did Mom say about moving?')
+        self.assertTrue(result.json['insufficient_evidence'])
+        self.assertNotIn('never mentioned',result.json['answer'])
+        self.assertEqual(result.json['sources'],[])
+
+    def test_partial_date_window_cannot_prove_absence_for_the_planned_period(self):
+        plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",
+                                     phrase="early November 2026"),event_dates=None,clarification="")
+        def rest(path,method,params):
+            return self.directory() if path.endswith('directory') else population([])
+        client=self.client(rest,[call('count_messages',**{**FILTER,'scope':'author','target':'C1',
+             'start_date':'2026-11-03','end_date':'2026-11-03'},query=''),
+             finish('Mom never discussed moving in early November.',facts=['F1'],claim_type='absence')],
+             date_plan=plan,subjects=[dict(scope='author',phrase='Mom',direction='Received')])
+        result=self.post(client,'What did Mom say in early November 2026?')
+        self.assertTrue(result.json['insufficient_evidence'])
+        self.assertNotIn('never discussed',result.json['answer'])
+
+    def test_ambiguous_planned_contact_stops_before_investigation(self):
+        def rest(path,method,params):
+            self.assertTrue(path.endswith('directory'))
+            return self.directory('Jordyn',True)
+        client=self.client(rest,[],subjects=[dict(scope='direct',phrase='Jordyn',direction='either')])
+        result=self.post(client,'Summarize my texts with Jordyn.')
+        self.assertEqual(len(result.json['contact_choices']),2)
+        self.assertFalse(self.payloads)
+        self.assertFalse(self.review_payloads)
 
     def test_missing_context_does_not_invent_locations(self):
         def rest(path, method, params):
@@ -428,9 +486,9 @@ class MessageAgentTests(unittest.TestCase):
         app = Flask(__name__)
         calls = []
         def request_json(url, method, payload, headers):
-            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "request_dates":
+            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
                 return {"choices": [{"message": {"role":"assistant", "content":json.dumps(
-                    dict(message_dates=None,event_dates=None,clarification=""))}}]}
+                    dict(message_dates=None,event_dates=None,clarification="",subjects=[]))}}]}
             calls.append(payload)
             message = (call("read_messages", **READ) if len(calls)==1
                        else finish("A verified message.", ["M1"]))

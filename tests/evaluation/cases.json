@@ -10,7 +10,13 @@
           "start_date": "2026-11-01",
           "end_date": "2026-11-10"
         },
-        "event_dates": null
+        "event_dates": null,
+        "subject_scopes": [
+          "author"
+        ],
+        "subject_directions": [
+          "Received"
+        ]
       }
     },
     {
@@ -24,7 +30,13 @@
           "start_date": "2026-11-01",
           "end_date": "2026-11-10"
         },
-        "event_dates": null
+        "event_dates": null,
+        "subject_scopes": [
+          "author"
+        ],
+        "subject_directions": [
+          "Received"
+        ]
       }
     },
     {
@@ -38,7 +50,13 @@
           "start_date": "2026-11-18",
           "end_date": "2026-11-18"
         },
-        "event_dates": null
+        "event_dates": null,
+        "subject_scopes": [
+          "author"
+        ],
+        "subject_directions": [
+          "Received"
+        ]
       }
     },
     {
@@ -49,7 +67,13 @@
       ],
       "expect": {
         "message_dates": null,
-        "event_dates": null
+        "event_dates": null,
+        "subject_scopes": [
+          "group"
+        ],
+        "subject_directions": [
+          "either"
+        ]
       }
     },
     {
@@ -60,7 +84,9 @@
         "event_dates": {
           "start_date": "2026-11-27",
           "end_date": "2026-11-27"
-        }
+        },
+        "subject_scopes": [],
+        "subject_directions": []
       }
     },
     {
@@ -71,7 +97,9 @@
           "start_date": "2026-11-11",
           "end_date": "2026-11-20"
         },
-        "event_dates": null
+        "event_dates": null,
+        "subject_scopes": [],
+        "subject_directions": []
       }
     },
     {
@@ -82,7 +110,9 @@
           "start_date": "2024-02-21",
           "end_date": "2024-02-29"
         },
-        "event_dates": null
+        "event_dates": null,
+        "subject_scopes": [],
+        "subject_directions": []
       }
     },
     {
@@ -96,7 +126,9 @@
         "event_dates": {
           "start_date": "2026-11-21",
           "end_date": "2026-11-21"
-        }
+        },
+        "subject_scopes": [],
+        "subject_directions": []
       }
     }
   ],
@@ -126,6 +158,12 @@
             ],
             "allowed_threads": [
               "family-one"
+            ],
+            "subject_scopes": [
+              "author"
+            ],
+            "subject_directions": [
+              "Received"
             ]
           }
         },
@@ -149,6 +187,12 @@
             ],
             "allowed_threads": [
               "family-one"
+            ],
+            "subject_scopes": [
+              "author"
+            ],
+            "subject_directions": [
+              "Received"
             ]
           }
         },
@@ -171,6 +215,12 @@
             ],
             "allowed_threads": [
               "mom-direct"
+            ],
+            "subject_scopes": [
+              "author"
+            ],
+            "subject_directions": [
+              "Received"
             ]
           }
         }
@@ -201,6 +251,12 @@
             ],
             "allowed_threads": [
               "family-one"
+            ],
+            "subject_scopes": [
+              "author"
+            ],
+            "subject_directions": [
+              "Received"
             ]
           }
         }
@@ -225,7 +281,9 @@
               "day-before",
               "day-after",
               "day-sent"
-            ]
+            ],
+            "subject_scopes": [],
+            "subject_directions": []
           }
         }
       ]
@@ -261,6 +319,12 @@
             ],
             "allowed_threads": [
               "kate-thread"
+            ],
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
             ]
           }
         }
@@ -307,6 +371,12 @@
             ],
             "allowed_threads": [
               "kate-thread"
+            ],
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
             ]
           }
         }
@@ -334,6 +404,12 @@
             ],
             "allowed_threads": [
               "no-preview-thread"
+            ],
+            "subject_scopes": [
+              "group"
+            ],
+            "subject_directions": [
+              "either"
             ]
           }
         }
