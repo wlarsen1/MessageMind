@@ -1,0 +1,13 @@
+-- Run ONLY in a new disposable database; existing messages table makes setup fail.
+\set ON_ERROR_STOP on
+\ir ../sql/message_tools.sql
+insert into public.messages values
+('mom-late','2026-11-18T19:08:00Z','Received','+18015550001','Mom','Mom','The casita is available now.','mom-direct','direct',null),
+('no-preview','2026-11-03T22:20:00Z','Received','+18015550010','Dana','No Preview','Would you move to either of these places?','no-preview-thread','group',null);
+update public.messages set sender='+18015550008',contact_name='Kate'
+ where guid in ('kate-day','kate-yes');
+update public.messages set sender='+18015550009',contact_name='Katie Larsen',conversation='Katie Larsen'
+ where guid='kate-decoy';
+-- Marker prevents the evaluation runner from querying an ordinary project database.
+create table public.mm_evaluation_fixture (version text primary key);
+insert into public.mm_evaluation_fixture values ('synthetic-v1');

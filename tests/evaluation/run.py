@@ -1,0 +1,180 @@
+"""Evaluate real AI decisions against synthetic SQL evidence; never a production DB."""
+import argparse
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+from time import monotonic
+from zoneinfo import ZoneInfo
+
+from server.message_agent import answer_with_tools
+from server.message_tools import MessageTools
+from server.request_dates import parse_dates, plan_dates
+from server.cloud_server import request_json
+from server.ai_answers import CHAT_MODEL
+from tests.evaluation.backend import FixtureBackend
+
+CORPUS = Path(__file__).with_name('cases.json')
+
+
+def grade(result, expected):
+    """Assert observable grounding and scope, not a model's preferred prose style."""
+    failures = []
+    dates = result.get('request_dates', {})
+    for field in ('message_dates', 'event_dates'):
+        if field in expected and dates.get(field) != expected[field]:
+            failures.append(field + ' differs from the expected window')
+    sources = result.get('sources', [])
+    guids = {row['guid'] for row in sources}
+    for guid in expected.get('required_sources', []):
+        if guid not in guids:
+            failures.append('Missing supporting citation: ' + guid)
+    for guid in expected.get('forbidden_sources', []):
+        if guid in guids:
+            failures.append('Unrelated citation: ' + guid)
+    if 'allowed_threads' in expected and any(row.get('chat_guid') not in expected['allowed_threads'] for row in sources):
+        failures.append('Citation from a different conversation thread')
+    if expected.get('no_sources') and (sources or result.get('context_count',0)):
+        failures.append('Retrieved citations before resolving ambiguity')
+    if 'insufficient' in expected and result.get('insufficient_evidence') != expected['insufficient']:
+        failures.append('Incorrect evidence sufficiency')
+    if expected.get('contact_choices') and len(result.get('contact_choices', [])) < 2:
+        failures.append('Missing contact selection')
+    answer = result.get('answer', '').casefold()
+    for text in expected.get('contains', []):
+        if text.casefold() not in answer:
+            failures.append('Missing supported answer detail: ' + text)
+    for text in expected.get('excludes', []):
+        if text.casefold() in answer:
+            failures.append('Unsupported answer detail: ' + text)
+    for insight in result.get('insights', []):
+        if any(ref not in {row['ref'] for row in sources} for ref in insight['source_ids']):
+            failures.append('Answer cites an unavailable source reference')
+    window = expected.get('message_dates')
+    if window:
+        tz = ZoneInfo('America/Denver')
+        for row in sources:
+            day = datetime.fromisoformat(row['timestamp'].replace('Z', '+00:00')).astimezone(tz).date().isoformat()
+            if not window['start_date'] <= day <= window['end_date']:
+                failures.append('Citation outside requested dates: ' + row['guid'])
+    return failures
+
+
+def check_fixtures(corpus, backend):
+    rows = {row['guid']: row for row in backend.messages()}
+    for case in corpus['answer_cases']:
+        for turn in case['turns']:
+            expected = turn['expect']
+            required, forbidden = set(expected.get('required_sources', [])), set(expected.get('forbidden_sources', []))
+            if required & forbidden or not (required | forbidden) <= rows.keys():
+                raise ValueError('Invalid source expectations in ' + case['id'])
+            for guid in required:
+                failure = grade(dict(answer='', sources=[rows[guid]], request_dates={
+                    'message_dates':expected.get('message_dates')}),
+                    {key:expected[key] for key in ('message_dates','allowed_threads') if key in expected})
+                if failure:
+                    raise ValueError('Gold citation outside expected dates: ' + guid)
+    for case in corpus['date_cases']:
+        data = {kind: ({**window, 'phrase': 'fixture'} if window else None)
+                for kind, window in case['expect'].items()}
+        parse_dates(json.dumps({**data, 'clarification':''}), 'fixture')
+    # Verify the adapter's RPC contracts through the production tools, not just
+    # the presence of fixture rows. No model response is supplied in this mode.
+    tools = MessageTools(backend.rest, None, ZoneInfo(corpus['timezone']))
+    kate = tools.find_contact('Kate')
+    page = tools.read_messages('direct',kate['target'],None,None,'either','', 'newest',12,0)
+    if not page['messages'] or any(r['guid']=='kate-decoy' for r in tools.evidence.values()):
+        raise ValueError('Synthetic contact isolation failed')
+    if not tools.find_group('Bird Mansion')['ambiguous']:
+        raise ValueError('Duplicate group ambiguity was not preserved')
+    context = backend.rest('rpc/mm_thread_context','POST',dict(p_anchor_guid='mom-move'))
+    ids = {row['guid'] for row in context['messages']}
+    if 'link' not in ids or 'decoy' in ids:
+        raise ValueError('Synthetic same-thread context failed')
+    restored = backend.rest('rpc/mm_answer_context','POST',dict(p_guids=['mom-late'],p_radius=0))
+    if [row['guid'] for row in restored] != ['mom-late']:
+        raise ValueError('Synthetic history revalidation failed')
+    return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
+
+
+def evaluate(corpus, backend, send, model, key, suite, case_id=None):
+    report = []
+    tz = ZoneInfo(corpus['timezone'])
+    if suite in {'all','dates'}:
+        for case in corpus['date_cases']:
+            if case_id and case_id != case['id']:
+                continue
+            start = monotonic()
+            try:
+                result = plan_dates(case['question'],case.get('previous_questions',[]),
+                                    corpus['today'],tz,send,model,key)
+                failures = grade({'request_dates': result.as_dict()},case['expect'])
+                if result.clarification:
+                    failures.append('Unexpected clarification')
+            except (ValueError, KeyError, TypeError, RuntimeError):
+                failures = ['Date evaluation could not complete']
+            report.append(dict(case=case['id'],suite='dates',failures=failures,seconds=round(monotonic()-start,2)))
+    if suite in {'all','answers'}:
+        for case in corpus['answer_cases']:
+            if case_id and case_id != case['id']:
+                continue
+            history = []
+            for index, turn in enumerate(case['turns']):
+                start = monotonic()
+                try:
+                    result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
+                        lambda _: ([[0.0]],0),key,model)
+                    failures = grade(result,turn['expect'])
+                    history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']]))
+                    detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
+                                  request_dates=result.get('request_dates'))
+                except (ValueError, KeyError, TypeError, RuntimeError):
+                    failures,detail = ['Answer evaluation could not complete'],{}
+                report.append(dict(case=case['id'],turn=index+1,suite='answers',failures=failures,
+                                   seconds=round(monotonic()-start,2),**detail))
+                if failures:
+                    break  # Later follow-ups depend on a successful preceding turn.
+    if not report:
+        raise ValueError('No evaluation cases selected')
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-fixtures', action='store_true',help='Validate gold data without calling OpenAI')
+    parser.add_argument('--suite',choices=['dates','answers','all'],default='all')
+    parser.add_argument('--case',help='Run one case ID to bound API cost')
+    parser.add_argument('--model',default=CHAT_MODEL)
+    parser.add_argument('--output',type=Path)
+    args = parser.parse_args()
+    corpus = json.loads(CORPUS.read_text())
+    database = os.getenv('MESSAGEMIND_EVAL_DATABASE_URL')
+    backend = FixtureBackend(database) if database else None
+    if args.check_fixtures or args.suite in {'answers','all'}:
+        if backend is None:
+            parser.error('Set MESSAGEMIND_EVAL_DATABASE_URL to a disposable synthetic fixture database')
+        date_count,answer_count = check_fixtures(corpus,backend)
+        if args.check_fixtures:
+            print(f'Validated {date_count} date cases and {answer_count} answer turns. No model requests made.')
+            return
+    key = os.getenv('OPENAI_API_KEY')
+    if not key:
+        parser.error('Set OPENAI_API_KEY locally to run the actual model; CI does not need this key')
+    usage = {'requests':0,'tokens':0}
+    def send(*params):
+        result = request_json(*params)
+        usage['requests'] += 1
+        usage['tokens'] += result.get('usage',{}).get('total_tokens',0)
+        return result
+    report = evaluate(corpus,backend,send,args.model,key,args.suite,args.case)
+    output = dict(model=args.model,usage=usage,results=report)
+    if args.output:
+        args.output.write_text(json.dumps(output,indent=2)+'\n')
+    for row in report:
+        print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']))
+    print(f"Model requests: {usage['requests']}; total tokens: {usage['tokens']}")
+    raise SystemExit(1 if any(row['failures'] for row in report) else 0)
+
+
+if __name__ == '__main__':
+    main()

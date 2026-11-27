@@ -53,7 +53,16 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
       - name: Verify message tools against synthetic PostgreSQL conversations
         env:
           PGPASSWORD: synthetic-test-password
-        run: psql -h localhost -U postgres -d message_tools_test -f tests/sql/message_tools.sql
+        run: psql -h localhost -U postgres -d message_tools_test -f tests/evaluation/fixture.sql
+      - name: Validate synthetic question-and-answer evaluation expectations
+        env:
+          PGPASSWORD: synthetic-test-password
+          MESSAGEMIND_EVAL_DATABASE_URL: "host=localhost user=postgres dbname=message_tools_test"
+        run: python3 -m tests.evaluation.run --check-fixtures
