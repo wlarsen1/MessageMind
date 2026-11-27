@@ -15,3 +15,10 @@ Message dates and event dates are separate: “what did Mom say in early Novembe
 ### Repeatable retrieval checks
 
 The [synthetic evaluation corpus](../tests/evaluation/README.md) covers date follow-ups, paraphrases, contact ambiguity, duplicate groups, booking context and missing evidence. CI verifies the real SQL fixtures and grading expectations without API costs. An opt-in runner exercises the actual AI model and records answer/citation failures plus token usage. These are separate checks: passing fixture validation alone does not establish model answer quality.
+
+
+### Empty query matches versus absent messages
+
+The research tools distinguish full-text match counts from unfiltered population counts. A message observation needs source citations. Calculations are rendered from server-owned facts; a keyword-match count cannot be used as proof that nothing was said. An absence claim requires a zero count for the unfiltered synced population, and its scope is stated explicitly. Otherwise the assistant reports that it could not verify an answer.
+
+When a named contact/group search within a bounded date window returns no matches, the server can make one recovery read without keywords, preserving identity, dates and direction and returning at most 12 context messages. Recovery does not mark those messages as matches for the original query. Existing evidence and time/call budgets still apply. The response's `retrieval_coverage` records query presence/length, scope, dates, returned counts and population totals without raw keyword text or contact addresses, so evaluation reports can distinguish a narrow miss from a broader empty population. These records describe retrieval, not a guarantee of semantic completeness.

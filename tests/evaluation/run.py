@@ -9,7 +9,8 @@ from zoneinfo import ZoneInfo
 
 from server.message_agent import answer_with_tools
 from server.message_tools import MessageTools
-from server.request_dates import parse_dates, plan_dates
+from server.request_dates import parse_dates, plan_dates, RequestDates, DateWindow
+from datetime import date
 from server.cloud_server import request_json
 from server.ai_answers import CHAT_MODEL
 from tests.evaluation.backend import FixtureBackend
@@ -94,6 +95,16 @@ def check_fixtures(corpus, backend):
     restored = backend.rest('rpc/mm_answer_context','POST',dict(p_guids=['mom-late'],p_radius=0))
     if [row['guid'] for row in restored] != ['mom-late']:
         raise ValueError('Synthetic history revalidation failed')
+    tools = MessageTools(backend.rest,None,ZoneInfo(corpus['timezone']),request_dates=RequestDates(
+        messages=DateWindow(date(2026,11,18),date(2026,11,18))))
+    mom = tools.find_contact('Mom')
+    miss = tools.search_topic('author',mom['target'],None,None,'either','Mom casita')
+    if miss['messages']:
+        raise ValueError('Over-restricted query should miss this synthetic body')
+    recovered = tools.recover_empty_search()
+    ids = {tools.evidence[row['ref']]['guid'] for row in recovered['population_context']['messages']}
+    if ids != {'mom-late'} or tools.recover_empty_search() is not None:
+        raise ValueError('Bounded same-author/day recovery failed')
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
 
 
@@ -127,7 +138,8 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None):
                     failures = grade(result,turn['expect'])
                     history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']]))
                     detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
-                                  request_dates=result.get('request_dates'))
+                                  request_dates=result.get('request_dates'),
+                                  retrieval_coverage=result.get('retrieval_coverage'))
                 except (ValueError, KeyError, TypeError, RuntimeError):
                     failures,detail = ['Answer evaluation could not complete'],{}
                 report.append(dict(case=case['id'],turn=index+1,suite='answers',failures=failures,

@@ -86,6 +86,30 @@ class RequestDateTests(unittest.TestCase):
         result=parse_dates(json.dumps(dict(message_dates=None,event_dates=None,clarification='Which year?')),'That November?')
         self.assertEqual(result.clarification,'Which year?')
 
+    def test_recovery_is_bounded_named_and_runs_only_once(self):
+        calls=[]
+        def rest(path,method,params):
+            calls.append(params)
+            return population([])
+        tools=self.tools(rest)
+        tools.contacts['C1']=dict(name='Mom',address='phone:18015550001')
+        tools.read_messages(**{**READ,'scope':'author','target':'C1','query':'Mom casita'})
+        self.assertIsNotNone(tools.recover_empty_search())
+        self.assertIsNone(tools.recover_empty_search())
+        self.assertEqual(len(calls),2)
+        self.assertEqual(calls[0]['p_identity'],calls[1]['p_identity'])
+        self.assertEqual(calls[0]['p_start'],calls[1]['p_start'])
+        self.assertEqual(calls[1]['p_limit'],12)
+        other=self.tools(rest,RequestDates())
+        other.read_messages(**{**READ,'query':'casita'})
+        self.assertIsNone(other.recover_empty_search())
+
+    def test_author_scope_rejects_sent_direction_before_reading_database(self):
+        tools=self.tools(lambda *args:self.fail('Impossible author direction reached SQL'))
+        tools.contacts['C1']=dict(name='Mom',address='phone:18015550001')
+        with self.assertRaises(ValueError):
+            tools.read_messages(**{**READ,'scope':'author','target':'C1','direction':'Sent'})
+
     def test_explicit_year_and_followup_phrase_are_preserved(self):
         data=dict(message_dates=dict(start_date='2025-08-15',end_date='2025-08-15',phrase='August 15, 2025'),event_dates=None,clarification='')
         parsed=parse_dates(json.dumps(data),'Who replied that day?', ['Show August 15, 2025'])
