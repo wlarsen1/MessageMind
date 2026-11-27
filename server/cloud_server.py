@@ -100,7 +100,11 @@ def asset(name):
 
 @app.get("/health")
 def health():
-    return jsonify(status="ok")
+    payload = {"status":"ok"}
+    revision = os.getenv("RENDER_GIT_COMMIT", "")
+    if re.fullmatch(r"[a-f0-9]{40}", revision):
+        payload["revision"] = revision
+    return jsonify(payload)
 
 @app.post("/api/login")
 def login():

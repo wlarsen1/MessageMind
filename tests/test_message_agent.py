@@ -343,6 +343,16 @@ class MessageAgentTests(unittest.TestCase):
         self.assertTrue(response.json["insufficient_evidence"])
         self.assertNotIn("Mom said nothing",response.json["answer"])
 
+    def test_free_form_clarification_cannot_smuggle_a_negative_answer(self):
+        message={"role":"assistant","content":json.dumps(dict(insights=[],
+            insufficient_evidence=True,clarification="No messages were found. Should I broaden the dates?"))}
+        client=self.client(lambda *args:population([row()]),[
+            call("read_messages",**READ),message])
+        response=self.post(client,"What did Mom say?")
+        self.assertTrue(response.json["insufficient_evidence"])
+        self.assertNotIn("No messages were found",response.json["answer"])
+        self.assertIn("couldn't verify",response.json["answer"])
+
     def test_keyword_count_is_rendered_as_query_count_not_model_negative(self):
         client=self.client(lambda *args:population([]),[
             call("count_messages",**FILTER,query="Mom casita"),
