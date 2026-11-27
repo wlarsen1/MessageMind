@@ -146,10 +146,11 @@ def _finish(message, tools, calls, rounds):
             cited.update(refs)
     sources = [row for ref, row in tools.evidence.items() if ref in cited]
     insufficient = output.get("insufficient_evidence") is True or not insights
-    clarification = output.get("clarification")
     if not insights:
-        answer = (clarification.strip()[:500] if not output["insights"] and isinstance(clarification, str) and clarification.strip().endswith("?")
-                  else "I couldn't verify an answer from the synced messages I could retrieve.")
+        # Free-form clarification text can contain an unsupported answer followed
+        # by a question. Only server-verified identity ambiguity may supply it.
+        answer = (tools.clarification_prompt
+                  or "I couldn't verify an answer from the synced messages I could retrieve.")
     else:
         answer = "\n".join(item["text"] for item in insights)
     dates = sorted(datetime.fromisoformat(str(row["timestamp"]).replace("Z", "+00:00"))

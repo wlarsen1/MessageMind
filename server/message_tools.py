@@ -28,6 +28,7 @@ class MessageTools:
         self.by_guid = {}
         self.choices = []
         self.unresolved = False
+        self.clarification_prompt = None
         self.notices = []
         self.event_windows = ([self.request_dates.events.as_dict()]
                               if self.request_dates.events else [])
@@ -51,6 +52,8 @@ class MessageTools:
         resolved, choices = resolve(self.rest, name, self.selected_key)
         self.choices = choices
         self.unresolved = not bool(resolved)
+        self.clarification_prompt = ("I couldn't resolve that contact. Which saved contact do you mean?"
+                                     if not resolved else None)
         if not resolved:
             return {"resolved": False, "choices": choices,
                     "notice": choice_prompt(name, choices) if choices else
@@ -89,6 +92,9 @@ class MessageTools:
         exact_names = [row for row in rows if str(row.get("name", "")).casefold() == name.casefold()]
         names = [str(row.get("name", "")).casefold() for row in rows]
         ambiguous = len(exact_names) > 1 or result.get("truncated") is True
+        self.clarification_prompt = ("I found multiple group threads with that name. Which group do you mean?"
+                                     if ambiguous else ("I couldn’t resolve that group. Which saved group do you mean?"
+                                                        if not rows else None))
         for row in rows[:20]:
             handle = "G" + str(len(self.groups) + 1)
             self.groups[handle] = dict(row, ambiguous=ambiguous or names.count(str(row["name"]).casefold())>1)
