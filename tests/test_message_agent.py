@@ -23,9 +23,10 @@ def call(tool_name, **arguments):
     ]}
 
 
-def finish(text, refs=(), facts=(), insufficient=False):
+def finish(text, refs=(), facts=(), insufficient=False, claim_type=None):
     return {"role": "assistant", "content": json.dumps({
-        "insights": [{"text": text, "source_ids": list(refs), "fact_ids": list(facts)}],
+        "insights": [{"claim_type":claim_type or ("message" if refs else "calculation"),
+                      "text": text, "source_ids": list(refs), "fact_ids": list(facts)}],
         "insufficient_evidence": insufficient, "clarification": "",
     })}
 
@@ -303,6 +304,71 @@ class MessageAgentTests(unittest.TestCase):
         result = self.post(client, "Show a message")
         self.assertEqual(result.status_code, 200, result.json)
         self.assertEqual(result.json["tool_calls"], 2)
+
+    def test_empty_keyword_followup_recovers_with_same_author_and_dates(self):
+        plan=dict(message_dates=dict(start_date="2026-11-18",end_date="2026-11-18",
+                                     phrase="November 18, 2026"),event_dates=None,clarification="")
+        requests=[]
+        def rest(path,method,params):
+            if path.endswith("directory"):
+                return self.directory()
+            requests.append(params)
+            self.assertEqual(params["p_scope"],"author")
+            self.assertEqual(params["p_identity"],"phone:18015550001")
+            self.assertEqual(params["p_start"],"2026-11-18T07:00:00+00:00")
+            self.assertEqual(params["p_end"],"2026-11-19T07:00:00+00:00")
+            return population([]) if params["p_query"] else population([
+                row("casita",timestamp="2026-11-18T19:08:00Z",body="The casita is available now.")])
+        client=self.client(rest,[
+            call("find_contact",name="Mom"),
+            call("read_messages",**{**READ,"scope":"author","target":"C1","query":"Mom casita"}),
+            finish("Mom did not say anything about the casita.",facts=["F1"],claim_type="absence"),
+            finish("Your mom said the casita is available.",["M1"]),
+        ],date_plan=plan)
+        response=self.post(client,"Now only November 18, 2026. What did Mom say about the casita?")
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual([r["guid"] for r in response.json["sources"]],["casita"])
+        self.assertEqual([r["p_query"] for r in requests],["Mom casita",""])
+        self.assertEqual([r["query_present"] for r in response.json["retrieval_coverage"]],[True,False])
+        self.assertEqual(response.json["tool_calls"],3)
+
+    def test_keyword_count_cannot_prove_absence_or_escape_through_clarification(self):
+        message=finish("Mom said nothing.",facts=["F1"],claim_type="absence")
+        content=json.loads(message["content"])
+        content["clarification"]="Mom said nothing."
+        message["content"]=json.dumps(content)
+        client=self.client(lambda *args:population([]),[
+            call("count_messages",**FILTER,query="Mom casita"),message])
+        response=self.post(client,"What did Mom say?")
+        self.assertTrue(response.json["insufficient_evidence"])
+        self.assertNotIn("Mom said nothing",response.json["answer"])
+
+    def test_keyword_count_is_rendered_as_query_count_not_model_negative(self):
+        client=self.client(lambda *args:population([]),[
+            call("count_messages",**FILTER,query="Mom casita"),
+            finish("Mom did not mention the casita.",facts=["F1"],claim_type="calculation")])
+        response=self.post(client,"Please calculate my overall texting volume.")
+        self.assertIn("matching the full-text query",response.json["answer"])
+        self.assertNotIn("did not mention",response.json["answer"])
+        self.assertFalse(response.json["insufficient_evidence"])
+
+    def test_true_empty_population_can_support_a_scoped_zero(self):
+        client=self.client(lambda *args:population([]),[
+            call("count_messages",**FILTER,query=""),
+            finish("You have never texted anyone.",facts=["F1"],claim_type="absence")])
+        response=self.post(client,"Please calculate my overall texting volume.")
+        self.assertIn("Found 0 synced messages",response.json["answer"])
+        self.assertNotIn("never texted",response.json["answer"])
+        self.assertFalse(response.json["insufficient_evidence"])
+
+    def test_nonempty_population_and_uncited_message_claims_cannot_prove_absence(self):
+        for claim_type in ("absence","message"):
+            client=self.client(lambda *args:dict(messages=[],total_count=10,sent=4,received=6),[
+                call("count_messages",**FILTER,query=""),
+                finish("Nothing was said about the topic.",facts=["F1"],claim_type=claim_type)])
+            response=self.post(client,"What was discussed?")
+            self.assertTrue(response.json["insufficient_evidence"])
+            self.assertNotIn("Nothing was said",response.json["answer"])
 
     def test_exact_count_can_be_answered_without_sending_message_bodies(self):
         client = self.client(lambda *args: dict(messages=[], total_count=10, sent=4, received=6), [

@@ -10,7 +10,7 @@ The SQL job creates a fresh database using `fixture.sql`, including the real mes
 python3 -m tests.evaluation.run --check-fixtures
 ```
 
-This validates expected source IDs, local date windows and fixture integrity. Ordinary unit tests also verify that the grader rejects wrong dates, wrong threads, invented references, unsupported locations and premature retrieval before contact selection. These checks do **not** measure an AI model's interpretation or answer quality.
+This validates expected source IDs, local date windows and fixture integrity. Ordinary unit tests also verify that the grader rejects wrong dates, wrong threads, invented references, unsupported locations and premature retrieval before contact selection. SQL fixture validation also reproduces an over-restricted “Mom casita” miss and verifies that bounded same-author/day recovery retrieves the expected message once. These checks do **not** measure an AI model's interpretation or answer quality.
 
 ## Actual-model evaluations (opt-in, billed API requests)
 

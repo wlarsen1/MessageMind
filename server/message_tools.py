@@ -9,6 +9,7 @@ from server.hybrid_retrieval import query_candidates
 
 from server.message_tool_schema import validate_arguments
 from server.request_dates import RequestDates
+from server.search_evidence import SearchCoverage, SearchScopeError
 
 
 class MessageTools:
@@ -36,6 +37,7 @@ class MessageTools:
         self.facts = []
         self.evidence_chars = 0
         self.query_cache = {}
+        self.coverage = SearchCoverage()
 
     def execute(self, name, arguments):
         validate_arguments(name, arguments)
@@ -100,6 +102,8 @@ class MessageTools:
     def _filters(self, scope, target, start_date, end_date, direction):
         if self.unresolved:
             raise ValueError("Resolve the requested person or group before retrieving messages")
+        if scope == "author" and direction == "Sent":
+            raise SearchScopeError("Author scope reads the contact’s received messages. Use Received/either, or use direct for your sent texts.")
         params = {"p_scope": scope, "p_direction": direction}
         if scope in {"direct", "author"}:
             contact = self.contacts.get(target)
@@ -195,13 +199,34 @@ class MessageTools:
                 - timedelta(days=1)).isoformat() if params.get("p_end") else None)
         return start, end
 
+    def _fact_scope(self, scope, target, query):
+        if scope in {"direct","author"}:
+            subject = ("with " if scope=="direct" else "from ") + self.contacts[target]["name"]
+        elif scope=="group":
+            subject = "in " + str(self.groups[target]["name"])
+        else:
+            subject = "across all conversations"
+        return dict(kind="query_count" if query.strip() else "population_count",subject=subject)
+
+    def recover_empty_search(self):
+        filters = self.coverage.take_recovery()
+        if filters is None:
+            return None
+        result = self.read_messages(**filters,query="",order="newest",limit=12,offset=0)
+        return {"population_context":result,
+                "notice":"Recovery removed keywords only, preserving the original identity, dates and direction. "
+                         "These are population-context messages, not verified matches for the original query. "
+                         "Inspect their content before answering; an empty relevance search does not establish absence."}
+
     def read_messages(self, scope, target, start_date, end_date, direction, query, order, limit, offset):
         params = self._filters(scope, target, start_date, end_date, direction)
         params.update(p_query=query, p_order=order, p_limit=limit, p_offset=offset)
         data = self._query(params)
         start_date, end_date = self._effective_dates(params)
         records = self._remember(data["messages"])
-        fact = {"scope": scope, "target": target, "start_date": start_date, "end_date": end_date,
+        self.coverage.record("read",scope,target,start_date,end_date,direction,query,
+                             data["total_count"],len(records),offset=offset,recover=True)
+        fact = {**self._fact_scope(scope,target,query), "scope": scope, "target": target, "start_date": start_date, "end_date": end_date,
                 "direction": direction, "query": query, "total_count": data["total_count"],
                 "order": order, "offset": offset, "shown": len(records)}
         fact["fact_id"] = "F" + str(len(self.facts) + 1)
@@ -218,7 +243,8 @@ class MessageTools:
         if (type(data.get("sent")) is not int or type(data.get("received")) is not int
                 or data["sent"] + data["received"] != data["total_count"]):
             raise ValueError("Inconsistent population counts")
-        fact = dict(scope=scope, target=target, start_date=start_date, end_date=end_date,
+        self.coverage.record("count",scope,target,start_date,end_date,direction,query,data["total_count"],0)
+        fact = dict(**self._fact_scope(scope,target,query),scope=scope, target=target, start_date=start_date, end_date=end_date,
                     direction=direction, query=query, total_count=data["total_count"],
                     sent=data["sent"], received=data["received"])
         fact["fact_id"] = "F" + str(len(self.facts) + 1)
@@ -229,7 +255,8 @@ class MessageTools:
         params = self._filters(scope, target, start_date, end_date, direction)
         # Exact lexical retrieval also covers unembedded messages and synced link titles.
         params.update(p_query=query, p_order="relevance", p_limit=12)
-        lexical = self._query(params)["messages"]
+        population = self._query(params)
+        lexical = population["messages"]
         semantic = []
         if scope in {"all", "direct"}:
             vectors, _ = self.embedding_request([query])
@@ -241,6 +268,9 @@ class MessageTools:
                 semantic, _, _ = query_candidates(self.rest, vectors[0], query, "", period)
             semantic = [row for row in semantic if direction == "either" or row.get("direction") == direction]
         records = self._remember(lexical + semantic)
+        start_date,end_date = self._effective_dates(params)
+        self.coverage.record("topic",scope,target,start_date,end_date,direction,query,
+                             population["total_count"],len(records),recover=True)
         return {"messages": list({row["ref"]: row for row in records}.values()),
                 "complete": False, "notice": "Relevance sample. Never use this result to claim no messages exist or to calculate an exact first, last or count."}
 
@@ -288,7 +318,7 @@ class MessageTools:
                                  {"kind": kind, "direction": direction},
                                  date_range=(params["p_start"], params["p_end"], period))
         records = self._remember(result["sources"])
-        fact = {"fact_id": "F" + str(len(self.facts) + 1),
+        fact = {"kind":"activity", "fact_id": "F" + str(len(self.facts) + 1),
                 "calculation": result["answer"], "start_date": start_date,
                 "end_date": end_date, "activity": result.get("activity")}
         self.facts.append(fact)

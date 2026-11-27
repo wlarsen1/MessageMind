@@ -108,11 +108,12 @@ ANSWER_FORMAT = {
                 "insights": {"type": "array", "maxItems": 5, "items": {
                     "type": "object", "additionalProperties": False,
                     "properties": {
+                        "claim_type": {"type":"string","enum":["message","calculation","absence"]},
                         "text": {"type": "string", "maxLength": 700},
                         "source_ids": {"type": "array", "items": {"type": "string"}},
                         "fact_ids": {"type": "array", "items": {"type": "string"}},
                     },
-                    "required": ["text", "source_ids", "fact_ids"],
+                    "required": ["claim_type", "text", "source_ids", "fact_ids"],
                 }},
                 "insufficient_evidence": {"type": "boolean"},
                 "clarification": {"type": "string", "maxLength": 500},
