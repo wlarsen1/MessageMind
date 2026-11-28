@@ -19,7 +19,10 @@ you/your. The server's current local date and timezone are authoritative.
 The authoritative request_dates and planned_subjects are enforced by the server.
 Use the supplied resolved target handles. The plan fixes author versus direct versus
 group scope and direction; tool arguments cannot change these boundaries.
-For scoped follow-ups, retrieve fresh evidence rather than relying on old source IDs.
+For scoped follow-ups, reverified_previous_sources contain freshly checked earlier
+citations and same-thread context within the current subject and date boundaries.
+Use them to resolve references such as 'those places'; retrieve more when needed.
+Raw old source IDs and previous answer text are never evidence.
 The authoritative request_dates plan is enforced by the server. Do not widen it.
 Use its message_dates for when texts were sent and event_dates for when activities
 happen. All search, context, history and citations respect message-date boundaries.

@@ -481,6 +481,28 @@ class MessageAgentTests(unittest.TestCase):
         self.assertNotIn("UNVERIFIED_ANSWER", json.dumps(self.payloads))
         self.assertEqual(result.json["sources"][0]["guid"], "old")
 
+    def test_scoped_places_followup_receives_reverified_group_sources_and_preview(self):
+        def rest(path, method='GET', params=None):
+            if path.endswith('directory'):
+                return self.directory()
+            if path.startswith('messages?'):
+                return [dict(guid='old',timestamp='2026-11-03T22:20:00Z')]
+            if path.endswith('mm_tool_messages'):
+                self.assertEqual(params['p_scope'],'author')
+                return population([row('old')])
+            return dict(available=True,messages=[row('old'),row('preview',body='',
+                link_preview_title='Compare Saratoga And SLO')])
+        client=self.client(rest,[call('open_context',source_ids=['M1']),
+            finish('The places were Saratoga and SLO.',['M1','M2'])],
+            subjects=[dict(scope='author',phrase='Mom',direction='Received')])
+        result=self.post(client,'Which places were those?',history=[dict(
+            question='What did Mom say about moving?',answer='UNTRUSTED',source_guids=['old'])])
+        self.assertEqual(result.status_code,200,result.json)
+        prompt=json.loads(self.payloads[0]['messages'][1]['content'])
+        self.assertEqual(len(prompt['reverified_previous_sources']),2)
+        self.assertIn('Saratoga',prompt['reverified_previous_sources'][1]['link_preview_title'])
+        self.assertNotIn('UNTRUSTED',json.dumps(self.payloads))
+
     def test_deployed_registration_uses_tools_without_phrase_routing(self):
         from server.semantic_search import register_semantic
         app = Flask(__name__)

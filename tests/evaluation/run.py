@@ -118,6 +118,10 @@ def check_fixtures(corpus, backend):
         end_date=None,direction='either',query='moving'))
     if {tools.evidence[r['ref']]['guid'] for r in result['messages']} != {'mom-move'}:
         raise ValueError('Author plan was narrowed to direct messages')
+    restored=tools.restore_history_sources([dict(source_guids=['mom-move','decoy','mom-late'])])
+    ids={tools.evidence[r['ref']]['guid'] for r in restored}
+    if not {'mom-move','link'} <= ids or ids & {'decoy','mom-late'}:
+        raise ValueError('Scoped follow-up citations lost context or crossed identity/date boundaries')
     if tools.coverage.searches[-1]['scope']!='author':
         raise ValueError('Plan scope was not enforced')
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+from urllib.parse import parse_qs
 
 RPCS = {'mm_tool_messages', 'mm_tool_groups', 'mm_thread_context'}
 
@@ -42,6 +43,16 @@ class FixtureBackend:
 
     def rest(self, path, method='POST', data=None):
         data = data or {}
+        if path.startswith('messages?') and method == 'GET':
+            filters = parse_qs(path.split('?',1)[1])
+            if (set(filters) != {'select','guid','limit'} or filters['select'] != ['guid,timestamp']
+                    or not filters['guid'][0].startswith('in.(') or not filters['guid'][0].endswith(')')):
+                raise ValueError('Unsupported evaluation metadata query')
+            guids = json.loads('[' + filters['guid'][0][4:-1] + ']')
+            if not 1 <= len(guids) <= 6 or filters['limit'] != [str(len(guids))]:
+                raise ValueError('Invalid evaluation citation hints')
+            return self.query("select coalesce(jsonb_agg(jsonb_build_object('guid',guid,'timestamp',timestamp)),'[]') "
+                              'from public.messages where guid=any(' + literal(guids) + ')')
         if method != 'POST':
             raise ValueError('Evaluation backend supports read-only RPCs only')
         if path == 'rpc/mm_contact_directory':

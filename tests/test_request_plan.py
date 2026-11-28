@@ -31,16 +31,66 @@ class RequestPlanTests(unittest.TestCase):
         from tests.test_message_agent import MessageAgentTests
         return MessageTools(lambda *args:MessageAgentTests().directory('Mom'),None,ZoneInfo('UTC'))
 
-    def test_author_plan_rejects_foreign_target_and_does_not_reuse_old_sources(self):
+    def test_author_plan_rejects_foreign_target(self):
         tools=self.tools()
         self.assertTrue(tools.bind_subjects([SubjectPlan('author','Mom','Received')]))
         tools.rest=lambda *args:self.fail('Unscoped history or foreign contact reached database')
-        self.assertEqual(tools.restore_history_sources([dict(source_guids=['foreign'])]),[])
         with self.assertRaises(SearchScopeError):
             tools.execute('read_messages',dict(scope='direct',target='C2',start_date=None,end_date=None,
                 direction='either',query='',order='newest',limit=12,offset=0))
         with self.assertRaises(SearchScopeError):
             tools._filters('direct','C1',None,None,'either')
+
+    def test_prior_hints_are_reverified_under_author_scope_with_context_separate(self):
+        tools=self.tools()
+        tools.bind_subjects([SubjectPlan('author','Mom','Received')])
+        requests=[]
+        def rest(path, method='GET', params=None):
+            requests.append((path,params))
+            if path.startswith('messages?'):
+                return [dict(guid='moving',timestamp='2026-11-03T22:20:00Z'),
+                        dict(guid='foreign',timestamp='2026-11-04T22:20:00Z')]
+            if path.endswith('mm_tool_messages'):
+                self.assertEqual(params['p_scope'],'author')
+                self.assertEqual(params['p_identity'],'phone:18015550001')
+                self.assertEqual(params['p_direction'],'Received')
+                return population([row('moving')]) if '11-03' in params['p_start'] else population([])
+            self.assertEqual(path,'rpc/mm_thread_context')
+            self.assertEqual(params['p_anchor_guid'],'moving')
+            return dict(available=True,messages=[row('moving'),row('preview',sender='+18015550002',
+                contact_name='Dad',body='',link_preview_title='Compare Saratoga And SLO')])
+        tools.rest=rest
+        sources=tools.restore_history_sources([dict(source_guids=['moving','foreign'])])
+        self.assertEqual([r['ref'] for r in sources],['M1','M2'])
+        self.assertFalse(sources[0]['context_only'])
+        self.assertTrue(sources[1]['context_only'])
+        self.assertEqual(sources[1]['speaker'],'Dad')
+        self.assertNotIn('foreign',tools.by_guid)
+
+    def test_date_override_excludes_old_citations_before_reading_contents(self):
+        from server.request_dates import RequestDates,DateWindow
+        from datetime import date
+        tools=self.tools()
+        tools.request_dates=RequestDates(messages=DateWindow(date(2026,11,18),date(2026,11,18)))
+        tools.bind_subjects([SubjectPlan('author','Mom','Received')])
+        def rest(path, method='GET', params=None):
+            self.assertTrue(path.startswith('messages?'))
+            return [dict(guid='old',timestamp='2026-11-03T22:20:00Z')]
+        tools.rest=rest
+        self.assertEqual(tools.restore_history_sources([dict(source_guids=['old'])]),[])
+        self.assertFalse(tools.evidence)
+
+    def test_same_named_group_hint_cannot_supply_a_foreign_stable_thread(self):
+        tools=MessageTools(lambda *args:dict(groups=[dict(name='Bird Mansion',chat_guid='bird-one',
+            first_at='2026-01-01',last_at='2026-11-01',message_count=1)]),None,ZoneInfo('UTC'))
+        tools.bind_subjects([SubjectPlan('group','Bird Mansion','either')])
+        def rest(path, method='GET', params=None):
+            if path.startswith('messages?'):
+                return [dict(guid='other-bird',timestamp='2026-11-03T22:20:00Z')]
+            self.assertEqual(params['p_chat_guid'],'bird-one')
+            return population([])
+        tools.rest=rest
+        self.assertEqual(tools.restore_history_sources([dict(source_guids=['other-bird'])]),[])
 
     def test_direct_plan_keeps_both_directions_and_skips_semantic_global_scope(self):
         tools=self.tools()

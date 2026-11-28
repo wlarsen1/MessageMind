@@ -437,8 +437,11 @@ class MessageTools:
     def restore_history_sources(self, history):
         # Client-supplied answer text and source IDs are never trusted as evidence.
         guids = list(dict.fromkeys(guid for turn in history for guid in turn["source_guids"]))[-6:]
-        if not guids or self.contact_filter or self.bound_subjects:
+        if not guids or self.contact_filter:
             return []
+        if self.bound_subjects:
+            from server.history_evidence import restore_scoped_sources
+            return restore_scoped_sources(self, guids)
         rows = self.rest("rpc/mm_answer_context", "POST", {"p_guids": guids, "p_radius": 0})
         if not isinstance(rows, list) or any(row.get("guid") not in guids for row in rows):
             raise ValueError("Invalid prior source response")
