@@ -260,6 +260,10 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                     sources=[],contact_choices=tools.choices,insufficient_evidence=True,
                     retrieval_mode="contact_resolution",context_count=0)
     prior = tools.restore_history_sources(history)
+    if history:
+        hints=set(guid for turn in history for guid in turn['source_guids'])
+        verified=sum(row['guid'] in hints for row in tools.evidence.values())
+        tools.notices.append(f"Earlier citations reverified: {verified} of {min(len(hints),6)}.")
     messages = [
         {"role": "system", "content": INSTRUCTIONS},
         {"role": "user", "content": json.dumps({

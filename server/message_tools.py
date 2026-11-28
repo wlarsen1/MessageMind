@@ -71,6 +71,11 @@ class MessageTools:
                 raise SearchScopeError("This request gives conflicting scopes for one subject")
             bindings.append(dict(scope=subject.scope,target=target,direction=subject.direction))
         self.bound_subjects=bindings
+        for subject in self.planned_subjects():
+            scope={'author':'Messages written by', 'direct':'One-to-one messages with',
+                   'group':'Messages in group'}[subject['scope']]
+            suffix=' (including group chats)' if subject['scope']=='author' else ''
+            self.notices.append(f"{scope} {subject['name']}{suffix}.")
         return True
 
     def planned_subjects(self):
