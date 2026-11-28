@@ -30,6 +30,11 @@ def validated_history(value):
             raise ValueError("Invalid previous source references")
         turns.append({"question": question.strip(), "answer": answer,
                       "source_guids": list(dict.fromkeys(refs))})
+        state=item.get('request_state')
+        if state is not None:
+            if not isinstance(state,str) or not 1<=len(state)<=4096:
+                raise ValueError('Invalid conversation context')
+            turns[-1]['request_state']=state
     return turns
 
 def resolve_followup_date(question, history, tz):
