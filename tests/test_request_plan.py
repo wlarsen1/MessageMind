@@ -9,14 +9,15 @@ from server.search_evidence import SearchScopeError
 from tests.test_message_agent import row, population
 
 
-def plan(subjects):
-    return json.dumps(dict(message_dates=None,event_dates=None,clarification='',subjects=subjects))
+def plan(subjects,action='replace',change='Mom'):
+    return json.dumps(dict(message_dates=None,event_dates=None,clarification='',subjects=subjects,
+                           subject_action=action,subject_change=change))
 
 
 class RequestPlanTests(unittest.TestCase):
     def test_inherited_reference_and_invalid_subjects(self):
         value=dict(scope='author',phrase='Mom',direction='Received')
-        parsed=parse_plan(plan([value]),'Which places?', ['What did Mom mention?'])
+        parsed=parse_plan(plan([value],change='places'),'Which places?', ['What did Mom mention?'])
         self.assertEqual(parsed.subjects,(SubjectPlan('author','Mom','Received'),))
         for subject in ({**value,'phrase':'Someone Else'},{**value,'direction':'Sent'}):
             with self.assertRaises(ValueError):parse_plan(plan([subject]),'What did Mom say?')

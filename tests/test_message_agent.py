@@ -45,13 +45,17 @@ def population(rows, total=None):
 
 
 class MessageAgentTests(unittest.TestCase):
-    def client(self, rest, steps, *, allowed=True, date_plan=None, subjects=(), review_result=None):
+    def client(self, rest, steps, *, allowed=True, date_plan=None, subjects=(), review_result=None,
+               subject_action=None,subject_change=None):
         self.payloads = []
         self.review_payloads = []
         responses = iter(steps)
         def request_json(url, method, payload, headers):
             if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
-                plan = {**(date_plan or dict(message_dates=None, event_dates=None, clarification="")),"subjects":list(subjects)}
+                plan = {**(date_plan or dict(message_dates=None, event_dates=None, clarification="")),"subjects":list(subjects),
+                        "subject_action":subject_action or ("replace" if subjects else "clear"),
+                        "subject_change":subject_change if subject_change is not None else
+                            json.loads(payload["messages"][-1]["content"])["question"][:100]}
                 return {"choices": [{"message": {"role": "assistant", "content": json.dumps(plan)}}]}
             if "Verify proposed claims" in payload["messages"][0]["content"]:
                 data=json.loads(payload["messages"][-1]["content"])
@@ -503,6 +507,53 @@ class MessageAgentTests(unittest.TestCase):
         self.assertIn('Saratoga',prompt['reverified_previous_sources'][1]['link_preview_title'])
         self.assertNotIn('UNTRUSTED',json.dumps(self.payloads))
 
+    def test_signed_author_plan_survives_short_followup_and_date_override_through_route(self):
+        baseline='What did my mom say about moving in early November 2026?'
+        dates=dict(message_dates=dict(start_date='2026-11-01',end_date='2026-11-10',
+            phrase='early November 2026'),event_dates=None,clarification='')
+        def rest(path,method='GET',params=None):
+            if path.endswith('directory'):return self.directory()
+            if path.startswith('messages?'):return [dict(guid='moving',timestamp='2026-11-03T22:20:00Z')]
+            if path.endswith('mm_tool_messages'):
+                self.assertEqual(params['p_scope'],'author')
+                self.assertEqual(params['p_direction'],'Received')
+                if params['p_start'].startswith('2026-11-18'):
+                    return population([row('casita',timestamp='2026-11-18T19:08:00Z',body='The casita is available.')])
+                return population([row('moving')])
+            return dict(available=True,messages=[row('moving'),row('link',body='',
+                        link_preview_title='Compare Saratoga And SLO')])
+        client=self.client(rest,[call('read_messages',**READ),call('open_context',source_ids=['M1']),
+            finish('Mom discussed Saratoga and SLO.',['M1','M2'])],date_plan=dates,
+            subjects=[dict(scope='author',phrase='my mom',direction='Received')])
+        first=self.post(client,baseline).json
+        history=[dict(question=baseline,answer=first['answer'],source_guids=['moving','link'],
+                      request_state=first['request_state'])]
+        client=self.client(rest,[call('open_context',source_ids=['M1']),
+            finish('The places were Saratoga and SLO.',['M1','M2'])],date_plan=dates,
+            subjects=[dict(scope='direct',phrase='my mom',direction='either')],
+            subject_action='inherit',subject_change='')
+        response=self.post(client,'Which places were those?',history=history)
+        self.assertEqual(response.status_code,200,response.json)
+        second=response.json
+        self.assertEqual(second['planned_subjects'][0]['scope'],'author')
+        self.assertIn('Saratoga',second['answer'])
+        history.append(dict(question='Which places were those?',answer=second['answer'],
+                            source_guids=['moving','link'],request_state=second['request_state']))
+        dates['message_dates']=dict(start_date='2026-11-18',end_date='2026-11-18',phrase='November 18, 2026')
+        client=self.client(rest,[call('read_messages',**READ),finish('The casita is available.',['M1'])],
+            date_plan=dates,subject_action='inherit',subject_change='')
+        response=self.post(client,'Now only look at November 18, 2026. What did Mom say about the casita?',history=history)
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual([r['guid'] for r in response.json['sources']],['casita'])
+        self.assertEqual(response.json['planned_subjects'][0]['scope'],'author')
+
+    def test_invalid_conversation_state_does_not_reach_planning_or_database(self):
+        client=self.client(lambda *args:self.fail('Invalid state reached database'),[])
+        response=self.post(client,'Which places were those?',history=[dict(question='What did Mom say?',
+            answer='',source_guids=[],request_state='tampered-state')])
+        self.assertEqual(response.status_code,400,response.json)
+        self.assertIn('Start a new conversation',response.json['error'])
+
     def test_deployed_registration_uses_tools_without_phrase_routing(self):
         from server.semantic_search import register_semantic
         app = Flask(__name__)
@@ -510,7 +561,8 @@ class MessageAgentTests(unittest.TestCase):
         def request_json(url, method, payload, headers):
             if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
                 return {"choices": [{"message": {"role":"assistant", "content":json.dumps(
-                    dict(message_dates=None,event_dates=None,clarification="",subjects=[]))}}]}
+                    dict(message_dates=None,event_dates=None,clarification="",subjects=[],subject_action="clear",
+                         subject_change=json.loads(payload["messages"][-1]["content"])["question"][:100]))}}]}
             calls.append(payload)
             message = (call("read_messages", **READ) if len(calls)==1
                        else finish("A verified message.", ["M1"]))

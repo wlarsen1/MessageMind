@@ -423,6 +423,7 @@ async function chooseRankingContact(candidateKey,target,previousSelections,choic
    displayAIAnswer(r,q,aiTurnNumber);
    aiChatTurns[aiChatTurns.length-1]={
      question:q,answer:String(r.answer).slice(0,2600),
+     request_state:r.request_state,
      source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
    };
    feedback.textContent=r.retrieval_mode==="rank_contact_choice"
@@ -464,6 +465,7 @@ async function chooseResolvedContact(candidateKey){
    displayAIAnswer(r,q,aiTurnNumber);
    aiChatTurns[aiChatTurns.length-1]={
      question:q,answer:String(r.answer||"").slice(0,2600),
+     request_state:r.request_state,
      source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
    };
    status.textContent="Answer ready using the contact you selected.";
@@ -495,6 +497,7 @@ async function chooseChronologicalSender(candidateGuid){
    displayAIAnswer(r,q,aiTurnNumber);
    aiChatTurns[aiChatTurns.length-1]={
      question:q,answer:String(r.answer||"").slice(0,2600),
+     request_state:r.request_state,
      source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
    };
    status.textContent="Answer ready. The selected sender was verified in Supabase.";
@@ -564,6 +567,7 @@ async function submitAIChatTurn(isFollowup){
    aiChatTurns.push({
      question:q,
      answer:String(r.answer||"").slice(0,2600),
+     request_state:r.request_state,
      source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
    });
    if(aiChatTurns.length>3){

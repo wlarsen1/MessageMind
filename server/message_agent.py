@@ -7,6 +7,7 @@ from server.message_tools import MessageTools
 from server.message_tool_schema import TOOLS, ANSWER_FORMAT
 from server.upstream_budget import upstream_budget
 from server.request_plan import plan_request
+from server.request_state import RequestStateCodec
 from server.search_evidence import calculation_text, absence_proven, SearchScopeError
 
 MAX_ROUNDS = 6
@@ -239,17 +240,25 @@ def _needs_recovery(message, tools):
 
 def answer_with_tools(question, history, tz, rest, request_json, embedding_request,
                       api_key, model, *, contact_filter="", selected_key=None):
+    codec=RequestStateCodec(api_key)
+    previous_plan=None
+    if history and history[-1].get('request_state'):
+        previous_plan=codec.load(history[-1]['request_state'],history[-1]['question'],tz)
     with upstream_budget(100):
-        return _investigate(question, history, tz, rest, request_json, embedding_request,
-                            api_key, model, contact_filter, selected_key)
+        outcome=_investigate(question, history, tz, rest, request_json, embedding_request,
+                             api_key, model, contact_filter, selected_key,previous_plan)
+    plan=outcome.pop('_request_plan',None)
+    if plan is not None:
+        outcome['request_state']=codec.dump(plan,question,tz)
+    return outcome
 
 
 def _investigate(question, history, tz, rest, request_json, embedding_request,
-                 api_key, model, contact_filter, selected_key):
+                 api_key, model, contact_filter, selected_key,previous_plan=None):
     start = monotonic()
     today = datetime.now(timezone.utc).astimezone(tz).date().isoformat()
     previous_questions = [turn["question"] for turn in history]
-    request_plan = plan_request(question, previous_questions, today, tz, request_json, model, api_key, contact_filter)
+    request_plan = plan_request(question, previous_questions, today, tz, request_json, model, api_key, contact_filter,previous_plan)
     request_dates = request_plan.dates
     if request_dates.clarification:
         return dict(answer=request_dates.clarification, sources=[], insufficient_evidence=True,
@@ -297,7 +306,7 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                     messages.append({"role":"user","content":json.dumps(recovery,ensure_ascii=False)})
                     continue
             message = _review_answer(message, tools, request_json, model, api_key, question, previous_questions)
-            return _finish(message, tools, calls, round_number)
+            return {**_finish(message, tools, calls, round_number),'_request_plan':request_plan}
         if budget_ended or not isinstance(requested, list) or len(requested)>MAX_CALLS:
             raise AssistantUnavailable("The assistant exceeded its retrieval budget")
         messages.append({"role": "assistant", "content": message.get("content"),
@@ -332,4 +341,4 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                      "results already supplied. Explain any missing evidence."})
     message = _complete(request_json, messages, model, api_key, tools=False)
     message = _review_answer(message, tools, request_json, model, api_key, question, previous_questions)
-    return _finish(message, tools, calls, MAX_ROUNDS + 1)
+    return {**_finish(message, tools, calls, MAX_ROUNDS + 1),'_request_plan':request_plan}

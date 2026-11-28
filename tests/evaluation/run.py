@@ -156,7 +156,8 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None):
                     result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
                         lambda _: ([[0.0]],0),key,model)
                     failures = grade(result,turn['expect'])
-                    history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']]))
+                    history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']],
+                                        request_state=result.get('request_state')))
                     detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
                                   request_dates=result.get('request_dates'),
                                   retrieval_coverage=result.get('retrieval_coverage'),

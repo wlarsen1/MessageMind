@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from server.authored_messages import authored_message_hits
 from server.date_retrieval import resolve_dates, mentions_supported_date
 from server.followup_context import validated_history, resolve_followup_date, reused_guids, contextual_query
+from server.request_state import InvalidRequestState
 from server.hybrid_retrieval import query_candidates
 from server.retrieval_planner import RetrievalPlan, plan_retrieval
 from server.exact_message_lookup import EXACT_SCOPES, parse_exact_lookup, exact_message_answer
@@ -205,6 +206,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                                       api_key, CHAT_MODEL, contact_filter=contact,
                                       selected_key=selected_key)
                 return jsonify(**outcome)
+            except InvalidRequestState as error:
+                return jsonify(error=str(error)),400
             except (ValueError, TypeError, KeyError, IndexError, RuntimeError):
                 app.logger.warning("message_tool_workflow_unavailable")
                 return jsonify(error="The message investigation could not be completed. "
