@@ -46,16 +46,16 @@ def population(rows, total=None):
 
 class MessageAgentTests(unittest.TestCase):
     def client(self, rest, steps, *, allowed=True, date_plan=None, subjects=(), review_result=None,
-               subject_action=None,subject_change=None):
+               subject_action=None,subject_change=None,scope_updates=()):
         self.payloads = []
         self.review_payloads = []
         responses = iter(steps)
         def request_json(url, method, payload, headers):
             if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
                 plan = {**(date_plan or dict(message_dates=None, event_dates=None, clarification="")),"subjects":list(subjects),
-                        "subject_action":subject_action or ("replace" if subjects else "clear"),
+                        "subject_action":subject_action or ("replace" if subjects else "clear"),"scope_updates":list(scope_updates),
                         "subject_change":subject_change if subject_change is not None else
-                            json.loads(payload["messages"][-1]["content"])["question"][:100]}
+                            json.loads(payload["messages"][1]["content"])["question"][:100]}
                 return {"choices": [{"message": {"role": "assistant", "content": json.dumps(plan)}}]}
             if "Verify proposed claims" in payload["messages"][0]["content"]:
                 data=json.loads(payload["messages"][-1]["content"])
@@ -148,7 +148,7 @@ class MessageAgentTests(unittest.TestCase):
             date_plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",
                                              phrase="invented date"),event_dates=None,clarification=""))
         response=self.post(client,"Show my messages")
-        self.assertEqual(response.status_code,503)
+        self.assertEqual(response.status_code,422)
         self.assertFalse(self.payloads)
 
     def test_unresolved_dates_ask_before_retrieving_any_messages(self):
@@ -554,6 +554,57 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(response.status_code,400,response.json)
         self.assertIn('Start a new conversation',response.json['error'])
 
+    def test_scope_only_followup_retains_mom_and_excludes_group_citations(self):
+        from server.request_dates import RequestDates,DateWindow
+        from server.request_plan import RequestPlan,SubjectPlan
+        from server.request_state import RequestStateCodec
+        from datetime import date
+        question='What did Mom say about moving in early November 2026?'
+        plan=RequestPlan(RequestDates(messages=DateWindow(date(2026,11,1),date(2026,11,10))),
+                         (SubjectPlan('author','Mom','Received'),))
+        state=RequestStateCodec('synthetic').dump(plan,question,ZoneInfo('America/Denver'))
+        def rest(path,method='GET',params=None):
+            if path.endswith('directory'):return self.directory()
+            if path.startswith('messages?'):return [dict(guid='group',timestamp='2026-11-03T22:20:00Z')]
+            self.assertEqual(path,'rpc/mm_tool_messages')
+            self.assertEqual(params['p_scope'],'direct')
+            self.assertEqual(params['p_identity'],'phone:18015550001')
+            self.assertEqual(params['p_direction'],'either')
+            return population([row('checkin',timestamp='2026-11-08T20:00:00Z',chat_kind='direct',
+                chat_guid='mom-direct',verified_identity='phone:18015550001',body='How was your week?')])
+        client=self.client(rest,[call('read_messages',**READ),finish('Mom asked about your week.',['M1'])],
+            date_plan=dict(message_dates=dict(start_date='2026-11-01',end_date='2026-11-10',phrase='early November 2026'),
+                           event_dates=None,clarification=''),subject_action='rescope',subject_change='one-to-one',
+            scope_updates=[dict(subject_index=0,scope='direct',direction='either')])
+        response=self.post(client,'Only use our one-to-one messages for the same dates. What did she say?',
+            history=[dict(question=question,answer='',source_guids=['group'],request_state=state)])
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertEqual(response.json['planned_subjects'][0]['name'],'Mom')
+        self.assertEqual(response.json['planned_subjects'][0]['scope'],'direct')
+        self.assertEqual([r['guid'] for r in response.json['sources']],['checkin'])
+
+    def test_unresolved_contact_has_state_and_can_transition_to_global_day(self):
+        first_question='Summarize my texts with Zephyr Unknown.'
+        client=self.client(lambda *args:self.directory(),[],
+            subjects=[dict(scope='direct',phrase='Zephyr Unknown',direction='either')])
+        first=self.post(client,first_question).json
+        self.assertIn('request_state',first)
+        self.assertIn("'Zephyr Unknown'",first['answer'])
+        self.assertNotIn('substitutes',first['answer'])
+        def rest(path,method='GET',params=None):
+            self.assertEqual(params['p_scope'],'all')
+            self.assertEqual(params['p_direction'],'Received')
+            return population([row('day',timestamp='2025-08-15T20:00:00Z',body='A historical message.')])
+        client=self.client(rest,[call('read_messages',**{**READ,'direction':'Received'}),
+            finish('You received this message that day.',['M1'])],
+            date_plan=dict(message_dates=dict(start_date='2025-08-15',end_date='2025-08-15',phrase='August 15, 2025'),
+                           event_dates=None,clarification=''))
+        response=self.post(client,'New topic: show messages I received on August 15, 2025, across all conversations.',
+            history=[dict(question=first_question,answer=first['answer'],source_guids=[],request_state=first['request_state'])])
+        self.assertEqual(response.status_code,200,response.json)
+        self.assertFalse(response.json['planned_subjects'])
+        self.assertEqual([r['guid'] for r in response.json['sources']],['day'])
+
     def test_deployed_registration_uses_tools_without_phrase_routing(self):
         from server.semantic_search import register_semantic
         app = Flask(__name__)
@@ -561,8 +612,8 @@ class MessageAgentTests(unittest.TestCase):
         def request_json(url, method, payload, headers):
             if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
                 return {"choices": [{"message": {"role":"assistant", "content":json.dumps(
-                    dict(message_dates=None,event_dates=None,clarification="",subjects=[],subject_action="clear",
-                         subject_change=json.loads(payload["messages"][-1]["content"])["question"][:100]))}}]}
+                    dict(message_dates=None,event_dates=None,clarification="",subjects=[],subject_action="clear",scope_updates=[],
+                         subject_change=json.loads(payload["messages"][1]["content"])["question"][:100]))}}]}
             calls.append(payload)
             message = (call("read_messages", **READ) if len(calls)==1
                        else finish("A verified message.", ["M1"]))

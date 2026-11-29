@@ -4,6 +4,8 @@
 insert into public.messages values
 ('mom-late','2026-11-18T19:08:00Z','Received','+18015550001','Mom','Mom','The casita is available now.','mom-direct','direct',null),
 ('no-preview','2026-11-03T22:20:00Z','Received','+18015550010','Dana','No Preview','Would you move to either of these places?','no-preview-thread','group',null);
+insert into public.messages values
+('mom-checkin','2026-11-08T20:00:00Z','Received','+18015550001','Mom','Mom','How was your week?','mom-direct','direct',null);
 update public.messages set sender='+18015550008',contact_name='Kate'
  where guid in ('kate-day','kate-yes');
 update public.messages set sender='+18015550009',contact_name='Katie Larsen',conversation='Katie Larsen'

@@ -1,6 +1,6 @@
 # Retrieval evaluations
 
-This is a versioned synthetic question-and-answer corpus for MessageMind's existing research workflow. It covers eight request-plan interpretations and ten answer turns: inherited/replaced dates, paraphrases, an explicit historical day, duplicate group names, Kate versus Katie, ambiguous Jordyn contacts, a multi-day booking, and unverified locations.
+This is a versioned synthetic question-and-answer corpus for MessageMind's existing research workflow. It covers eight request-plan interpretations and seventeen answer turns: inherited/replaced dates, paraphrases, an explicit historical day, duplicate group names, Kate versus Katie, ambiguous Jordyn contacts, a multi-day booking, and unverified locations.
 
 ## Free checks in CI
 
@@ -47,3 +47,5 @@ The planner binds verified target handles, author/direct/group scope and directi
 Narrative answers get an independent verification pass that sees the request plan, search coverage, sources and exact facts. It classifies claims by meaning rather than trusting the draft's labels. Claims classified as absence must pass server proof rules for the complete planned population and dates. This adds a bounded model request and some latency; it does not make semantic verification infallible. Fixture/contract tests exercise enforcement deterministically, while actual-model runs and live acceptance checks assess interpretation and review quality.
 
 Answer evaluations carry the server-signed request plan between turns using the same `request_state` field as the browser. Unit regressions separately verify signed-state tampering/expiry, inherited author scope despite a proposed direct scope, explicit scope/global changes, and date override through the authenticated route. The standalone request-plan/date suite has no signed previous turn and still tests reconstruction from prior question text.
+
+Scope-only transitions now use `rescope` updates by prior subject index, so pronouns cannot become replacement contact names. Additional model cases cover generic group inclusion, a direct-only scope switch, and both identity correction and a global historical-day question after an unresolved contact. A signed unresolved intent permits those follow-ups, while database identity verification remains mandatory. Fixture checks validate source expectations; the actual-model runner must still be invoked separately.
