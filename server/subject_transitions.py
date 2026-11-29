@@ -23,11 +23,13 @@ def transition_subjects(action, change, subjects, updates, previous_plan, questi
             index=update['subject_index']
             if type(index) is not int or not 0<=index<len(output) or index in seen:
                 raise ValueError('Scope update needs a unique existing subject')
-            if output[index]['scope']=='group' or update['scope'] not in {'author','direct'}:
+            scope=output[index]['scope'] if update['scope']=='keep' else update['scope']
+            if (scope not in {'author','direct','group'}
+                    or (output[index]['scope']=='group') != (scope=='group')):
                 raise ValueError('Scope changes cannot turn a named group into a person')
             seen.add(index)
             direction=output[index]['direction'] if update['direction']=='keep' else update['direction']
-            output[index].update(scope=update['scope'],direction=direction)
+            output[index].update(scope=scope,direction=direction)
         return output
     if updates or (action=='clear' and subjects) or (action=='replace' and not subjects):
         raise ValueError('Subject transition conflicts with the requested subjects')

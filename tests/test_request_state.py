@@ -94,3 +94,10 @@ class RequestStateTests(unittest.TestCase):
                              [dict(scope='direct',phrase='she',direction='either')])
         with self.assertRaises(ValueError):
             parse_plan(content,'Only one-to-one. What did she say?',[self.question],previous_plan=self.plan)
+
+    def test_direction_only_change_keeps_named_group_identity(self):
+        previous=RequestPlan(self.plan.dates,(SubjectPlan('group','Bird Mansion','either'),))
+        result=parse_plan(self.proposal('rescope','I sent',updates=[
+            dict(subject_index=0,scope='keep',direction='Sent')]),
+            'Only messages I sent.',[self.question],previous_plan=previous)
+        self.assertEqual(result.subjects,(SubjectPlan('group','Bird Mansion','Sent'),))

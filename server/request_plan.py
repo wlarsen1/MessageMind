@@ -46,7 +46,7 @@ SCHEMA['properties']['subject_change']={'type':'string','maxLength':100}
 SCHEMA['properties']['scope_updates']={'type':'array','maxItems':4,'items':{
     'type':'object','properties':{
         'subject_index':{'type':'integer','minimum':0,'maximum':3},
-        'scope':{'type':'string','enum':['author','direct']},
+        'scope':{'type':'string','enum':['keep','author','direct']},
         'direction':{'type':'string','enum':['keep','either','Received','Sent']}},
     'required':['subject_index','scope','direction'],'additionalProperties':False}}
 SCHEMA['required'].extend(['subject_action','subject_change','scope_updates'])
@@ -80,6 +80,7 @@ person, use subject_action=rescope and subjects=[]; supply scope_updates for the
 zero-based subject_index in previous_plan. The server retains the contact reference.
 For example, restricting to one-to-one messages changes scope to direct. Use
 direction=keep for a scope-only change; change direction only when requested.
+Use scope=keep for a direction-only change, including in a named group.
 Use either when explicitly asking for exchanges in both directions. Never
 try to resolve 'she', 'her' or 'our' as new contact names. Use replace only for an
 explicit new person or named group in the CURRENT question. Use clear for a
