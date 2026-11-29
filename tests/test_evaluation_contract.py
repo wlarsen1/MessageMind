@@ -5,9 +5,13 @@ import unittest
 
 from tests.evaluation.run import grade
 from tests.evaluation.backend import literal
+from tests.evaluation.backend import FixtureBackend
 
 
 class EvaluationContractTests(unittest.TestCase):
+    def test_declared_empty_semantic_adapter_accepts_direct_search_path(self):
+        backend=object.__new__(FixtureBackend)
+        self.assertEqual(backend.rest('rpc/mm_direct_discussion_search','POST',{}),[])
     def test_corpus_covers_regression_categories_and_followup_transition(self):
         corpus=json.loads((Path(__file__).parent/'evaluation/cases.json').read_text())
         self.assertTrue({'dates','contacts','groups','plans','missing_evidence','paraphrases','followups'} <=

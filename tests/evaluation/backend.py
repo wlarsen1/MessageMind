@@ -62,7 +62,7 @@ class FixtureBackend:
                        public.mm_tool_address(sender) as address,
                        array_agg(distinct contact_name) filter(where contact_name is not null) as names,
                        array_agg(distinct conversation) as labels,max(timestamp) as latest
-                from public.messages where direction='Received' and sender is not null
+                from public.messages where chat_kind='direct' and direction='Received' and sender is not null
                 group by public.mm_tool_address(sender)
               ) select jsonb_build_object('contacts',coalesce(jsonb_agg(to_jsonb(c)),'[]'),
                          'identity_count',count(*)) from contacts c where key is not null
@@ -70,7 +70,7 @@ class FixtureBackend:
         if path == 'rpc/mm_answer_context':
             return self.query('select coalesce(jsonb_agg(to_jsonb(m)),\'[]\') '
                               'from public.messages m where guid=any(' + literal(data['p_guids']) + ')')
-        if path in {'rpc/mm_hybrid_answer_search', 'rpc/mm_answer_search'}:
+        if path in {'rpc/mm_hybrid_answer_search', 'rpc/mm_answer_search','rpc/mm_direct_discussion_search'}:
             # This suite exercises lexical + chronological retrieval through real
             # PostgreSQL. It intentionally does not assess embedding quality.
             return []

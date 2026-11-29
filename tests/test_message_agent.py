@@ -50,13 +50,59 @@ class MessageAgentTests(unittest.TestCase):
         self.payloads = []
         self.review_payloads = []
         responses = iter(steps)
+        inferred=list(subjects)
+        if not inferred:
+            for step in steps:
+                for tool in step.get('tool_calls',[]):
+                    function=tool['function']; args=json.loads(function['arguments'])
+                    if function['name'] in {'find_contact','find_group'}:
+                        inferred=[dict(phrase=args['name'],scope='group' if function['name']=='find_group' else 'author',direction='Received')]
+                        break
+                if inferred:break
+        if not subjects:
+            for sub in inferred:
+                for step in steps:
+                    found=False
+                    for tool in step.get('tool_calls',[]):
+                        args=json.loads(tool['function']['arguments'])
+                        if args.get('scope') in {'direct','author','group'}:
+                            sub.update(scope=args['scope'],direction=args.get('direction','either'));found=True;break
+                    if found:break
+        planned_direction=next((json.loads(tool['function']['arguments'])['direction']
+            for step in steps for tool in step.get('tool_calls',[])
+            if json.loads(tool['function']['arguments']).get('direction') in {'Received','Sent'}),'either')
+        original_rest=rest
+        def metadata_rest(path,method='GET',params=None):
+            if path=='rpc/mm_contact_directory' and any(sub['scope']=='group' for sub in inferred):
+                return dict(contacts=[],identity_count=0)
+            if path=='rpc/mm_tool_groups' and not any(sub['scope']=='group' for sub in inferred):
+                return dict(groups=[],ambiguous=False)
+            return original_rest(path,method,params)
         def request_json(url, method, payload, headers):
-            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
-                plan = {**(date_plan or dict(message_dates=None, event_dates=None, clarification="")),"subjects":list(subjects),
-                        "subject_action":subject_action or ("replace" if subjects else "clear"),"scope_updates":list(scope_updates),
-                        "subject_change":subject_change if subject_change is not None else
-                            json.loads(payload["messages"][1]["content"])["question"][:100]}
-                return {"choices": [{"message": {"role": "assistant", "content": json.dumps(plan)}}]}
+            name=payload.get('response_format',{}).get('json_schema',{}).get('name')
+            data=json.loads(payload['messages'][1]['content'])
+            if name=='request_dates':
+                value=date_plan or dict(message_dates=None,event_dates=None,clarification='')
+            elif name=='research_references':
+                value=dict(names=[] if subject_action in {'inherit','rescope'} else [sub['phrase'] for sub in inferred])
+            elif name=='research_population':
+                available=data['available_subjects']
+                wants=bool(inferred) or subject_action in {'inherit','rescope'}
+                value=dict(population=('subjects' if available else 'clarify') if wants else 'all',
+                           subject_ids=[item['id'] for item in available] if wants else [])
+            elif name=='research_global_scope':
+                value=dict(direction=planned_direction)
+            elif name=='research_subject_scopes':
+                value={}
+                for i,item in enumerate(data['subjects']):
+                    source=inferred[min(i,len(inferred)-1)] if inferred else dict(scope='author',direction='Received')
+                    if subject_action=='inherit': source=dict(scope='keep',direction='keep')
+                    if subject_action=='rescope': source=scope_updates[i]
+                    value[item['id']]=dict(scope={'author':'written_by_person_in_any_chat','direct':'one_to_one_exchange','group':'named_group','keep':'keep'}[source['scope']],
+                        direction={'either':'both_sides','Received':'received_from_others','Sent':'sent_by_you','keep':'keep'}[source['direction']])
+            else:value=None
+            if value is not None:
+                return {'choices':[{'message':{'role':'assistant','content':json.dumps(value)}}]}
             if "Verify proposed claims" in payload["messages"][0]["content"]:
                 data=json.loads(payload["messages"][-1]["content"])
                 self.review_payloads.append(payload)
@@ -66,7 +112,7 @@ class MessageAgentTests(unittest.TestCase):
             self.payloads.append(payload)
             return {"choices": [{"message": next(responses)}]}
         app = Flask(__name__)
-        register_answer(app, lambda: allowed, rest, request_json,
+        register_answer(app, lambda: allowed, metadata_rest, request_json,
                         lambda _: ([[0.0]], 0), lambda stage, exc: (jsonify(error=stage), 503),
                         tool_answer=answer_with_tools)
         return app.test_client()
@@ -99,7 +145,7 @@ class MessageAgentTests(unittest.TestCase):
             return {"available": True, "messages": [row("link", body="",
                         link_preview_title="Compare Saratoga And SLO")]}
         client = self.client(rest, [
-            call("find_contact", name="my mom"),
+            call("find_contact", name="my mother"),
             call("search_topic", **{**FILTER, "scope": "author", "target": "C1"}, query="moving"),
             call("open_context", source_ids=["M1"]),
             finish("Your mom asked about moving to Saratoga or SLO.", ["M1", "M2"]),
@@ -474,9 +520,10 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(tools.restore_history_sources([{"source_guids": ["other"]}]), [])
 
     def test_current_sources_are_refetched_and_previous_answers_are_not_sent(self):
-        def rest(path, method, params):
-            self.assertEqual(params["p_radius"], 0)
-            return [row("old")]
+        def rest(path, method='GET', params=None):
+            if path.startswith('messages?'):return [dict(guid='old',timestamp='2026-11-03T22:20:00Z')]
+            if path.endswith('mm_tool_messages'):return population([row('old')])
+            return dict(available=True,messages=[row('old')])
         client = self.client(rest, [finish("A verified earlier message.", ["M1"])])
         result = self.post(client, "What did she mean?", history=[dict(
             question="What did Mom say?", answer="UNVERIFIED_ANSWER", source_guids=["old"],
@@ -592,6 +639,7 @@ class MessageAgentTests(unittest.TestCase):
         self.assertIn("'Zephyr Unknown'",first['answer'])
         self.assertNotIn('substitutes',first['answer'])
         def rest(path,method='GET',params=None):
+            if path.endswith('directory'):return self.directory()
             self.assertEqual(params['p_scope'],'all')
             self.assertEqual(params['p_direction'],'Received')
             return population([row('day',timestamp='2025-08-15T20:00:00Z',body='A historical message.')])
@@ -610,10 +658,12 @@ class MessageAgentTests(unittest.TestCase):
         app = Flask(__name__)
         calls = []
         def request_json(url, method, payload, headers):
-            if payload.get("response_format", {}).get("json_schema", {}).get("name") == "message_request_plan":
-                return {"choices": [{"message": {"role":"assistant", "content":json.dumps(
-                    dict(message_dates=None,event_dates=None,clarification="",subjects=[],subject_action="clear",scope_updates=[],
-                         subject_change=json.loads(payload["messages"][1]["content"])["question"][:100]))}}]}
+            name=payload.get('response_format',{}).get('json_schema',{}).get('name')
+            values={'request_dates':dict(message_dates=None,event_dates=None,clarification=''),
+                    'research_references':dict(names=[]),'research_population':dict(population='all',subject_ids=[]),
+                    'research_global_scope':dict(direction='either')}
+            if name in values:
+                return {'choices':[{'message':{'content':json.dumps(values[name])}}]}
             calls.append(payload)
             message = (call("read_messages", **READ) if len(calls)==1
                        else finish("A verified message.", ["M1"]))

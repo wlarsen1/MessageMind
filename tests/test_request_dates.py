@@ -4,7 +4,7 @@ import json
 import unittest
 from zoneinfo import ZoneInfo
 
-from server.request_dates import DateWindow, RequestDates, parse_dates
+from server.request_dates import DateWindow, RequestDates, parse_dates, plan_dates, InvalidDatePlan, dates_for_population
 from server.message_tools import MessageTools
 from tests.test_message_agent import row, population, FILTER, READ
 
@@ -13,6 +13,24 @@ EARLY = RequestDates(messages=DateWindow(date(2026,11,1), date(2026,11,10)))
 
 
 class RequestDateTests(unittest.TestCase):
+    def test_followup_copies_signed_dates_without_reinterpreting_the_range(self):
+        def send(*args):
+            return {'choices':[{'message':{'content':json.dumps(dict(message_dates='keep',event_dates='keep',clarification=''))}}]}
+        result=plan_dates('Which places were those?',[],'2026-11-28',TZ,send,'synthetic','secret',EARLY)
+        self.assertEqual(result,EARLY)
+        with self.assertRaises(InvalidDatePlan):
+            plan_dates('Which places were those?',[],'2026-11-28',TZ,send,'synthetic','secret')
+
+    def test_saved_period_label_is_implicit_and_cannot_leak_into_new_population(self):
+        def send(*args):
+            return {'choices':[{'message':{'content':json.dumps(dict(
+                message_dates={'keep':True,'phrase':'early November 2026'},event_dates=None,clarification=''))}}]}
+        result=plan_dates('Only our one-to-one messages.',[],'2026-11-28',TZ,send,'synthetic','secret',EARLY)
+        self.assertEqual(dates_for_population(result,True).messages,EARLY.messages)
+        self.assertIsNone(dates_for_population(result,False).messages)
+        explicit=plan_dates('Use early November 2026 for Kate too.',[],'2026-11-28',TZ,send,'synthetic','secret',EARLY)
+        self.assertEqual(dates_for_population(explicit,False).messages,EARLY.messages)
+
     def tools(self, rest, dates=EARLY):
         return MessageTools(rest, lambda _: ([[0.0]],0), TZ, request_dates=dates)
 

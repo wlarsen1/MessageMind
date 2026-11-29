@@ -13,3 +13,8 @@ update public.messages set sender='+18015550009',contact_name='Katie Larsen',con
 -- Marker prevents the evaluation runner from querying an ordinary project database.
 create table public.mm_evaluation_fixture (version text primary key);
 insert into public.mm_evaluation_fixture values ('synthetic-v1');
+
+-- One verified identity with two saved names; neither is a conversation phrase.
+insert into public.messages values
+('preston-plan','2026-11-20T20:00:00Z','Received','+18015550011','Preston','Preston','Want to work on the project together Friday?','preston-thread','direct',null),
+('presty-reply','2026-11-20T20:05:00Z','Received','+18015550011','Presty','Presty','Thanks for helping. I will bring the notes.','preston-thread','direct',null);
