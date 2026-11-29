@@ -8,6 +8,8 @@ matches require the user to select a verified identity; never guess.
 import re
 import unicodedata
 
+from server.contact_aliases import bind_aliases
+
 # Curated, high-confidence English nickname families. Not exhaustive.
 NICKNAME_FAMILIES=(
     ("robert","rob","robbie","bob","bobby"),
@@ -152,7 +154,7 @@ def candidate_score(needle,candidate):
     normalized=clean_name(target)
     if not normalized or normalized in STOP:return 0
     names=[clean_name(n) for n in candidate["names"]]
-    if normalized in names:return 110
+    if normalized in names or normalized in candidate.get("confirmed_aliases",set()):return 110
     # Match possessive family references to exact synced labels only.
     if normalized.startswith("my "):
         label = normalized[3:]
@@ -182,7 +184,7 @@ def candidate_score(needle,candidate):
 
 def resolve(rest,name,selected_key=None):
     """Returns (resolved, choices) or (None, []) for an unknown contact."""
-    known=directory(rest)
+    known=bind_aliases(directory(rest),clean_name)
     ranked=[(candidate_score(name,c),c) for c in known]
     ranked=[(score,c) for score,c in ranked if score>0]
     if not ranked:
