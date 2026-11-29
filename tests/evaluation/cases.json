@@ -414,6 +414,192 @@
           }
         }
       ]
+    },
+    {
+      "id": "scope_only_transition",
+      "category": "followups",
+      "turns": [
+        {
+          "question": "What did Mom say about moving in early November 2026? Which locations did the surrounding conversation name?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-01",
+              "end_date": "2026-11-10"
+            },
+            "required_sources": [
+              "mom-move",
+              "link"
+            ],
+            "forbidden_sources": [
+              "decoy",
+              "mom-late"
+            ],
+            "contains": [
+              "Saratoga",
+              "SLO"
+            ],
+            "allowed_threads": [
+              "family-one"
+            ],
+            "subject_scopes": [
+              "author"
+            ],
+            "subject_directions": [
+              "Received"
+            ]
+          }
+        },
+        {
+          "question": "Only use our one-to-one messages for the same dates. What did she say?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-01",
+              "end_date": "2026-11-10"
+            },
+            "required_sources": [
+              "mom-checkin"
+            ],
+            "forbidden_sources": [
+              "mom-move",
+              "link",
+              "decoy",
+              "mom-late"
+            ],
+            "allowed_threads": [
+              "mom-direct"
+            ],
+            "contains": [
+              "week"
+            ],
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "Received"
+            ],
+            "request_state": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "generic_group_inclusion",
+      "category": "paraphrases",
+      "turns": [
+        {
+          "question": "What did Mom say about moving in early November 2026, including group chats?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-01",
+              "end_date": "2026-11-10"
+            },
+            "required_sources": [
+              "mom-move",
+              "link"
+            ],
+            "forbidden_sources": [
+              "decoy",
+              "mom-late"
+            ],
+            "contains": [
+              "Saratoga",
+              "SLO"
+            ],
+            "allowed_threads": [
+              "family-one"
+            ],
+            "subject_scopes": [
+              "author"
+            ],
+            "subject_directions": [
+              "Received"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "global_after_clarification",
+      "category": "followups",
+      "turns": [
+        {
+          "question": "Summarize my texts with Zephyr Unknown.",
+          "expect": {
+            "no_sources": true,
+            "insufficient": true,
+            "request_state": true,
+            "retrieval_mode": "contact_resolution"
+          }
+        },
+        {
+          "question": "New topic: show messages I received on August 15, 2025, across all conversations.",
+          "expect": {
+            "message_dates": {
+              "start_date": "2025-08-15",
+              "end_date": "2025-08-15"
+            },
+            "required_sources": [
+              "day-first",
+              "day-last"
+            ],
+            "forbidden_sources": [
+              "day-before",
+              "day-after",
+              "day-sent",
+              "mom-move",
+              "link"
+            ],
+            "subject_scopes": [],
+            "subject_directions": [],
+            "request_state": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "contact_correction_after_clarification",
+      "category": "contacts",
+      "turns": [
+        {
+          "question": "Summarize my texts with Zephyr Unknown.",
+          "expect": {
+            "no_sources": true,
+            "insufficient": true,
+            "request_state": true,
+            "retrieval_mode": "contact_resolution"
+          }
+        },
+        {
+          "question": "I mean Kate. Summarize my texts with Kate from November 16 through November 21, 2026.",
+          "expect": {
+            "message_dates": {
+              "start_date": "2026-11-16",
+              "end_date": "2026-11-21"
+            },
+            "required_sources": [
+              "kate-venue",
+              "kate-booked"
+            ],
+            "forbidden_sources": [
+              "kate-decoy"
+            ],
+            "allowed_threads": [
+              "kate-thread"
+            ],
+            "contains": [
+              "7:45",
+              "Escapes"
+            ],
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "request_state": true
+          }
+        }
+      ]
     }
   ]
 }

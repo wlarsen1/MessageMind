@@ -3,7 +3,7 @@ import json
 import unittest
 from zoneinfo import ZoneInfo
 
-from server.request_plan import parse_plan, SubjectPlan
+from server.request_plan import parse_plan, plan_request, SubjectPlan, InvalidRequestPlan
 from server.message_tools import MessageTools
 from server.search_evidence import SearchScopeError
 from tests.test_message_agent import row, population
@@ -11,10 +11,29 @@ from tests.test_message_agent import row, population
 
 def plan(subjects,action='replace',change='Mom'):
     return json.dumps(dict(message_dates=None,event_dates=None,clarification='',subjects=subjects,
-                           subject_action=action,subject_change=change))
+                           subject_action=action,subject_change=change,scope_updates=[]))
 
 
 class RequestPlanTests(unittest.TestCase):
+    def test_invalid_model_plan_is_corrected_once_before_any_retrieval(self):
+        calls=[]
+        valid=plan([dict(scope='author',phrase='Mom',direction='Received')])
+        def request(*args):
+            calls.append(args[2])
+            content='{}' if len(calls)==1 else valid
+            return {'choices':[{'message':{'content':content}}]}
+        result=plan_request('What did Mom say?',[],'2026-11-28',ZoneInfo('UTC'),request,'synthetic','secret')
+        self.assertEqual(result.subjects[0].scope,'author')
+        self.assertEqual(len(calls),2)
+        self.assertNotIn('tools',calls[-1])
+        calls=[]
+        def invalid(*args):
+            calls.append(args[2])
+            return {'choices':[{'message':{'content':'{}'}}]}
+        with self.assertRaises(InvalidRequestPlan):
+            plan_request('What did Mom say?',[],'2026-11-28',ZoneInfo('UTC'),invalid,'synthetic','secret')
+        self.assertEqual(len(calls),2)
+
     def test_inherited_reference_and_invalid_subjects(self):
         value=dict(scope='author',phrase='Mom',direction='Received')
         parsed=parse_plan(plan([value],change='places'),'Which places?', ['What did Mom mention?'])

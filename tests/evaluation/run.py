@@ -46,6 +46,10 @@ def grade(result, expected):
         failures.append('Incorrect evidence sufficiency')
     if expected.get('contact_choices') and len(result.get('contact_choices', [])) < 2:
         failures.append('Missing contact selection')
+    if expected.get('request_state') and not isinstance(result.get('request_state'),str):
+        failures.append('Missing signed conversation intent')
+    if 'retrieval_mode' in expected and result.get('retrieval_mode') != expected['retrieval_mode']:
+        failures.append('Incorrect answer workflow')
     answer = result.get('answer', '').casefold()
     for text in expected.get('contains', []):
         if text.casefold() not in answer:

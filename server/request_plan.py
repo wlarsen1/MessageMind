@@ -5,6 +5,11 @@ import json
 import re
 
 from server.request_dates import FORMAT as DATE_FORMAT, INSTRUCTIONS as DATE_INSTRUCTIONS, RequestDates, parse_dates
+from server.subject_transitions import transition_subjects
+
+
+class InvalidRequestPlan(ValueError):
+    """The model could not produce a valid plan after one bounded correction."""
 
 
 @dataclass(frozen=True)
@@ -36,9 +41,15 @@ SCHEMA['properties']['subjects'] = {'type':'array','maxItems':4,'items':{
         'direction':{'type':'string','enum':['either','Received','Sent']}},
     'required':['scope','phrase','direction'],'additionalProperties':False}}
 SCHEMA['required'].append('subjects')
-SCHEMA['properties']['subject_action']={'type':'string','enum':['inherit','replace','clear']}
+SCHEMA['properties']['subject_action']={'type':'string','enum':['inherit','rescope','replace','clear']}
 SCHEMA['properties']['subject_change']={'type':'string','maxLength':100}
-SCHEMA['required'].extend(['subject_action','subject_change'])
+SCHEMA['properties']['scope_updates']={'type':'array','maxItems':4,'items':{
+    'type':'object','properties':{
+        'subject_index':{'type':'integer','minimum':0,'maximum':3},
+        'scope':{'type':'string','enum':['author','direct']},
+        'direction':{'type':'string','enum':['keep','either','Received','Sent']}},
+    'required':['subject_index','scope','direction'],'additionalProperties':False}}
+SCHEMA['required'].extend(['subject_action','subject_change','scope_updates'])
 INSTRUCTIONS = DATE_INSTRUCTIONS + """
 Also identify the requested research subjects BEFORE seeing messages.
 Use author when the question asks what a person said, mentioned, asked or told
@@ -46,8 +57,10 @@ someone. This includes their received messages in BOTH direct and group chats.
 Use direct for exchanges WITH a person or relationship/tone analysis. Do not
 assume one-to-one scope merely because the question says 'conversation'.
 Use group for an explicitly named group, preserving its name. Within a group,
-attribute statements to the actual speakers. Prefer the explicit group boundary
-over an additional contact boundary when both appear in the question.
+attribute statements to the actual speakers. A group scope requires a specific
+named thread. A generic request to include group chats is author research for
+the person, never a group name. Prefer an explicitly NAMED group boundary when
+the question names both that group and a person.
 Copy each subject's literal reference from the question (such as 'my mom').
 Never use a pronoun as a saved contact name; inherit the earlier literal reference.
 For a follow-up, inherit the subject and scope from previous questions unless
@@ -59,14 +72,23 @@ explicitly asks for the owner's Sent messages or Received messages. Return up to
 four separately requested subjects; use [] for global research. Do not invent names.
 Ask a clarification if the requested subjects cannot be resolved from the wording.
 When previous_plan is supplied, it is the server-verified plan of the last turn.
-For an ordinary continuation, use subject_action=inherit, subjects=[] and
-subject_change="". This preserves the actual earlier subject, scope and direction;
+For an ordinary continuation, use subject_action=inherit, subjects=[], scope_updates=[]
+and subject_change="". This preserves the actual earlier subject, scope and direction;
 do not reconstruct them from previous question text. A date-only change also
-inherits subjects. Use replace only for an explicit new person/group or explicit
-change of conversation scope/direction in the CURRENT question. Use clear for a
-new global question. For replace/clear, copy the current wording that establishes
+inherits subjects. For a change of conversation scope or direction WITHOUT a new
+person, use subject_action=rescope and subjects=[]; supply scope_updates for the
+zero-based subject_index in previous_plan. The server retains the contact reference.
+For example, restricting to one-to-one messages changes scope to direct. Use
+direction=keep for a scope-only change; change direction only when requested.
+Use either when explicitly asking for exchanges in both directions. Never
+try to resolve 'she', 'her' or 'our' as new contact names. Use replace only for an
+explicit new person or named group in the CURRENT question. Use clear for a
+new global question. For rescope/replace/clear, copy the current wording that establishes
 that change into subject_change (a literal substring, at most 100 characters).
-Without previous_plan, use replace/clear and resolve intent from the questions.
+Use scope_updates=[] unless rescoping. Without previous_plan, use replace/clear
+and resolve intent from the questions. An unresolved contact still has a prior
+intent plan: a correction can replace it, a continuation can inherit it, and an
+unrelated topic can clear it. Every contact is re-resolved before any retrieval.
 Even when replacing a subject scope, keep inherited dates unless the question
 changes them. Never infer a scope change merely from a short referential follow-up.
 """
@@ -75,20 +97,12 @@ changes them. Never infer a scope change merely from a short referential follow-
 def parse_plan(content,question,previous_questions=(),contact_filter='',previous_plan=None):
     data=json.loads(content)
     if not isinstance(data,dict) or set(data)!={'message_dates','event_dates','clarification','subjects',
-                                             'subject_action','subject_change'}:
+                                             'subject_action','subject_change','scope_updates'}:
         raise ValueError('Invalid research plan fields')
     subjects=data.pop('subjects')
     action,change=data.pop('subject_action'),data.pop('subject_change')
-    if action not in {'inherit','replace','clear'} or not isinstance(change,str) or len(change)>100:
-        raise ValueError('Invalid subject transition')
-    if action=='inherit':
-        if previous_plan is None or change:
-            raise ValueError('No verified plan to inherit')
-        subjects=[subject.as_dict() for subject in previous_plan.subjects]
-    elif not change.strip() or change.casefold() not in question.casefold():
-        raise ValueError('Subject change must be grounded in the current question')
-    elif (action=='clear' and subjects) or (action=='replace' and not subjects):
-        raise ValueError('Subject transition conflicts with the requested subjects')
+    updates=data.pop('scope_updates')
+    subjects=transition_subjects(action,change,subjects,updates,previous_plan,question)
     dates=parse_dates(json.dumps(data),question,previous_questions)
     if not isinstance(subjects,list) or len(subjects)>4:
         raise ValueError('Invalid research subjects')
@@ -100,6 +114,11 @@ def parse_plan(content,question,previous_questions=(),contact_filter='',previous
         if not isinstance(subject,dict) or set(subject)!={'scope','phrase','direction'}:
             raise ValueError('Invalid research subject')
         scope,phrase,direction=(subject[key] for key in ('scope','phrase','direction'))
+        references={'she','her','he','him','they','them','we','us','our','ours','you','your','me','my'}
+        if isinstance(phrase,str) and phrase.strip().casefold() in references:
+            raise ValueError('A pronoun cannot replace a saved contact reference')
+        if action=='replace' and previous_plan is not None:
+            texts=[question,contact_filter]
         if scope not in {'author','direct','group'} or direction not in {'either','Sent','Received'}:
             raise ValueError('Invalid subject scope')
         if (not isinstance(phrase,str) or not 1<=len(phrase.strip())<=100
@@ -117,11 +136,23 @@ def parse_plan(content,question,previous_questions=(),contact_filter='',previous
 
 
 def plan_request(question,previous_questions,today,tz,request_json,model,api_key,contact_filter='',previous_plan=None):
-    result=request_json('https://api.openai.com/v1/chat/completions','POST',{
+    messages=[{'role':'system','content':INSTRUCTIONS},
+              {'role':'user','content':json.dumps(dict(question=question,
+                  previous_questions=previous_questions,today=today,timezone=str(tz),
+                  contact_filter=contact_filter,previous_plan=previous_plan.as_dict() if previous_plan else None),ensure_ascii=False)}]
+    for attempt in range(2):
+        result=request_json('https://api.openai.com/v1/chat/completions','POST',{
         'model':model,'temperature':0,'max_completion_tokens':750,'response_format':FORMAT,
-        'messages':[{'role':'system','content':INSTRUCTIONS},
-                    {'role':'user','content':json.dumps(dict(question=question,
-                        previous_questions=previous_questions,today=today,timezone=str(tz),
-                        contact_filter=contact_filter,previous_plan=previous_plan.as_dict() if previous_plan else None),ensure_ascii=False)}]},
+        'messages':messages},
         {'Authorization':'Bearer '+api_key,'Content-Type':'application/json'})
-    return parse_plan(result['choices'][0]['message']['content'],question,previous_questions,contact_filter,previous_plan)
+        content=result['choices'][0]['message']['content']
+        try:
+            return parse_plan(content,question,previous_questions,contact_filter,previous_plan)
+        except (ValueError,TypeError,KeyError):
+            if attempt:
+                raise InvalidRequestPlan('The requested scope could not be interpreted safely.') from None
+            messages=[*messages,{'role':'assistant','content':content},
+                      {'role':'user','content':'The proposed plan failed validation. Return a corrected plan. '
+                       'Keep an existing contact with inherit/rescope; replace only a currently named identity. '
+                       'Use clear for an unrelated global request. Ground all names and changes in the allowed '
+                       'request text; use null date windows when clarification is needed. Do not retrieve messages.'}]

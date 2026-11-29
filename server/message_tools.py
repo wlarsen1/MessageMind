@@ -109,12 +109,12 @@ class MessageTools:
                 raise SearchScopeError("Use the research plan's already resolved subjects")
         self.choices = choices
         self.unresolved = not bool(resolved)
-        self.clarification_prompt = ("I couldn't resolve that contact. Which saved contact do you mean?"
+        self.clarification_prompt = (f"I couldn't match '{name}' to a synced contact. What is their saved name or number?"
                                      if not resolved else None)
         if not resolved:
             return {"resolved": False, "choices": choices,
                     "notice": choice_prompt(name, choices) if choices else
-                    "Ask for clarification. Do not use other people or global search as substitutes."}
+                    self.clarification_prompt}
         if self.contact_filter:
             fixed, alternatives = resolve(self.rest, self.contact_filter, self.selected_key)
             if not fixed or alternatives or fixed["address"] != resolved["address"]:

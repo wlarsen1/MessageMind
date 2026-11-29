@@ -267,7 +267,8 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
     if not tools.bind_subjects(request_plan.subjects):
         return dict(answer=tools.clarification_prompt or "Which subject do you mean?",
                     sources=[],contact_choices=tools.choices,insufficient_evidence=True,
-                    retrieval_mode="contact_resolution",context_count=0)
+                    retrieval_mode="contact_resolution",context_count=0,
+                    _request_plan=request_plan)
     prior = tools.restore_history_sources(history)
     if history:
         hints=set(guid for turn in history for guid in turn['source_guids'])
@@ -335,6 +336,7 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                     answer=result["notice"],
                     sources=[], contact_choices=tools.choices, insufficient_evidence=True,
                     retrieval_mode="contact_resolution", context_count=0,
+                    _request_plan=request_plan,
                 )
     messages.append({"role": "system", "content":
                      "The retrieval budget is complete. Produce the final JSON answer using verified "
