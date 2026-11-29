@@ -131,6 +131,8 @@ class ResearchPlannerTests(unittest.TestCase):
         def send(url,method,payload,headers):
             schema=payload['response_format']['json_schema']['schema']
             self.assertEqual(set(schema['properties']),{'mode'})
+            boundaries=json.loads(payload['messages'][1]['content'])['verified_boundaries']
+            self.assertNotIn('evidence_strategy',boundaries)
             return {'choices':[{'message':{'content':json.dumps(dict(mode='conversation_overview',direction='Sent'))}}]}
         with self.assertRaises(InvalidRequestPlan):
             plan_evidence_strategy('Analyze this conversation',[],plan,send,'synthetic','secret')

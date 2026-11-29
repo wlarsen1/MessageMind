@@ -713,7 +713,18 @@
               "either"
             ],
             "request_state": true,
-            "insufficient": false
+            "insufficient": false,
+            "history_sampling": [
+              {
+                "name": "Presty",
+                "population_count": 2,
+                "sampled_count": 2,
+                "complete": true,
+                "min_periods": 1,
+                "first_date": "2026-11-20",
+                "last_date": "2026-11-20"
+              }
+            ]
           }
         },
         {
@@ -735,7 +746,18 @@
               "either"
             ],
             "request_state": true,
-            "insufficient": false
+            "insufficient": false,
+            "history_sampling": [
+              {
+                "name": "Presty",
+                "population_count": 2,
+                "sampled_count": 2,
+                "complete": true,
+                "min_periods": 1,
+                "first_date": "2026-11-20",
+                "last_date": "2026-11-20"
+              }
+            ]
           }
         },
         {
@@ -757,7 +779,18 @@
               "either"
             ],
             "request_state": true,
-            "insufficient": false
+            "insufficient": false,
+            "history_sampling": [
+              {
+                "name": "Presty",
+                "population_count": 2,
+                "sampled_count": 2,
+                "complete": true,
+                "min_periods": 1,
+                "first_date": "2026-11-20",
+                "last_date": "2026-11-20"
+              }
+            ]
           }
         }
       ],
