@@ -10,6 +10,28 @@ from server.subject_transitions import transition_subjects
 
 class InvalidRequestPlan(ValueError):
     """The model could not produce a valid plan after one bounded correction."""
+    def __init__(self,code='invalid_contract'):
+        self.code=code
+        super().__init__('The requested scope could not be interpreted safely.')
+
+
+def validation_feedback(error):
+    # Only static validator messages are returned. Never log a raw model plan
+    # or interpolate JSON/date parse exceptions containing request data.
+    errors={
+        'Invalid research plan fields':('plan_fields','Return every required field, with no additional fields.'),
+        'No verified plan to inherit':('inheritance','Use replace/clear when previous_plan is null; inherit requires an existing plan, empty scope_updates and empty subject_change.'),
+        'Subject change must be grounded in the current question':('change_reference','Copy subject_change literally from the current question, even for an initial replace/clear plan.'),
+        'Subject transition conflicts with the requested subjects':('transition_shape','Use subjects only for replace. Use scope_updates only for rescope. Clear has neither.'),
+        'Scope changes need an existing subject':('scope_reference','Rescope needs previous subjects and nonempty scope_updates. Without previous_plan, reconstruct the subject with replace.'),
+        'Subject must be grounded in the request':('subject_reference','Copy the contact/group phrase literally from allowed request text, preserving spelling. Do not expand names or relationship labels.'),
+        'A pronoun cannot replace a saved contact reference':('pronoun_reference','Use inherit/rescope with the prior contact; do not resolve a pronoun as a saved name.'),
+        'Date phrase is not grounded in the question':('date_reference','Copy each date phrase literally from the current or inherited question, without paraphrasing.'),
+        'Author research must use received messages':('author_direction','Use Received for author scope.'),
+        'Unresolved requests cannot retrieve subjects':('clarification_conflict','For clarification, return empty subjects and null date windows.'),
+    }
+    code,hint=errors.get(str(error),('invalid_contract','Check the required fields, date windows, subject types and transition contract.'))
+    return code,hint
 
 
 @dataclass(frozen=True)
@@ -149,11 +171,10 @@ def plan_request(question,previous_questions,today,tz,request_json,model,api_key
         content=result['choices'][0]['message']['content']
         try:
             return parse_plan(content,question,previous_questions,contact_filter,previous_plan)
-        except (ValueError,TypeError,KeyError):
+        except (ValueError,TypeError,KeyError) as error:
+            code,hint=validation_feedback(error)
             if attempt:
-                raise InvalidRequestPlan('The requested scope could not be interpreted safely.') from None
+                raise InvalidRequestPlan(code) from None
             messages=[*messages,{'role':'assistant','content':content},
-                      {'role':'user','content':'The proposed plan failed validation. Return a corrected plan. '
-                       'Keep an existing contact with inherit/rescope; replace only a currently named identity. '
-                       'Use clear for an unrelated global request. Ground all names and changes in the allowed '
-                       'request text; use null date windows when clarification is needed. Do not retrieve messages.'}]
+                      {'role':'user','content':json.dumps(dict(validation_error=code,correction=hint,
+                          instruction='Return a corrected plan under the original request boundaries. Do not retrieve messages.'))}]

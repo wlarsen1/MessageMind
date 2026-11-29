@@ -209,10 +209,10 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 return jsonify(**outcome)
             except InvalidRequestState as error:
                 return jsonify(error=str(error)),400
-            except InvalidRequestPlan:
-                app.logger.warning('request_plan_invalid correction_attempts=1')
+            except InvalidRequestPlan as error:
+                app.logger.warning('request_plan_invalid code=%s correction_attempts=1',error.code)
                 return jsonify(error="I couldn't safely interpret that change. Please specify the person, "
-                                     "conversation type, or dates you want to change."),422
+                                     "conversation type, or dates you want to change.",plan_error=error.code),422
             except (ValueError, TypeError, KeyError, IndexError, RuntimeError):
                 app.logger.warning("message_tool_workflow_unavailable")
                 return jsonify(error="The message investigation could not be completed. "
