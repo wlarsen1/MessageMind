@@ -42,6 +42,8 @@ class RequestPlanTests(unittest.TestCase):
         code,hint=validation_feedback(ValueError('Subject must be grounded in the request'))
         self.assertEqual(code,'subject_reference')
         self.assertIn('literally',hint)
+        self.assertIn('CURRENT question',hint)
+        self.assertIn('subject_action=rescope',hint)
 
     def test_inherited_reference_and_invalid_subjects(self):
         value=dict(scope='author',phrase='Mom',direction='Received')
