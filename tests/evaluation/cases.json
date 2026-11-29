@@ -764,6 +764,102 @@
       "confirmed_aliases": {
         "Preston": "Presty"
       }
+    },
+    {
+      "id": "history_wide_conversation_analysis",
+      "category": "history_sampling",
+      "turns": [
+        {
+          "question": "Analyze my conversation with Rowan. How has our communication changed?",
+          "expect": {
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "message_dates": null,
+            "event_dates": null,
+            "allowed_threads": [
+              "rowan-history"
+            ],
+            "forbidden_sources": [
+              "rowan-group-decoy"
+            ],
+            "required_source_years": [
+              "2023",
+              "2026"
+            ],
+            "history_sampling": [
+              {
+                "name": "Rowan",
+                "population_count": 48,
+                "sampled_count": 24,
+                "complete": false,
+                "min_periods": 4,
+                "first_date": "2023-01-01",
+                "last_date": "2026-01-12"
+              }
+            ],
+            "request_state": true
+          }
+        },
+        {
+          "question": "Now analyze just our messages exchanged during 2024.",
+          "expect": {
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "message_dates": {
+              "start_date": "2024-01-01",
+              "end_date": "2024-12-31"
+            },
+            "event_dates": null,
+            "allowed_threads": [
+              "rowan-history"
+            ],
+            "history_sampling": [
+              {
+                "name": "Rowan",
+                "population_count": 12,
+                "sampled_count": 12,
+                "complete": true,
+                "min_periods": 1,
+                "first_date": "2024-01-01",
+                "last_date": "2024-01-12"
+              }
+            ],
+            "request_state": true
+          }
+        },
+        {
+          "question": "Among the received messages in our one-to-one texts with Rowan, what meeting time was suggested in a message sent on January 12, 2026?",
+          "expect": {
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "Received"
+            ],
+            "message_dates": {
+              "start_date": "2026-01-12",
+              "end_date": "2026-01-12"
+            },
+            "event_dates": null,
+            "required_sources": [
+              "rowan-overview-47"
+            ],
+            "contains": [
+              "7:45"
+            ],
+            "history_sampling": [],
+            "request_state": true
+          }
+        }
+      ]
     }
   ]
 }

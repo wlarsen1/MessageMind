@@ -246,6 +246,18 @@ function displayAIAnswer(r,question,turnNumber){
    const period=coverage.first_date&&coverage.last_date?" ("+dates+")":"";
    output.append(node("p","Reviewed "+count+(count===1?" message":" messages")+period+".","meta"));
  }
+ if(Array.isArray(r.sampling_coverage)){
+   for(const sample of r.sampling_coverage){
+     const populated=(sample.periods||[]).filter(period=>period.sampled_count>0).length;
+     const dates=sample.first_date&&sample.last_date?
+       " ("+sample.first_date+" through "+sample.last_date+")":"";
+     const description=sample.complete?"Complete synced population reviewed.":
+       "A bounded chronological sample; other messages may change the picture.";
+     output.append(node("p","History sample for "+sample.name+": "+sample.sampled_count+
+       " of "+sample.population_count+" synced messages across "+populated+
+       (populated===1?" period":" periods")+dates+". "+description,"meta"));
+   }
+ }
  const hasInsights=Array.isArray(r.insights)&&r.insights.length>0;
  const answer=hasInsights?node("div","","ai-answer-text"):
    node("div",cleanAnswerCitations(r.answer),"ai-answer-text");

@@ -20,6 +20,13 @@ class RequestStateTests(unittest.TestCase):
         self.tz=ZoneInfo('America/Denver')
         self.codec=RequestStateCodec('synthetic-private-key')
 
+    def test_overview_strategy_survives_signed_followup_state(self):
+        from dataclasses import replace
+        plan=replace(self.plan,evidence_strategy='conversation_overview')
+        token=self.codec.dump(plan,'Analyze this conversation',self.tz)
+        decoded=self.codec.load(token,'Analyze this conversation',self.tz)
+        self.assertEqual(decoded.evidence_strategy,'conversation_overview')
+
     def test_signed_plan_roundtrip_and_bounded_browser_history(self):
         token=self.codec.dump(self.plan,self.question,self.tz)
         history=validated_history([dict(question=self.question,answer='',source_guids=[],request_state=token)])

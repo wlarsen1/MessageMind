@@ -92,6 +92,8 @@ class MessageAgentTests(unittest.TestCase):
                            subject_ids=[item['id'] for item in available] if wants else [])
             elif name=='research_global_scope':
                 value=dict(direction=planned_direction)
+            elif name=='research_evidence_strategy':
+                value={'mode':'investigate'}
             elif name=='research_subject_scopes':
                 value={}
                 for i,item in enumerate(data['subjects']):

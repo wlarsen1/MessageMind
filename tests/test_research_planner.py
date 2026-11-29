@@ -25,6 +25,7 @@ class ResearchPlannerTests(unittest.TestCase):
                     'research_references':dict(names=list(names)),
                     'research_population':dict(population=selection,subject_ids=['I0'] if selection=='subjects' else []),
                     'research_global_scope':dict(direction='Received'),
+                    'research_evidence_strategy':dict(mode='investigate'),
                     'research_subject_scopes':scope or {'S0':dict(scope='written_by_person_in_any_chat',direction='received_from_others')}}
             return {'choices':[{'message':{'content':json.dumps(values[name])}}]}
         tools=MessageTools(rest,None,ZoneInfo('UTC'),contact_filter=contact_filter)
@@ -94,6 +95,7 @@ class ResearchPlannerTests(unittest.TestCase):
                     elif name=='research_population':
                         ids=[ref['id'] for ref in data['available_subjects']]
                         value=dict(population='subjects' if ids else 'clarify',subject_ids=ids)
+                    elif name=='research_evidence_strategy':value=dict(mode='investigate')
                     else:value={'S0':dict(scope='one_to_one_exchange',direction='both_sides')}
                     return {'choices':[{'message':{'content':json.dumps(value)}}]}
                 tools=MessageTools(rest,None,ZoneInfo('UTC'))
@@ -120,6 +122,19 @@ class ResearchPlannerTests(unittest.TestCase):
         self.assertTrue(resolved)
         self.assertEqual(plan.subjects[0].phrase,'Mom')
         self.assertNotIn('research_population',[name for name,_ in self.calls])
+
+    def test_evidence_strategy_cannot_rewrite_verified_population(self):
+        from server.research_planner import plan_evidence_strategy
+        from server.request_plan import RequestPlan,SubjectPlan
+        from server.request_dates import RequestDates
+        plan=RequestPlan(RequestDates(),(SubjectPlan('direct','Rowan','either'),))
+        def send(url,method,payload,headers):
+            schema=payload['response_format']['json_schema']['schema']
+            self.assertEqual(set(schema['properties']),{'mode'})
+            return {'choices':[{'message':{'content':json.dumps(dict(mode='conversation_overview',direction='Sent'))}}]}
+        with self.assertRaises(InvalidRequestPlan):
+            plan_evidence_strategy('Analyze this conversation',[],plan,send,'synthetic','secret')
+        self.assertEqual(plan.subjects[0].direction,'either')
 
     def test_scope_compiler_rejects_foreign_handles_and_preserves_identity(self):
         refs=[dict(kind='person',phrase='Mom')]

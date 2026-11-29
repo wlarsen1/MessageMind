@@ -44,6 +44,7 @@ class MessageTools:
         self.global_direction = 'either'
         self.hydrated_threads=set()
         self.metadata_cache={}
+        self.overview_samples=[]
 
     def set_request_dates(self,dates):
         self.request_dates=dates
