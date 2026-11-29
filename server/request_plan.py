@@ -24,7 +24,11 @@ def validation_feedback(error):
         'Subject change must be grounded in the current question':('change_reference','Copy subject_change literally from the current question, even for an initial replace/clear plan.'),
         'Subject transition conflicts with the requested subjects':('transition_shape','Use subjects only for replace. Use scope_updates only for rescope. Clear has neither.'),
         'Scope changes need an existing subject':('scope_reference','Rescope needs previous subjects and nonempty scope_updates. Without previous_plan, reconstruct the subject with replace.'),
-        'Subject must be grounded in the request':('subject_reference','Copy the contact/group phrase literally from allowed request text, preserving spelling. Do not expand names or relationship labels.'),
+        'Subject must be grounded in the request':('subject_reference',
+            'For replace with previous_plan, a new identity phrase must appear literally in the CURRENT question or explicit contact filter. '
+            'An old name from previous questions is not a replacement. For the same person with a different conversation scope, '
+            'use subject_action=rescope, subjects=[], and scope_updates selecting the existing subject_index. '
+            'For a continuation use inherit. Without previous_plan, copy the identity literally from the allowed request text.'),
         'A pronoun cannot replace a saved contact reference':('pronoun_reference','Use inherit/rescope with the prior contact; do not resolve a pronoun as a saved name.'),
         'Date phrase is not grounded in the question':('date_reference','Copy each date phrase literally from the current or inherited question, without paraphrasing.'),
         'Author research must use received messages':('author_direction','Use Received for author scope.'),
