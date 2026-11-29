@@ -33,3 +33,9 @@ Contact and group handles are reverified per request. Stable chat IDs constrain
 context expansion. Legacy group labels are explicitly qualified, and duplicate
 stable group names require clarification. Prior browser answers are not evidence.
 Tool definitions expose no SQL, database credentials, URLs, or write operations.
+
+## Owner-confirmed contact aliases
+
+Set `MM_CONTACT_ALIASES_JSON` privately on the single-owner Render service to a JSON object mapping an alternate name to an exact saved contact name. The default is `{}`. Save only mappings the owner has confirmed; keep personal mappings out of the repository. No database migration or Mac sync change is required.
+
+The shared resolver binds each alias to current verified directory identities on every request. It does not follow alias chains, fuzzy-match targets, rewrite message names, or combine identities. Missing targets remain unresolved. Duplicate target names or a collision with another contact's exact name require contact selection. An alias applies only to its complete normalized spelling, so it does not introduce new nickname or prefix guesses. A malformed configuration fails closed. Saved-name changes may require updating the mapping. This configuration is service-wide because MessageMind currently serves one owner; a multi-owner version needs owner-scoped persistence.

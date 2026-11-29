@@ -7,6 +7,9 @@ import re
 from pathlib import Path
 from time import monotonic
 from zoneinfo import ZoneInfo
+from unittest.mock import patch
+
+from server.contact_aliases import ENVIRONMENT_KEY
 
 from server.message_agent import answer_with_tools
 from server.message_tools import MessageTools
@@ -165,8 +168,11 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
             for index, turn in enumerate(case['turns']):
                 start = monotonic()
                 try:
-                    result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
-                        lambda _: ([[0.0]*DIMENSIONS],0),key,model)
+                    # Only owner configuration is supplied by the fixture. Model
+                    # interpretation and SQL retrieval still run without mocks.
+                    with patch.dict(os.environ,{ENVIRONMENT_KEY:json.dumps(case.get('confirmed_aliases',{}))}):
+                        result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
+                            lambda _: ([[0.0]*DIMENSIONS],0),key,model)
                     failures = grade(result,turn['expect'])
                     history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']][:6],
                                         request_state=result.get('request_state')))
