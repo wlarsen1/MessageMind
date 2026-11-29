@@ -63,6 +63,8 @@ FAMILY_LABELS = frozenset({
     "sister", "brother", "aunt", "uncle", "cousin",
     "wife", "husband", "partner", "son", "daughter",
 })
+RELATION_ALIASES=(frozenset({'mom','mum','mother'}),frozenset({'dad','father'}),
+                  frozenset({'grandma','grandmother'}),frozenset({'grandpa','grandfather'}))
 
 STOP={"me","myself","you","us","her","him","them","this","that","someone",
       "everybody","anyone","people","friends","contacts","all","the","a",
@@ -155,7 +157,8 @@ def candidate_score(needle,candidate):
     if normalized.startswith("my "):
         label = normalized[3:]
         if label in FAMILY_LABELS:
-            return 100 if label in names else 0
+            if label in names:return 100
+            return 95 if any(label in family and family.intersection(names) for family in RELATION_ALIASES) else 0
     query_parts=normalized.split()
     if len(query_parts)>1:
         # A multi-word name must match a complete name; never silently guess

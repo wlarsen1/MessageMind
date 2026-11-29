@@ -35,6 +35,6 @@ class RequestStateCodec:
             def window(item):
                 return DateWindow(date.fromisoformat(item['start_date']),date.fromisoformat(item['end_date'])) if item else None
             return RequestPlan(RequestDates(window(value['message_dates']),window(value['event_dates'])),
-                               tuple(SubjectPlan(**subject) for subject in value['subjects']))
+                               tuple(SubjectPlan(**subject) for subject in value['subjects']),value.get('global_direction','either'))
         except (BadData,ValueError,KeyError,TypeError) as error:
             raise InvalidRequestState('Conversation context expired or changed. Start a new conversation.') from error

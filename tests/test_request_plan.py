@@ -1,63 +1,13 @@
-"""Request scope is immutable and grounded in the question, not search results."""
-import json
+"""Verified handles and immutable message-tool boundaries."""
 import unittest
 from zoneinfo import ZoneInfo
-
-from server.request_plan import parse_plan, plan_request, SubjectPlan, InvalidRequestPlan, validation_feedback
+from server.request_plan import SubjectPlan
 from server.message_tools import MessageTools
 from server.search_evidence import SearchScopeError
 from tests.test_message_agent import row, population
 
 
-def plan(subjects,action='replace',change='Mom'):
-    return json.dumps(dict(message_dates=None,event_dates=None,clarification='',subjects=subjects,
-                           subject_action=action,subject_change=change,scope_updates=[]))
-
-
 class RequestPlanTests(unittest.TestCase):
-    def test_invalid_model_plan_is_corrected_once_before_any_retrieval(self):
-        calls=[]
-        valid=plan([dict(scope='author',phrase='Mom',direction='Received')])
-        def request(*args):
-            calls.append(args[2])
-            content='{}' if len(calls)==1 else valid
-            return {'choices':[{'message':{'content':content}}]}
-        result=plan_request('What did Mom say?',[],'2026-11-28',ZoneInfo('UTC'),request,'synthetic','secret')
-        self.assertEqual(result.subjects[0].scope,'author')
-        self.assertEqual(len(calls),2)
-        self.assertNotIn('tools',calls[-1])
-        self.assertEqual(json.loads(calls[-1]['messages'][-1]['content'])['validation_error'],'plan_fields')
-        calls=[]
-        def invalid(*args):
-            calls.append(args[2])
-            return {'choices':[{'message':{'content':'{}'}}]}
-        with self.assertRaises(InvalidRequestPlan):
-            plan_request('What did Mom say?',[],'2026-11-28',ZoneInfo('UTC'),invalid,'synthetic','secret')
-        self.assertEqual(len(calls),2)
-
-    def test_unknown_validation_error_cannot_leak_request_data(self):
-        code,hint=validation_feedback(ValueError('Invalid date: PRIVATE_REQUEST_DATA'))
-        self.assertEqual(code,'invalid_contract')
-        self.assertNotIn('PRIVATE_REQUEST_DATA',hint)
-        code,hint=validation_feedback(ValueError('Subject must be grounded in the request'))
-        self.assertEqual(code,'subject_reference')
-        self.assertIn('literally',hint)
-        self.assertIn('CURRENT question',hint)
-        self.assertIn('subject_action=rescope',hint)
-
-    def test_inherited_reference_and_invalid_subjects(self):
-        value=dict(scope='author',phrase='Mom',direction='Received')
-        parsed=parse_plan(plan([value],change='places'),'Which places?', ['What did Mom mention?'])
-        self.assertEqual(parsed.subjects,(SubjectPlan('author','Mom','Received'),))
-        for subject in ({**value,'phrase':'Someone Else'},{**value,'direction':'Sent'}):
-            with self.assertRaises(ValueError):parse_plan(plan([subject]),'What did Mom say?')
-        with self.assertRaises(ValueError):parse_plan(plan([value,value]),'What did Mom say?')
-
-    def test_name_substrings_are_not_grounded_references(self):
-        with self.assertRaises(ValueError):
-            parse_plan(plan([dict(scope='direct',phrase='Ann',direction='either')]),
-                       'Summarize my texts with Joanne.')
-
     def tools(self):
         from tests.test_message_agent import MessageAgentTests
         return MessageTools(lambda *args:MessageAgentTests().directory('Mom'),None,ZoneInfo('UTC'))

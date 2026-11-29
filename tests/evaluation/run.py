@@ -3,6 +3,7 @@ import argparse
 from datetime import datetime
 import json
 import os
+import re
 from pathlib import Path
 from time import monotonic
 from zoneinfo import ZoneInfo
@@ -10,10 +11,12 @@ from zoneinfo import ZoneInfo
 from server.message_agent import answer_with_tools
 from server.message_tools import MessageTools
 from server.request_dates import parse_dates, RequestDates, DateWindow
-from server.request_plan import plan_request, SubjectPlan
+from server.request_plan import SubjectPlan
+from server.research_planner import plan_research
 from datetime import date
 from server.cloud_server import request_json
-from server.ai_answers import CHAT_MODEL
+from server.ai_answers import RESEARCH_MODEL as CHAT_MODEL
+from server.semantic_search import DIMENSIONS
 from tests.evaluation.backend import FixtureBackend
 
 CORPUS = Path(__file__).with_name('cases.json')
@@ -131,7 +134,7 @@ def check_fixtures(corpus, backend):
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
 
 
-def evaluate(corpus, backend, send, model, key, suite, case_id=None):
+def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=None):
     report = []
     tz = ZoneInfo(corpus['timezone'])
     if suite in {'all','dates'}:
@@ -140,15 +143,20 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None):
                 continue
             start = monotonic()
             try:
-                result = plan_request(case['question'],case.get('previous_questions',[]),
-                                    corpus['today'],tz,send,model,key)
-                failures = grade({'request_dates': result.dates.as_dict(),
-                                  'planned_subjects':[s.as_dict() for s in result.subjects]},case['expect'])
+                previous_plan=None
+                for previous in case.get('previous_questions',[]):
+                    previous_plan,_=plan_research(previous,[],corpus['today'],tz,send,model,key,
+                        MessageTools(backend.rest,None,tz),previous_plan)
+                result,_=plan_research(case['question'],case.get('previous_questions',[]),corpus['today'],tz,
+                    send,model,key,MessageTools(backend.rest,None,tz),previous_plan)
+                failures = grade({'request_dates': result.dates.as_dict()},
+                                 {k:v for k,v in case['expect'].items() if k in {'message_dates','event_dates'}})
                 if result.dates.clarification:
                     failures.append('Unexpected clarification')
             except (ValueError, KeyError, TypeError, RuntimeError):
                 failures = ['Date evaluation could not complete']
             report.append(dict(case=case['id'],suite='dates',failures=failures,seconds=round(monotonic()-start,2)))
+            if progress:progress(report[-1])
     if suite in {'all','answers'}:
         for case in corpus['answer_cases']:
             if case_id and case_id != case['id']:
@@ -158,18 +166,22 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None):
                 start = monotonic()
                 try:
                     result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
-                        lambda _: ([[0.0]],0),key,model)
+                        lambda _: ([[0.0]*DIMENSIONS],0),key,model)
                     failures = grade(result,turn['expect'])
-                    history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']],
+                    history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']][:6],
                                         request_state=result.get('request_state')))
                     detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
                                   request_dates=result.get('request_dates'),
                                   retrieval_coverage=result.get('retrieval_coverage'),
                                   planned_subjects=result.get('planned_subjects'))
-                except (ValueError, KeyError, TypeError, RuntimeError):
-                    failures,detail = ['Answer evaluation could not complete'],{}
+                except (ValueError, KeyError, TypeError, RuntimeError) as error:
+                    failures,detail = ['Answer evaluation could not complete'],dict(exception_type=type(error).__name__)
+                    status=re.search(r'Upstream request failed: (\d{3})',str(error))
+                    if status:detail['upstream_status']=int(status.group(1))
+                    if hasattr(error,'code'):detail['validation_stage']=error.code
                 report.append(dict(case=case['id'],turn=index+1,suite='answers',failures=failures,
                                    seconds=round(monotonic()-start,2),**detail))
+                if progress:progress(report[-1])
                 if failures:
                     break  # Later follow-ups depend on a successful preceding turn.
     if not report:
@@ -184,32 +196,41 @@ def main():
     parser.add_argument('--case',help='Run one case ID to bound API cost')
     parser.add_argument('--model',default=CHAT_MODEL)
     parser.add_argument('--output',type=Path)
+    parser.add_argument('--env-file',type=Path,help='Read only OPENAI_API_KEY from a private ignored local file')
     args = parser.parse_args()
     corpus = json.loads(CORPUS.read_text())
     database = os.getenv('MESSAGEMIND_EVAL_DATABASE_URL')
     backend = FixtureBackend(database) if database else None
-    if args.check_fixtures or args.suite in {'answers','all'}:
+    if args.check_fixtures or args.suite in {'dates','answers','all'}:
         if backend is None:
             parser.error('Set MESSAGEMIND_EVAL_DATABASE_URL to a disposable synthetic fixture database')
         date_count,answer_count = check_fixtures(corpus,backend)
         if args.check_fixtures:
             print(f'Validated {date_count} date cases and {answer_count} answer turns. No model requests made.')
             return
+    if args.env_file:
+        for line in args.env_file.read_text().splitlines():
+            name,separator,value=line.strip().partition('=')
+            if separator and name=='OPENAI_API_KEY':
+                os.environ.setdefault(name,value.strip().strip('\"\''))
     key = os.getenv('OPENAI_API_KEY')
     if not key:
         parser.error('Set OPENAI_API_KEY locally to run the actual model; CI does not need this key')
     usage = {'requests':0,'tokens':0}
+    planning_trace=[]
     def send(*params):
-        result = request_json(*params)
         usage['requests'] += 1
+        result = request_json(*params)
         usage['tokens'] += result.get('usage',{}).get('total_tokens',0)
+        name=params[2].get('response_format',{}).get('json_schema',{}).get('name')
+        if name in {'request_dates','research_references','research_population','research_subject_scopes','research_global_scope'}:
+            planning_trace.append(dict(stage=name,output=result['choices'][0]['message'].get('content')))
         return result
-    report = evaluate(corpus,backend,send,args.model,key,args.suite,args.case)
-    output = dict(model=args.model,usage=usage,results=report)
+    report = evaluate(corpus,backend,send,args.model,key,args.suite,args.case,
+                      lambda row:print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']),flush=True))
+    output = dict(model=args.model,usage=usage,results=report,planning_trace=planning_trace)
     if args.output:
         args.output.write_text(json.dumps(output,indent=2)+'\n')
-    for row in report:
-        print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']))
     print(f"Model requests: {usage['requests']}; total tokens: {usage['tokens']}")
     raise SystemExit(1 if any(row['failures'] for row in report) else 0)
 

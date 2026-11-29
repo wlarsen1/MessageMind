@@ -1,6 +1,6 @@
 # Retrieval evaluations
 
-This is a versioned synthetic question-and-answer corpus for MessageMind's existing research workflow. It covers eight request-plan interpretations and seventeen answer turns: inherited/replaced dates, paraphrases, an explicit historical day, duplicate group names, Kate versus Katie, ambiguous Jordyn contacts, a multi-day booking, and unverified locations.
+This is a versioned synthetic question-and-answer corpus for MessageMind's existing research workflow. It covers eight date interpretations and twenty-three answer turns: inherited/replaced dates, paraphrases, an explicit historical day, duplicate group names, Kate versus Katie, ambiguous Jordyn contacts, a multi-day booking, unverified locations, scope/global transitions, and Preston/Presty name extraction.
 
 ## Free checks in CI
 
@@ -23,7 +23,7 @@ export MESSAGEMIND_EVAL_DATABASE_URL='dbname=messagemind_evaluation'
 python3 -m tests.evaluation.run --check-fixtures
 ```
 
-Configure `OPENAI_API_KEY` privately in your environment. Do not commit or paste it into a report. Request-plan evaluations (the `dates` suite, which now checks dates and subject scope) need no database:
+Configure `OPENAI_API_KEY` privately in your environment or in an ignored local `.env` file. Do not commit it or paste it into a report. Add `--env-file .env` to read only that key. All suites, including `dates`, require the disposable synthetic database because the production planner resolves metadata before selecting scope:
 
 ```sh
 python3 -m tests.evaluation.run --suite dates --case inherit --output /tmp/mm-eval-inherit.json
@@ -32,13 +32,13 @@ python3 -m tests.evaluation.run --suite answers --case moving_followups --output
 python3 -m tests.evaluation.run --suite all --output /tmp/mm-eval-all.json
 ```
 
-The default model matches the production research model. `--model` allows an explicit comparison. Each invocation runs cases once, reports requests/tokens, and exits nonzero on failure. Repeat manually to assess consistency; a single pass is not a reliability percentage. Answer cases call `answer_with_tools`, including its actual date/subject planner, scoped retrieval and independent final-claim review, against the real PostgreSQL retrieval functions. No canned model responses are supplied. Follow-ups carry reverified source GUIDs through the same history shape used by the app; a failed turn stops later dependent turns.
+The default model matches production research (`gpt-4.1`, optionally configured through `MM_RESEARCH_MODEL`). Four planning requests normally precede investigation and review, increasing cost and latency compared with the former combined mini-model planner. `--model` allows an explicit comparison. Each invocation runs cases once, reports requests/tokens, and exits nonzero on failure. Repeat manually to assess consistency; a single pass is not a reliability percentage. Answer cases call `answer_with_tools`, including its actual date/subject planner, scoped retrieval and independent final-claim review, against the real PostgreSQL retrieval functions. No canned model responses are supplied. Follow-ups carry reverified source GUIDs through the same history shape used by the app; a failed turn stops later dependent turns.
 
 Grading checks required and forbidden citations, requested windows, allowed stable thread IDs, supported answer details, ambiguity selection and evidence sufficiency. Expected words are grounded details, not exact prose snapshots. Failing results should be inspected rather than loosening the gold expectations to make a model pass. Reports include synthetic answer text and source GUIDs, never the API key or real message data.
 
 ## Coverage limits
 
-The fixture backend supplies a synthetic contact directory and reverified prior messages. It uses real lexical and chronological SQL, but deliberately returns no semantic/embedding candidates. It therefore does not validate embedding recall, production imports, browser authentication or UI rendering. Live account acceptance checks remain separate. Date-only cases use the corpus's fixed local clock; answer cases use explicit historical dates and the production clock. Neither CI fixture validation nor scripted unit tests should be presented as a real-model evaluation run.
+The fixture backend supplies a synthetic contact directory and reverified prior messages. It uses real lexical and chronological SQL, but deliberately returns no semantic/embedding candidates. It therefore does not validate embedding recall, production imports, browser authentication or UI rendering. Live account acceptance checks remain separate. Date cases use the corpus's fixed local clock; answer cases use explicit historical dates and the production clock. Neither CI fixture validation nor scripted unit tests should be presented as a real-model evaluation run.
 
 ## Scope and claim verification
 
@@ -46,6 +46,8 @@ The planner binds verified target handles, author/direct/group scope and directi
 
 Narrative answers get an independent verification pass that sees the request plan, search coverage, sources and exact facts. It classifies claims by meaning rather than trusting the draft's labels. Claims classified as absence must pass server proof rules for the complete planned population and dates. This adds a bounded model request and some latency; it does not make semantic verification infallible. Fixture/contract tests exercise enforcement deterministically, while actual-model runs and live acceptance checks assess interpretation and review quality.
 
-Answer evaluations carry the server-signed request plan between turns using the same `request_state` field as the browser. Unit regressions separately verify signed-state tampering/expiry, inherited author scope despite a proposed direct scope, explicit scope/global changes, and date override through the authenticated route. The standalone request-plan/date suite has no signed previous turn and still tests reconstruction from prior question text.
+Answer evaluations carry the server-signed request plan between turns using the same `request_state` field as the browser. Date cases build previous plans using the actual planner against synthetic metadata, then evaluate the follow-up date window. No stage receives a canned model decision.
 
-Scope-only transitions now use `rescope` updates by prior subject index, so pronouns cannot become replacement contact names. Additional model cases cover generic group inclusion, a direct-only scope switch, and both identity correction and a global historical-day question after an unresolved contact. A signed unresolved intent permits those follow-ups, while database identity verification remains mandatory. Fixture checks validate source expectations; the actual-model runner must still be invoked separately.
+The planner extracts literal references, resolves metadata, selects only verified handles, then compiles scope/direction without a free-form identity field. A missing/overlong reference can receive one metadata-only repair when population selection requests clarification; ambiguous verified identities still require selection. Cases cover generic group inclusion, a direct-only scope switch, known-contact replacement, and both identity correction and global historical-day requests after clarification. The known-contact date case explicitly asks for messages exchanged in a period, avoiding ambiguity between when arrangements were sent and when plans occur. Preston/Presty are two saved names for one synthetic identity; the screenshot questions, including the “conversaion” typo, must resolve that identity and cite its thread.
+
+The synthetic directory adapter aggregates names from verified direct senders. It is not a full reproduction of production contact-directory SQL. Semantic RPCs deliberately return no candidates. Passing this suite therefore establishes the recorded synthetic acceptance results, not production recall or universal reliability. Fixture checks and mocked unit tests must never be reported as actual-model passes.

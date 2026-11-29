@@ -1,7 +1,8 @@
 """Interpret dates once, then enforce immutable request boundaries in every tool."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta, timezone
 import json
+from copy import deepcopy
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,10 @@ class RequestDates:
     messages: DateWindow | None = None
     events: DateWindow | None = None
     clarification: str = ''
+    inherited_messages: bool = field(default=False,compare=False,repr=False)
+    inherited_events: bool = field(default=False,compare=False,repr=False)
+    explicit_message_period: bool = field(default=False,compare=False,repr=False)
+    explicit_event_period: bool = field(default=False,compare=False,repr=False)
 
     def as_dict(self):
         return {'message_dates': self.messages.as_dict() if self.messages else None,
@@ -120,13 +125,69 @@ def parse_dates(content, question, previous_questions=()):
     return result
 
 
-def plan_dates(question, previous_questions, today, tz, request_json, model, api_key):
+class InvalidDatePlan(ValueError):
+    pass
+
+
+def dates_for_population(dates,same_subjects):
+    if same_subjects:
+        return dates
+    return replace(dates,
+        messages=None if dates.inherited_messages and not dates.explicit_message_period else dates.messages,
+        events=None if dates.inherited_events and not dates.explicit_event_period else dates.events)
+
+
+def plan_dates(question, previous_questions, today, tz, request_json, model, api_key,previous_dates=None):
+    response_format=deepcopy(FORMAT)
+    if previous_dates is not None:
+        properties=response_format['json_schema']['schema']['properties']
+        for field in ('message_dates','event_dates'):
+            properties[field]={'anyOf':[properties[field],{'type':'string','enum':['keep']},
+                {'type':'object','properties':{'keep':{'type':'boolean','enum':[True]},'phrase':{'type':'string'}},
+                 'required':['keep','phrase'],'additionalProperties':False}]}
     response = request_json('https://api.openai.com/v1/chat/completions', 'POST', {
         'model': model, 'temperature': 0, 'max_completion_tokens': 400,
-        'response_format': FORMAT,
-        'messages': [{'role': 'system', 'content': INSTRUCTIONS},
+        'response_format': response_format,
+        'messages': [{'role': 'system', 'content': INSTRUCTIONS+"""
+When previous_dates is provided, it contains validated boundaries. Use the literal
+string keep for an unchanged window in a continuation or scope-only change.
+Use a new object for an explicit replacement and null for a window cleared by
+an unrelated question. First/last/oldest/newest describes ordering, not a date
+filter. Without a temporal constraint, use null and do not ask for a year.
+Never reconstruct a kept window or its phrase: the server copies it exactly.
+If the current question explicitly requests the SAME earlier period while changing
+the subject, return {"keep":true,"phrase":"literal current phrase"}. A bare keep
+means an implicit continuation and will be cleared if the subject population changes.
+"""},
                      {'role': 'user', 'content': json.dumps({
                          'question': question, 'previous_questions': previous_questions,
-                         'today': today, 'timezone': str(tz)}, ensure_ascii=False)}],
+                         'today': today, 'timezone': str(tz),
+                         'previous_dates':previous_dates.as_dict() if previous_dates else None}, ensure_ascii=False)}],
     }, {'Authorization': 'Bearer ' + api_key, 'Content-Type': 'application/json'})
-    return parse_dates(response['choices'][0]['message']['content'], question, previous_questions)
+    try:
+        value=json.loads(response['choices'][0]['message']['content'])
+        kept={}
+        explicit=set()
+        for field in ('message_dates','event_dates'):
+            window=value.get(field)
+            explicit_keep=isinstance(window,dict) and window.get('keep') is True
+            if window=='keep' or explicit_keep:
+                if previous_dates is None:
+                    raise ValueError('No validated dates to keep')
+                if explicit_keep:
+                    if set(window)!={'keep','phrase'} or not isinstance(window['phrase'],str):
+                        raise ValueError('Invalid previous-period reference')
+                    # Copying a trusted window introduces no new dates. A phrase
+                    # absent from this question is merely implicit continuity;
+                    # it cannot carry that period into a different population.
+                    if window['phrase'].strip() and window['phrase'].casefold() in question.casefold():
+                        explicit.add(field)
+                kept[field]=previous_dates.messages if field=='message_dates' else previous_dates.events
+                value[field]=None
+        result=parse_dates(json.dumps(value), question, previous_questions)
+        if result.clarification and any(kept.values()):
+            raise ValueError('Unresolved dates cannot retain search windows')
+        return RequestDates(kept.get('message_dates',result.messages),kept.get('event_dates',result.events),result.clarification,
+                            'message_dates' in kept,'event_dates' in kept,'message_dates' in explicit,'event_dates' in explicit)
+    except (ValueError,TypeError,KeyError) as error:
+        raise InvalidDatePlan('Invalid date interpretation') from error

@@ -33,6 +33,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify, request
 
 CHAT_MODEL = "gpt-4.1-mini"
+RESEARCH_MODEL = os.getenv('MM_RESEARCH_MODEL','gpt-4.1')
 MAX_EVIDENCE = 24
 MAX_EXCERPT = 700
 MAX_PROMPT_CHARS = 16500
@@ -204,13 +205,13 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                 return jsonify(error="OpenAI API key not configured in Render"), 503
             try:
                 outcome = tool_answer(q, history, tz, rest, request_json, embedding_request,
-                                      api_key, CHAT_MODEL, contact_filter=contact,
+                                      api_key, RESEARCH_MODEL, contact_filter=contact,
                                       selected_key=selected_key)
                 return jsonify(**outcome)
             except InvalidRequestState as error:
                 return jsonify(error=str(error)),400
             except InvalidRequestPlan as error:
-                app.logger.warning('request_plan_invalid code=%s correction_attempts=1',error.code)
+                app.logger.warning('request_plan_invalid stage=%s',error.code)
                 return jsonify(error="I couldn't safely interpret that change. Please specify the person, "
                                      "conversation type, or dates you want to change.",plan_error=error.code),422
             except (ValueError, TypeError, KeyError, IndexError, RuntimeError):

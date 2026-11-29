@@ -40,6 +40,50 @@ class MessageTools:
         self.query_cache = {}
         self.coverage = SearchCoverage()
         self.bound_subjects = []
+        self.population_bound = False
+        self.global_direction = 'either'
+        self.hydrated_threads=set()
+        self.metadata_cache={}
+
+    def set_request_dates(self,dates):
+        self.request_dates=dates
+        self.event_windows=[dates.events.as_dict()] if dates.events else []
+        self.notices=[f"Request {kind.replace('_',' ')}: {window['start_date']} through {window['end_date']} ({self.tz})."
+                      for kind,window in dates.as_dict().items() if window]
+
+    def resolve_reference(self,kind,phrase):
+        if kind=='person':
+            result=self.find_contact(phrase)
+            if not result['resolved']:
+                self.clarification_prompt=result['notice']
+                return None
+            return dict(target=result['target'],name=result['name'])
+        result=self.find_group(phrase)
+        exact=[g for g in result['groups'] if g['name'].casefold()==phrase.casefold()]
+        candidates=exact or result['groups']
+        if result['ambiguous'] or len(candidates)!=1:
+            self.clarification_prompt=self.clarification_prompt or 'Which saved group do you mean?'
+            return None
+        return dict(target=candidates[0]['target'],name=candidates[0]['name'])
+
+    def bind_prepared_subjects(self,subjects,targets,global_direction='either'):
+        if len(subjects)!=len(targets) or len(set(targets))!=len(targets):
+            raise SearchScopeError('Invalid resolved subject handles')
+        bindings=[]
+        for subject,target in zip(subjects,targets):
+            store=self.groups if subject.scope=='group' else self.contacts
+            if target not in store:
+                raise SearchScopeError('Subject was not resolved from metadata')
+            bindings.append(dict(scope=subject.scope,target=target,direction=subject.direction))
+        self.bound_subjects=bindings
+        self.population_bound=True
+        self.global_direction=global_direction
+        if not bindings:
+            self.notices.append('All conversations; '+{'either':'both message directions','Received':'received messages','Sent':'sent messages'}[global_direction]+'.')
+        for subject in self.planned_subjects():
+            scope={'author':'Messages written by','direct':'One-to-one messages with','group':'Messages in group'}[subject['scope']]
+            suffix=' (including group chats)' if subject['scope']=='author' else ''
+            self.notices.append(f"{scope} {subject['name']}{suffix}.")
 
     def execute(self, name, arguments):
         validate_arguments(name, arguments)
@@ -47,42 +91,44 @@ class MessageTools:
         method = getattr(self, name)
         cache_key = json.dumps([name, arguments], sort_keys=True)
         if cache_key not in self.query_cache:
-            self.query_cache[cache_key] = method(**arguments)
+            result=method(**arguments)
+            if name in {'read_messages','search_topic'} and arguments.get('query','').strip():
+                from server.evidence_windows import attach_context
+                result=attach_context(self,result)
+            self.query_cache[cache_key] = result
         return self.query_cache[cache_key]
 
     def bind_subjects(self, subjects):
-        bindings=[]
+        targets=[]
         for subject in subjects:
-            if subject.scope=="group":
-                result=self.find_group(subject.phrase)
-                candidates=[g for g in result["groups"] if g["name"].casefold()==subject.phrase.casefold()]
-                candidates=candidates or result["groups"]
-                if result["ambiguous"] or len(candidates)!=1:
-                    self.clarification_prompt=self.clarification_prompt or "Which saved group do you mean?"
-                    return False
-                target=candidates[0]["target"]
-            else:
-                result=self.find_contact(subject.phrase)
-                if not result["resolved"]:
-                    self.clarification_prompt=result["notice"]
-                    return False
-                target=result["target"]
-            if any(b["target"]==target for b in bindings):
-                raise SearchScopeError("This request gives conflicting scopes for one subject")
-            bindings.append(dict(scope=subject.scope,target=target,direction=subject.direction))
-        self.bound_subjects=bindings
-        for subject in self.planned_subjects():
-            scope={'author':'Messages written by', 'direct':'One-to-one messages with',
-                   'group':'Messages in group'}[subject['scope']]
-            suffix=' (including group chats)' if subject['scope']=='author' else ''
-            self.notices.append(f"{scope} {subject['name']}{suffix}.")
+            reference=self.resolve_reference('group' if subject.scope=='group' else 'person',subject.phrase)
+            if reference is None:
+                return False
+            targets.append(reference['target'])
+        self.bind_prepared_subjects(subjects,targets)
         return True
+
+    def _metadata_rest(self,path,method='GET',data=None):
+        key=json.dumps([path,method,data],sort_keys=True)
+        if key not in self.metadata_cache:
+            self.metadata_cache[key]=self.rest(path,method,data)
+        return self.metadata_cache[key]
 
     def planned_subjects(self):
         return [{**binding,"name":(self.groups if binding["scope"]=="group" else self.contacts)
                  [binding["target"]]["name"]} for binding in self.bound_subjects]
 
     def _planned_arguments(self,name,arguments):
+        if self.population_bound and not self.bound_subjects and name in {
+                'read_messages','search_topic','count_messages','search_event_plans','message_activity'}:
+            if name=='message_activity':
+                if arguments['kind'] in {'presence','message_count'}:
+                    raise SearchScopeError('Use read_messages or count_messages for the global population')
+                return {**arguments,'target':'','direction':{'either':'total','Received':'received','Sent':'sent'}[self.global_direction]}
+            result={**arguments,'scope':'all','target':''}
+            if 'direction' in result:
+                result['direction']=self.global_direction
+            return result
         if not self.bound_subjects or name not in {
                 "read_messages","search_topic","count_messages","search_event_plans","message_activity"}:
             return arguments
@@ -102,7 +148,9 @@ class MessageTools:
         return result
 
     def find_contact(self, name):
-        resolved, choices = resolve(self.rest, name, self.selected_key)
+        if self.population_bound and not self.bound_subjects:
+            raise SearchScopeError('This request searches all conversations; names are not population selectors')
+        resolved, choices = resolve(self._metadata_rest, name, self.selected_key)
         if self.bound_subjects:
             allowed={self.contacts[b["target"]]["address"] for b in self.bound_subjects if b["scope"]!="group"}
             if not resolved or (allowed and resolved["address"] not in allowed):
@@ -116,7 +164,7 @@ class MessageTools:
                     "notice": choice_prompt(name, choices) if choices else
                     self.clarification_prompt}
         if self.contact_filter:
-            fixed, alternatives = resolve(self.rest, self.contact_filter, self.selected_key)
+            fixed, alternatives = resolve(self._metadata_rest, self.contact_filter, self.selected_key)
             if not fixed or alternatives or fixed["address"] != resolved["address"]:
                 raise ValueError("Contact conflicts with the owner's explicit filter")
         if not resolved["address"]:
@@ -129,6 +177,8 @@ class MessageTools:
                 "notice": "direct means exchanged one-to-one texts; author means their received texts in direct and group chats."}
 
     def find_group(self, name):
+        if self.population_bound and not self.bound_subjects:
+            raise SearchScopeError('Use retrieved stable-thread context within the global population')
         if self.bound_subjects:
             matches=[b for b in self.bound_subjects if b["scope"]=="group"
                      and name.casefold() in self.groups[b["target"]]["name"].casefold()]
@@ -137,7 +187,7 @@ class MessageTools:
             return {"groups":[dict(target=b["target"],name=self.groups[b["target"]]["name"],
                                    stable_identity=bool(self.groups[b["target"]].get("chat_guid"))) for b in matches],
                     "ambiguous":len(matches)>1}
-        result = self.rest("rpc/mm_tool_groups", "POST", {"p_name": name})
+        result = self._metadata_rest("rpc/mm_tool_groups", "POST", {"p_name": name})
         if not isinstance(result, dict) or not isinstance(result.get("groups"), list):
             raise TypeError("Invalid group directory response")
         rows = result["groups"]
@@ -171,6 +221,10 @@ class MessageTools:
                 if ambiguous else "Legacy records without chat IDs identify a stored group label only."}
 
     def _filters(self, scope, target, start_date, end_date, direction):
+        if self.population_bound and not self.bound_subjects:
+            if scope!='all' or target:
+                raise SearchScopeError('Search conflicts with the global population')
+            direction=self.global_direction
         if self.bound_subjects:
             binding=next((b for b in self.bound_subjects if b["target"]==target),None)
             if binding is None or scope!=binding["scope"]:
@@ -444,7 +498,7 @@ class MessageTools:
         guids = list(dict.fromkeys(guid for turn in history for guid in turn["source_guids"]))[-6:]
         if not guids or self.contact_filter:
             return []
-        if self.bound_subjects:
+        if self.bound_subjects or self.population_bound:
             from server.history_evidence import restore_scoped_sources
             return restore_scoped_sources(self, guids)
         rows = self.rest("rpc/mm_answer_context", "POST", {"p_guids": guids, "p_radius": 0})

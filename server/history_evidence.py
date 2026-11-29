@@ -19,7 +19,9 @@ def restore_scoped_sources(tools, guids):
         instant = datetime.fromisoformat(str(hint['timestamp']).replace('Z', '+00:00'))
         if instant.tzinfo is None:
             raise ValueError('Prior citation timestamp has no timezone')
-        for binding in tools.bound_subjects:
+        bindings=tools.bound_subjects or ([dict(scope='all',target='',direction=tools.global_direction)]
+                                         if tools.population_bound else [])
+        for binding in bindings:
             params = tools._filters(binding['scope'], binding['target'], None, None, binding['direction'])
             params.update(p_start=instant.isoformat(), p_end=(instant + timedelta(microseconds=1)).isoformat(),
                           p_query='', p_order='oldest', p_limit=12, p_offset=0)

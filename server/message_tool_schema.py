@@ -115,7 +115,8 @@ ANSWER_FORMAT = {
                     },
                     "required": ["claim_type", "text", "source_ids", "fact_ids"],
                 }},
-                "insufficient_evidence": {"type": "boolean"},
+                "insufficient_evidence": {"type": "boolean", "description":
+                    "True when requested facts cannot be verified, even if a supported caveat or related observation can be given."},
                 "clarification": {"type": "string", "maxLength": 500},
             },
             "required": ["insights", "insufficient_evidence", "clarification"],
