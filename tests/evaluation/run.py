@@ -46,6 +46,20 @@ def grade(result, expected):
             failures.append('Unrelated citation: ' + guid)
     if 'allowed_threads' in expected and any(row.get('chat_guid') not in expected['allowed_threads'] for row in sources):
         failures.append('Citation from a different conversation thread')
+    for year in expected.get('required_source_years',[]):
+        if not any(row['timestamp'].startswith(year+'-') for row in sources):
+            failures.append('Missing cited historical period: '+year)
+    if 'history_sampling' in expected:
+        samples=result.get('sampling_coverage',[])
+        if len(samples)!=len(expected['history_sampling']):
+            failures.append('Incorrect history-sampling strategy')
+        for sample,gold in zip(samples,expected['history_sampling']):
+            for field,value in gold.items():
+                if field=='min_periods':
+                    if sum(period['sampled_count']>0 for period in sample['periods'])<value:
+                        failures.append('Insufficient historical sample periods')
+                elif sample.get(field)!=value:
+                    failures.append('Incorrect sampling coverage: '+field)
     if expected.get('no_sources') and (sources or result.get('context_count',0)):
         failures.append('Retrieved citations before resolving ambiguity')
     if 'insufficient' in expected and result.get('insufficient_evidence') != expected['insufficient']:
@@ -134,6 +148,16 @@ def check_fixtures(corpus, backend):
         raise ValueError('Scoped follow-up citations lost context or crossed identity/date boundaries')
     if tools.coverage.searches[-1]['scope']!='author':
         raise ValueError('Plan scope was not enforced')
+    from server.conversation_sampling import sample_conversations
+    tools=MessageTools(backend.rest,None,ZoneInfo(corpus['timezone']))
+    if not tools.bind_subjects([SubjectPlan('direct','Rowan','either')]):
+        raise ValueError('Synthetic overview identity failed')
+    sample=sample_conversations(tools)[0]
+    if (sample['coverage']['population_count']!=48 or sample['coverage']['sampled_count']!=24
+            or {row['timestamp'][:4] for row in sample['messages']}!={'2023','2024','2025','2026'}):
+        raise ValueError('Synthetic chronological overview coverage failed')
+    if any(row['chat_guid']!='rowan-history' for row in tools.evidence.values()):
+        raise ValueError('Overview crossed the verified conversation boundary')
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
 
 
@@ -179,7 +203,7 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
                     detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
                                   request_dates=result.get('request_dates'),
                                   retrieval_coverage=result.get('retrieval_coverage'),
-                                  planned_subjects=result.get('planned_subjects'))
+                                  planned_subjects=result.get('planned_subjects'),sampling_coverage=result.get('sampling_coverage'))
                 except (ValueError, KeyError, TypeError, RuntimeError) as error:
                     failures,detail = ['Answer evaluation could not complete'],dict(exception_type=type(error).__name__)
                     status=re.search(r'Upstream request failed: (\d{3})',str(error))
@@ -229,7 +253,7 @@ def main():
         result = request_json(*params)
         usage['tokens'] += result.get('usage',{}).get('total_tokens',0)
         name=params[2].get('response_format',{}).get('json_schema',{}).get('name')
-        if name in {'request_dates','research_references','research_population','research_subject_scopes','research_global_scope'}:
+        if name in {'request_dates','research_references','research_population','research_subject_scopes','research_global_scope','research_evidence_strategy'}:
             planning_trace.append(dict(stage=name,output=result['choices'][0]['message'].get('content')))
         return result
     report = evaluate(corpus,backend,send,args.model,key,args.suite,args.case,

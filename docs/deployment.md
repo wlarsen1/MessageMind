@@ -21,7 +21,7 @@ in `server/message_tools.py`, and the bounded model conversation in
 `server/message_agent.py`. Existing exact statistics and ranking selection paths
 continue to use their verified calculators.
 
-The research planner in `server/research_planner.py` separates dates, literal references, metadata resolution, population and scope before reading message bodies. The default research model is `gpt-4.1`; `MM_RESEARCH_MODEL` is an optional override. Typical requests make four planning calls before investigation and review, so API cost and latency are higher than the former combined mini-model planner. No additional required Render setting, database migration or Mac sync change is needed for this refactor.
+The research planner in `server/research_planner.py` separates dates, literal references, metadata resolution, population and scope before reading message bodies. The default research model is `gpt-4.1`; `MM_RESEARCH_MODEL` is an optional override. Resolved-subject requests make five planning calls before investigation and review; global questions use four, so API cost and latency are higher than the former combined mini-model planner. No additional required Render setting, database migration or Mac sync change is needed for this refactor.
 
 Each request can perform up to 12 calls over six retrieval rounds, with at most
 36 cited message records and a 100-second upstream deadline. The Gunicorn config
@@ -39,3 +39,7 @@ Tool definitions expose no SQL, database credentials, URLs, or write operations.
 Set `MM_CONTACT_ALIASES_JSON` privately on the single-owner Render service to a JSON object mapping an alternate name to an exact saved contact name. The default is `{}`. Save only mappings the owner has confirmed; keep personal mappings out of the repository. No database migration or Mac sync change is required.
 
 The shared resolver binds each alias to current verified directory identities on every request. It does not follow alias chains, fuzzy-match targets, rewrite message names, or combine identities. Missing targets remain unresolved. Duplicate target names or a collision with another contact's exact name require contact selection. An alias applies only to its complete normalized spelling, so it does not introduce new nickname or prefix guesses. A malformed configuration fails closed. Saved-name changes may require updating the mapping. This configuration is service-wide because MessageMind currently serves one owner; a multi-owner version needs owner-scoped persistence.
+
+## History-wide conversation samples
+
+Broad conversation analyses use server-owned chronological sampling before answer generation. A dedicated strategy-planning call follows scope verification, so sampling strategy cannot rewrite the verified population. This adds one model call for resolved subject requests; no additional API credential, SQL migration, or Mac sync change is needed. Existing read-only message functions supply up to 24 sampled records across verified subjects, within the requested dates/direction. The browser displays actual sampling coverage; refresh the app after deployment to load the updated coverage display. See [sampling behavior and limits](troubleshooting.md#broad-conversation-analysis-covers-only-recent-messages).

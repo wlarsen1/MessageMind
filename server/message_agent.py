@@ -60,6 +60,14 @@ text use random. For exact counts use count_messages. A relevance sample cannot
 establish a first/last message, whole-history total, or absence.
 For relationship/tone analysis use query empty and inspect both recent and older
 messages when possible. Describe the actual date range and sample limitations.
+When history_overview_samples is supplied, the server has already sampled bounded
+chronological windows across the requested synced population. Inspect evidence from
+all nonempty periods before broad analysis; do not silently summarize only the latest
+window. Explain supported differences across periods when present and cite examples
+from those periods. Do not claim to have read the entire counted history unless the
+coverage is complete. Time-stratified samples are not statistically representative;
+never infer overall frequency, average behavior or a relationship diagnosis from them.
+Sparse/empty periods do not prove silence outside the synchronized database.
 For a topic such as moving, try related wording when needed and open_context for
 references such as 'these places'. Nearby messages may come from other speakers.
 The explicit speaker field identifies who wrote each message. Sent means you
@@ -177,6 +185,7 @@ def _finish(message, tools, calls, rounds):
         "evidence_coverage": (dict(message_count=len(tools.evidence),
                                     **({"first_date": dates[0], "last_date": dates[-1]} if dates else {}))
                               if tools.evidence else None),
+        "sampling_coverage":tools.overview_samples,
         "lookup_facts": tools.facts, "request_dates": tools.request_dates.as_dict(),
         "retrieval_coverage": tools.coverage.searches, "planned_subjects":tools.planned_subjects(),
     }
@@ -233,6 +242,7 @@ was established in an earlier message than the venue or booking confirmation.
             "question":question,"previous_questions":list(previous_questions),
             "planned_subjects":tools.planned_subjects(),
             "retrieval_coverage":tools.coverage.searches,
+            "sampling_coverage":tools.overview_samples,
             "target_event_windows": tools.event_windows,
             "request_dates": tools.request_dates.as_dict(),
             "proposed_answer": message.get("content"),
@@ -286,6 +296,10 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                     sources=[],contact_choices=tools.choices,insufficient_evidence=True,
                     retrieval_mode="contact_resolution",context_count=0,
                     _request_plan=request_plan)
+    overview = []
+    if request_plan.evidence_strategy == 'conversation_overview':
+        from server.conversation_sampling import sample_conversations
+        overview = sample_conversations(tools)
     prior = tools.restore_history_sources(history)
     if history:
         hints=set(guid for turn in history for guid in turn['source_guids'])
@@ -298,14 +312,14 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
             "contact_filter": contact_filter, "request_dates": request_dates.as_dict(),
             "planned_subjects": tools.planned_subjects(),
             "previous_questions": [turn["question"] for turn in history],
-            "reverified_previous_sources": prior,
+            "reverified_previous_sources": prior, "history_overview_samples":overview,
         }, ensure_ascii=False)},
     ]
-    calls = 0
+    calls = 1 if overview else 0
     for round_number in range(1, MAX_ROUNDS + 1):
         budget_ended = calls >= MAX_CALLS or monotonic() - start >= MAX_SECONDS
         message = _complete(request_json, messages, model, api_key,
-                            tools=not budget_ended, required=round_number == 1 and not budget_ended)
+                            tools=not budget_ended, required=round_number == 1 and not budget_ended and not overview)
         requested = message.get("tool_calls") or []
         if not requested:
             if (not budget_ended and calls < MAX_CALLS and tools.coverage.pending is not None

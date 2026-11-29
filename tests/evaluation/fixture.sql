@@ -18,3 +18,20 @@ insert into public.mm_evaluation_fixture values ('synthetic-v1');
 insert into public.messages values
 ('preston-plan','2026-11-20T20:00:00Z','Received','+18015550011','Presty','Presty','Want to work on the project together Friday?','preston-thread','direct',null),
 ('presty-reply','2026-11-20T20:05:00Z','Received','+18015550011','Presty','Presty','Thanks for helping. I will bring the notes.','preston-thread','direct',null);
+
+-- Broad analysis must reach older/middle periods despite a busy recent window.
+insert into public.messages
+select 'rowan-overview-'||lpad(g::text,2,'0'),
+       make_timestamptz(2023+g/12,1,1+g%12,18,0,0,'UTC'),
+       case when g%2=0 then 'Sent' else 'Received' end,
+       case when g%2=1 then '+18015550020' end,'Rowan','Rowan',
+       case g/12
+         when 0 then 'Thanks for studying together. I enjoy our friendly library sessions.'
+         when 1 then 'I am overwhelmed with work and need to pause our weekly meetings.'
+         when 2 then 'Glad we reconnected. Let us catch up over lunch next week.'
+         else case when g=47 then 'Meet at 7:45 at the library.'
+                   else 'Thanks for being flexible. Let us coordinate the project schedule.' end
+       end,'rowan-history','direct',null
+from generate_series(0,47) g;
+insert into public.messages values
+('rowan-group-decoy','2022-01-01T18:00:00Z','Received','+18015550020','Rowan','Rowan group','Unrelated group exchange','rowan-decoy','group',null);
