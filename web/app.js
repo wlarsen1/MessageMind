@@ -25,6 +25,9 @@ let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElement
                      " without a valid JSON response. Check Render logs and try again.");
    }
    if(!response.ok){
+     if(typeof data.plan_error==="string"&&/^[a-z_]{1,40}$/.test(data.plan_error)){
+       console.warn("MessageMind plan validation: "+data.plan_error);
+     }
      if(response.status===401){
        if($("conversationDialog").open)$("conversationDialog").close();
        token="";sessionStorage.removeItem("mm_token");

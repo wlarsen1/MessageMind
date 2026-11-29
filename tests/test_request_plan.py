@@ -3,7 +3,7 @@ import json
 import unittest
 from zoneinfo import ZoneInfo
 
-from server.request_plan import parse_plan, plan_request, SubjectPlan, InvalidRequestPlan
+from server.request_plan import parse_plan, plan_request, SubjectPlan, InvalidRequestPlan, validation_feedback
 from server.message_tools import MessageTools
 from server.search_evidence import SearchScopeError
 from tests.test_message_agent import row, population
@@ -26,6 +26,7 @@ class RequestPlanTests(unittest.TestCase):
         self.assertEqual(result.subjects[0].scope,'author')
         self.assertEqual(len(calls),2)
         self.assertNotIn('tools',calls[-1])
+        self.assertEqual(json.loads(calls[-1]['messages'][-1]['content'])['validation_error'],'plan_fields')
         calls=[]
         def invalid(*args):
             calls.append(args[2])
@@ -33,6 +34,14 @@ class RequestPlanTests(unittest.TestCase):
         with self.assertRaises(InvalidRequestPlan):
             plan_request('What did Mom say?',[],'2026-11-28',ZoneInfo('UTC'),invalid,'synthetic','secret')
         self.assertEqual(len(calls),2)
+
+    def test_unknown_validation_error_cannot_leak_request_data(self):
+        code,hint=validation_feedback(ValueError('Invalid date: PRIVATE_REQUEST_DATA'))
+        self.assertEqual(code,'invalid_contract')
+        self.assertNotIn('PRIVATE_REQUEST_DATA',hint)
+        code,hint=validation_feedback(ValueError('Subject must be grounded in the request'))
+        self.assertEqual(code,'subject_reference')
+        self.assertIn('literally',hint)
 
     def test_inherited_reference_and_invalid_subjects(self):
         value=dict(scope='author',phrase='Mom',direction='Received')
