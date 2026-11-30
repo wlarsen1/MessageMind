@@ -35,3 +35,12 @@ select 'rowan-overview-'||lpad(g::text,2,'0'),
 from generate_series(0,47) g;
 insert into public.messages values
 ('rowan-group-decoy','2022-01-01T18:00:00Z','Received','+18015550020','Rowan','Rowan group','Unrelated group exchange','rowan-decoy','group',null);
+
+-- A complete short exchange supports several separately delivered tone examples.
+insert into public.messages values
+('avery-tone-1','2026-11-28T18:00:00Z','Sent',null,'Avery','Avery','Could I come watch the game with you at seven?','avery-tone','direct',null),
+('avery-tone-2','2026-11-28T18:01:00Z','Received','+18015550031','Avery','Avery','Absolutely! Looking forward to it.','avery-tone','direct',null),
+('avery-tone-3','2026-11-28T18:02:00Z','Sent',null,'Avery','Avery','Sorry, I am running late while visiting family.','avery-tone','direct',null),
+('avery-tone-4','2026-11-28T18:03:00Z','Received','+18015550031','Avery','Avery','No worries at all. Take your time.','avery-tone','direct',null),
+('avery-tone-5','2026-11-28T18:04:00Z','Sent',null,'Avery','Avery','Thanks! I will join for the second half.','avery-tone','direct',null),
+('avery-tone-6','2026-11-28T18:05:00Z','Received','+18015550031','Avery','Avery','Perfect, see you then!','avery-tone','direct',null);

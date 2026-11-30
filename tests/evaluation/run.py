@@ -38,6 +38,8 @@ def grade(result, expected):
         failures.append('Incorrect planned conversation scope')
     if 'subject_directions' in expected and [s['direction'] for s in result.get('planned_subjects',[])] != expected['subject_directions']:
         failures.append('Incorrect planned message direction')
+    if len(result.get('insights',[]))<expected.get('min_insights',0):
+        failures.append('Missing requested separate observations')
     sources = result.get('sources', [])
     guids = {row['guid'] for row in sources}
     for guid in expected.get('required_sources', []):

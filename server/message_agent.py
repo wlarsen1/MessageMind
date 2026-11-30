@@ -1,12 +1,13 @@
 """Bounded tool-calling conversation for the primary Ask AI entry point."""
 from datetime import datetime, timezone
 import json
+import logging
 from time import monotonic
 
 from server.answer_events import checkpoint, progress, streaming
 from server.paragraph_delivery import verified_paragraphs
 from server.message_tools import MessageTools
-from server.message_tool_schema import TOOLS, ANSWER_FORMAT
+from server.message_tool_schema import TOOLS, ANSWER_FORMAT, PARAGRAPH_FORMAT
 from server.upstream_budget import upstream_budget
 from server.research_planner import plan_research
 from server.request_state import RequestStateCodec
@@ -109,11 +110,11 @@ class AssistantUnavailable(RuntimeError):
     """A bounded, non-sensitive failure for the HTTP boundary."""
 
 
-def _complete(request_json, messages, model, api_key, *, tools=True, required=False):
+def _complete(request_json, messages, model, api_key, *, tools=True, required=False, answer_format=None):
     checkpoint()
     payload = {
         "model": model, "temperature": 0, "max_completion_tokens": 1000,
-        "response_format": ANSWER_FORMAT, "messages": messages,
+        "response_format": answer_format or ANSWER_FORMAT, "messages": messages,
     }
     if tools:
         payload.update(tools=TOOLS, tool_choice="required" if required else "auto",
@@ -262,7 +263,8 @@ this paragraph itself, not whether it alone answers the entire question. Already
 published paragraphs are immutable: reject duplication or contradiction of them.
 """
         messages.append({'role':'user','content':json.dumps({'already_published':approved})})
-    return _complete(request_json, messages, model, api_key, tools=False)
+    return _complete(request_json, messages, model, api_key, tools=False,
+                     answer_format=PARAGRAPH_FORMAT if approved is not None else ANSWER_FORMAT)
 
 
 def _finalize(message, tools, request_json, model, api_key, question, previous_questions, calls, rounds):
@@ -272,9 +274,13 @@ def _finalize(message, tools, request_json, model, api_key, question, previous_q
         # Preserve the whole-answer scope/completeness check before anything is
         # published. Later checks may omit a paragraph, never rewrite a sent one.
         message = _review_answer(message, tools, request_json, model, api_key, question, previous_questions)
-        return verified_paragraphs(message,
+        result = verified_paragraphs(message,
             lambda candidate, approved: _review_answer(candidate, tools, request_json, model,
                 api_key, question, previous_questions, approved=approved), finish)
+        if not result['insights'] and tools.evidence:
+            logging.getLogger(__name__).warning('answer_verification_empty whole_review_count=%d',
+                len(json.loads(message.get('content') or '{}').get('insights', [])))
+        return result
     return finish(_review_answer(message, tools, request_json, model, api_key, question, previous_questions))
 
 

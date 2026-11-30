@@ -151,3 +151,18 @@ class StreamBoundaryTests(unittest.TestCase):
             self.assertNotIn('signed',frames[:frames.index('event: complete')])
             result=app.test_client().post('/api/assistant/answer',json=payload)
             self.assertEqual(result.json,answer)
+
+
+class ParagraphContractTests(unittest.TestCase):
+    def test_provider_contract_matches_the_one_paragraph_delivery_boundary(self):
+        from server.message_agent import _review_answer
+        from server.message_tool_schema import ANSWER_FORMAT
+        from unittest.mock import patch
+        tools=SimpleNamespace(event_windows=[],evidence={'M1':{'ref':'M1'}},
+            coverage=SimpleNamespace(searches=[]),overview_samples=[],
+            request_dates=SimpleNamespace(as_dict=lambda:{}),facts=[],planned_subjects=lambda:[])
+        send=Mock(return_value={'choices':[{'message':message([claim('Verified')])}]})
+        _review_answer(message([claim('Draft')]),tools,send,'model','synthetic-key','Question',approved=[])
+        schema=send.call_args.args[2]['response_format']['json_schema']['schema']
+        self.assertEqual(schema['properties']['insights']['maxItems'],1)
+        self.assertEqual(ANSWER_FORMAT['json_schema']['schema']['properties']['insights']['maxItems'],5)
