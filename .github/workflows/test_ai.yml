@@ -30,9 +30,11 @@ jobs:
       - name: Run offline Python tests
         run: python -m unittest discover -s tests -v
       - name: Verify frontend JavaScript syntax
-        run: node --check web/app.js
-      - name: Test feature tab navigation behavior
-        run: node --test tests/test_feature_tabs.mjs
+        run: |
+          node --input-type=module --check < web/app.js
+          for module in web/chat/*.mjs; do node --check "$module"; done
+      - name: Test frontend behavior
+        run: node --test tests/*.mjs
 
   sql-tools:
     runs-on: ubuntu-latest

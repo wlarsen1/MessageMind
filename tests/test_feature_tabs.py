@@ -10,7 +10,7 @@ FEATURES={
     "settings":"Settings",
 }
 REQUIRED={
-    "ask":("aiAssistantCard","aiAnswerForm","aiFollowupForm","aiAnswerOutput",
+    "ask":("aiAssistantCard","aiAnswerForm","chatMessages","chatViewport",
            "aiNewChatButton"),
     "insights":("insightsCard","insightsForm","insightsMonthly",
                 "advancedInsightsForm","advancedInsightsOutput"),
@@ -108,83 +108,32 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('$("legacyToolsDrawer").open=true',self.js)
         self.assertIn('name="settings"',self.js)
 
-    def test_ambiguous_contacts_are_separate_selectable_cards(self):
-        # Each matching identity is a distinct button inside a vertical
-        # list, rather than adjacent inline buttons that touch visually.
-        self.assertIn('node("div","","contact-choice-list")',self.js)
-        self.assertIn('node("button","","secondary contact-choice-option")',self.js)
-        self.assertIn('node("span",choice.label||"Unknown contact","contact-choice-name")',self.js)
-        self.assertIn('contact-choice-details',self.js)
-        self.assertIn('chooseChronologicalSender(choice.candidate_guid)',self.js)
-        for rule in (".contact-choice-list{", "flex-direction:column;",
-                     "gap:14px;", ".contact-choice-option{",
-                     "width:100%;", "border:1px solid #4c668a;"):
-            self.assertIn(rule,self.css)
+    def test_contact_choices_have_a_dedicated_renderer(self):
+        renderer=(Path(__file__).resolve().parents[1]/"web/chat/answer.mjs").read_text()
+        self.assertIn("contact-choice-list",renderer)
+        self.assertIn("contact-choice-option",renderer)
+        self.assertIn("contact-choice-details",renderer)
 
-    def test_ask_form_is_minimal_with_hover_click_and_busy_feedback(self):
-        # Removing an optional contact filter must not leave a dangling
-        # JavaScript reference that blocks questions and follow-up calls.
+    def test_one_accessible_composer_serves_first_questions_and_followups(self):
+        self.assertEqual(self.parser.ids.count("aiAnswerForm"),1)
+        self.assertEqual(self.parser.ids.count("aiAnswerQuestion"),1)
+        self.assertNotIn("aiFollowupForm",self.parser.ids)
         self.assertNotIn("aiAnswerContact",self.parser.ids)
-        self.assertNotIn("aiAnswerContact",self.js)
-        self.assertNotIn("aiChatContact",self.js)
-        self.assertNotIn("Contact or conversation (optional)",self.html)
-        self.assertIn('id="aiAnswerButton" type="submit" class="ask-primary-button"',self.html)
-        self.assertNotIn('class="meta provider-note">AI answers may send',self.html)
-        self.assertIn("Privacy &amp; API use",self.html)
-        self.assertIn('question:q,contact:"",timezone,consent:true',self.js)
-        self.assertIn('question:q,contact:"",history,consent:true',self.js)
-        self.assertIn('button.textContent="Thinking…";',self.js)
-        self.assertIn('button.textContent=originalButtonText;',self.js)
-        self.assertIn('button.disabled=true;',self.js)
-        self.assertIn('button.disabled=false;',self.js)
-        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button)"
-        for rule in (selector+":hover:not(:disabled)",
-                     selector+":active:not(:disabled)",
-                     selector+":focus-visible",
-                     selector+":disabled",
-                     "prefers-reduced-motion:reduce"):
-            self.assertIn(rule,self.css)
+        self.assertIn('aria-label="Send question"',self.html)
+        self.assertIn('for="aiAnswerQuestion"',self.html)
+        self.assertIn('id="chatComposerStatus"',self.html)
 
-    def test_followup_stats_and_login_buttons_share_interactive_feedback(self):
-        for button in ("aiFollowupButton","insightsLoad","loginButton"):
-            self.assertIn('id="'+button+'"',self.html)
-        self.assertIn('button.setAttribute("aria-busy","true")',self.js)
-        self.assertIn('button.removeAttribute("aria-busy")',self.js)
-        self.assertIn('button.textContent="Signing in…"',self.js)
-        self.assertIn('button.textContent="Sign in"',self.js)
-        self.assertIn('button.textContent="Loading…"',self.js)
-        self.assertIn('button.textContent="Load statistics"',self.js)
-        selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button)"
-        for state in ("",":hover:not(:disabled)",":active:not(:disabled)",
-                      ":focus-visible",":disabled"):
-            self.assertIn(selector+state+"{",self.css)
+    def test_empty_state_and_account_controls_are_accessible(self):
+        self.assertIn('id="chatSuggestions"',self.html)
+        self.assertIn('aria-label="Account menu"',self.html)
+        self.assertIn('id="logout"',self.html)
+        self.assertIn('id="signedInDot"',self.html)
 
-    def test_search_new_chat_and_viewer_buttons_respond_like_ask(self):
-        # The original Ask CTA animation must now cover every requested control.
-        for button_id in ("keywordSearchButton","aiNewChatButton"):
-            self.assertIn(button_id,self.parser.ids)
-        self.assertIn('class="secondary mm-action-button"',self.html)
-        self.assertIn('id="keywordSearchButton" type="submit" class="mm-action-button"',self.html)
-        self.assertIn('node("button","View surrounding conversation","secondary mm-action-button")',
-                      self.js)
-        css_selector=":is(#aiAnswerButton,#aiFollowupButton,#insightsLoad,#loginButton,.mm-action-button)"
-        for selector in (css_selector+"{",
-                         css_selector+":hover:not(:disabled){",
-                         css_selector+":active:not(:disabled){",
-                         css_selector+":focus-visible{",
-                         css_selector+":disabled{"):
-            self.assertIn(selector,self.css)
-        self.assertIn('prefers-reduced-motion:reduce',self.css)
-        # Search and conversation source buttons show loading state and
-        # restore their label in a finally block after errors as well.
-        self.assertIn('button.textContent="Searching…";',self.js)
-        self.assertIn('button.textContent="Search";',self.js)
-        self.assertIn('openButton.textContent="Opening…";',self.js)
-        self.assertIn('openButton.textContent="View surrounding conversation";',self.js)
-        self.assertIn('openButton.removeAttribute("aria-busy")',self.js)
-        self.assertIn('async function openConversation(guid)',self.js)
-        self.assertIn('await loadConversationPage("around");',self.js)
-        self.assertIn('$("aiNewChatButton").onclick=clearAIChat',self.js)
+    def test_shared_controls_keep_keyboard_focus_and_reduced_motion(self):
+        self.assertIn("button:focus-visible",self.css)
+        self.assertIn("prefers-reduced-motion",self.css)
+        self.assertIn('id="aiNewChatButton"',self.html)
+        self.assertIn('id="conversationClose"',self.html)
 
     def test_insights_has_one_date_range_control(self):
         self.assertIn("insightsRange", self.parser.ids)
@@ -195,31 +144,11 @@ class FeatureTabTests(unittest.TestCase):
         for button in ("insightsAllTime", "insightsThisYear"):
             self.assertNotIn(button, self.parser.ids)
 
-    def test_clean_ai_answer_sources_and_universal_button_feedback(self):
-        # Inline [M1] markers and raw GUIDs are internal references only.
-        # Keep actual source messages and conversation open actions.
-        self.assertIn("function cleanAnswerCitations(answer)",self.js)
-        self.assertIn('node("div",cleanAnswerCitations(r.answer),"ai-answer-text")',self.js)
-        self.assertNotIn('link.className="ai-citation"',self.js)
-        self.assertNotIn('Original message ID: ',self.js)
-        self.assertIn('node("h4","Source "+(index+1)',self.js)
-        self.assertIn('openConversation(s.guid)',self.js)
-        self.assertLess(
-            self.js.index("output.append(answer);"),
-            self.js.index("if(r.sources&&r.sources.length){")
-        )
-        self.assertNotIn("This viewer reads your Supabase messages directly.",self.html)
-        self.assertNotIn("Messages are grouped by exact conversation label",self.js)
-        self.assertIn('id="conversationNotice" class="meta" hidden',self.html)
-        self.assertIn('$("conversationNotice").hidden=false',self.js)
-        self.assertIn('$("conversationNotice").hidden=true',self.js)
-        self.assertIn('id="conversationClose"',self.html)
-        for state in ("button:hover:not(:disabled){",
-                      "button:active:not(:disabled){",
-                      "button:focus-visible{",
-                      "button:disabled{"):
-            self.assertIn(state,self.css)
-        self.assertIn('button:hover:not(:disabled),button:active:not(:disabled){transform:none}',self.css)
+    def test_conversation_is_a_separate_scroll_view_with_source_dialog(self):
+        self.assertIn('id="chatViewport"',self.html)
+        self.assertIn('id="chatMessages"',self.html)
+        self.assertIn('id="conversationDialog"',self.html)
+        self.assertIn('type="module" src="/app.js',self.html)
 
     def test_ai_searches_need_no_consent_checkbox(self):
         # Search and AI invocation are the deliberate user action.
@@ -240,7 +169,8 @@ class FeatureTabTests(unittest.TestCase):
         self.assertIn('api("/api/semantic/search"',self.js)
         self.assertIn('api("/api/semantic/index"',self.js)
         self.assertIn('api("/api/ask"',self.js)
-        self.assertGreaterEqual(self.js.count("consent:true"),5)
+        controller=(Path(__file__).resolve().parents[1]/"web/chat/controller.mjs").read_text()
+        self.assertIn("consent:true",controller)
         # A larger, irreversible indexing batch still requires confirmation.
         self.assertIn('confirm("Send up to "',self.js)
 

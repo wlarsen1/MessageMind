@@ -37,6 +37,7 @@ function harness({savedTab="insights",authenticated=true}={}){
  }
  const ctx={
   token:authenticated?"valid-token":"",
+  document:{body:{dataset:{}}},
   sessionStorage:storage,
   $:element,
   status(text){lastStatus=text}

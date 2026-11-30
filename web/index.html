@@ -1,42 +1,84 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css?v=ask-message-spacing"><title>MessageMind</title></head><body><main><header><h1>MessageMind</h1><span>Private cloud beta</span></header><p id="status" role="status" aria-live="polite"></p><section id="loginPanel" class="card"><h2>Sign in</h2><form id="loginForm"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button type="submit" id="loginButton">Sign in</button></form></section><section id="appPanel" hidden><div class="toolbar"><button id="logout" class="secondary">Sign out</button><span>Private message search</span></div><nav class="feature-tabs" id="featureTabs" role="tablist" aria-label="MessageMind features">
-<button type="button" class="feature-tab" id="tab-ask" role="tab" aria-controls="panel-ask" aria-selected="true" tabindex="0">💬 Ask AI</button>
-<button type="button" class="feature-tab" id="tab-insights" role="tab" aria-controls="panel-insights" aria-selected="false" tabindex="-1">📊 Texting Insights</button>
-<button type="button" class="feature-tab" id="tab-settings" role="tab" aria-controls="panel-settings" aria-selected="false" tabindex="-1">⚙️ Settings</button>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css?v=conversation-interface">
+<link rel="stylesheet" href="/chat/chat.css?v=conversation-interface">
+<title>MessageMind</title>
+</head>
+<body>
+<main>
+<header class="site-header">
+<div class="brand">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>
+</svg>
+<h1>MessageMind</h1>
+</div>
+<div class="header-account">
+<span class="private-badge">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<rect x="5" y="10" width="14" height="11" rx="2"/>
+<path d="M8 10V6a4 4 0 0 1 8 0v4"/>
+</svg>Private beta</span>
+<span id="signedInDot" class="signed-in-dot" aria-label="Signed in" hidden>
+</span>
+<details id="accountMenu" class="account-menu" hidden>
+<summary aria-label="Account menu">
+<span class="account-avatar">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<circle cx="12" cy="8" r="4"/>
+<path d="M4 21a8 8 0 0 1 16 0"/>
+</svg>
+</span>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</summary>
+<div class="account-popover">
+<span>Signed in</span>
+<button id="logout" type="button" class="secondary">Sign out</button>
+</div>
+</details>
+</div>
+</header>
+<p id="status" role="status" aria-live="polite"></p><section id="loginPanel" class="card"><h2>Sign in</h2><form id="loginForm"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button type="submit" id="loginButton">Sign in</button></form></section><section id="appPanel" hidden><nav class="feature-tabs" id="featureTabs" role="tablist" aria-label="MessageMind features">
+<button type="button" class="feature-tab" id="tab-ask" role="tab" aria-controls="panel-ask" aria-selected="true" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg><span>Ask AI</span></button>
+<button type="button" class="feature-tab" id="tab-insights" role="tab" aria-controls="panel-insights" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6m7 6V4m7 16V9"/></svg><span>Texting Insights</span></button>
+<button type="button" class="feature-tab" id="tab-settings" role="tab" aria-controls="panel-settings" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-1 3-3 1-2 3 2 2v3l3 1 1 3h4l1-3 3-1v-3l2-2-2-3-3-1-1-3z"/><circle cx="11" cy="11" r="3"/></svg><span>Settings</span></button>
 </nav>
 <div class="feature-panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" tabindex="0">
-<section class="card" id="aiAssistantCard">
-<h2>Ask MessageMind</h2>
-
-<form id="aiAnswerForm">
-<textarea id="aiAnswerQuestion" aria-label="Your question" maxlength="500" required placeholder="What did we decide about dinner on Saturday?"></textarea>
-
-
-<button id="aiAnswerButton" type="submit" class="ask-primary-button">Ask MessageMind</button>
-<div id="aiAskInlineStatus" class="ai-inline-request-status" role="status" aria-live="polite"></div>
-<button type="button" id="aiAskRetryButton" class="secondary mm-action-button" hidden>Retry question</button>
-
-</form>
-
-<div id="aiAnswerStatus" role="status" aria-live="polite"></div>
-<div id="aiChatHistory" aria-label="Previous questions and answers"></div>
-<div id="aiAnswerOutput" aria-live="polite"></div>
-<div id="aiFollowupPanel" hidden>
- <h3>Continue the conversation</h3>
- <p class="meta">Continue the conversation using the earlier questions and cited sources.</p>
- <form id="aiFollowupForm">
-  <label>Follow-up question<textarea id="aiFollowupQuestion" maxlength="500" required placeholder="What time did we decide?"></textarea></label>
-  
-  <button type="submit" id="aiFollowupButton">Send follow-up</button>
-<div id="aiFollowupStatus" class="ai-inline-request-status" role="status" aria-live="polite"></div>
-<button type="button" id="aiFollowupRetryButton" class="secondary mm-action-button" hidden>Retry follow-up</button>
- </form>
- <button type="button" id="aiNewChatButton" class="secondary mm-action-button">New conversation</button>
-</div>
+<section id="aiAssistantCard" class="chat-shell" data-mode="welcome" aria-label="Ask MessageMind">
+ <div id="chatToolbar" class="chat-toolbar" hidden><button type="button" id="aiNewChatButton" class="chat-new-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New conversation</button></div>
+ <div id="chatViewport" class="chat-viewport" tabindex="0" aria-label="Conversation messages">
+  <section id="chatWelcome" class="chat-welcome"><h2>What would you like to find?</h2><p>Ask a question about your conversations.</p></section>
+  <div id="chatMessages" class="chat-messages" aria-label="Questions and answers"></div>
+ </div>
+ <p id="chatAnnouncer" class="sr-only" role="status" aria-live="polite"></p>
+ <div class="chat-composer-dock">
+  <form id="aiAnswerForm" class="chat-composer">
+   <label class="sr-only" for="aiAnswerQuestion">Your question</label>
+   <textarea id="aiAnswerQuestion" rows="1" maxlength="500" required placeholder="Ask MessageMind…" aria-describedby="chatComposerHint"></textarea>
+   <button id="aiAnswerButton" type="submit" class="chat-send" aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+  </form>
+  <span id="chatComposerHint" class="sr-only">Enter to send. Shift and Enter for a new line.</span>
+  <p id="chatComposerStatus" class="chat-composer-status" role="status" aria-live="polite"></p>
+  <div id="chatSuggestions" class="chat-suggestions" aria-label="Example questions">
+   <button type="button" data-question="Summarize the messages I received yesterday.">Summarize yesterday</button>
+   <button type="button" data-question="Analyze my conversation with ">Analyze a conversation</button>
+   <button type="button" data-question="What did we decide about ">Find a decision</button>
+  </div>
+  <p id="chatWelcomeDescription" class="chat-welcome-description"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>Your conversations, thoughtfully explored.</p>
+  <p id="chatDisclaimer" class="chat-disclaimer" hidden>Answers are based on your synced messages.</p>
+ </div>
 </section>
 </div>
 <div class="feature-panel" id="panel-insights" role="tabpanel" aria-labelledby="tab-insights" tabindex="0" hidden>
 <section class="card" id="insightsCard">
- <h2>📊 Message Insights</h2>
+ <h2>Message Insights</h2>
  <p class="meta">Explore statistics calculated directly from your synchronized messages. No messages are sent to OpenAI.</p>
  <form id="insightsForm">
   <div class="insights-filter-grid">
@@ -127,7 +169,7 @@
 </div>
 <div class="feature-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
  <section class="card" id="settingsCard">
-  <h2>⚙️ Settings</h2>
+  <h2>Settings</h2>
   <p class="meta">Manage indexing and optional diagnostic tools. Your AI searches and texting statistics remain available in the main tabs.</p>
   <details class="tool-drawer" id="privacyNoticeDrawer">
     <summary>Privacy &amp; API use</summary>
@@ -194,4 +236,4 @@
   <div class="conversation-controls"><button id="conversationLater" type="button" class="secondary">Load later messages</button></div>
  </div>
 </dialog>
-<script src="/app.js?v=ask-ai-copy" defer></script></body></html>
+<script type="module" src="/app.js?v=conversation-interface"></script></body></html>
