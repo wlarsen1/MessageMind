@@ -297,17 +297,33 @@ def _needs_recovery(message, tools):
 
 def answer_with_tools(question, history, tz, rest, request_json, embedding_request,
                       api_key, model, *, contact_filter="", selected_key=None):
-    codec=RequestStateCodec(api_key)
-    previous_plan=None
-    if history and history[-1].get('request_state'):
-        previous_plan=codec.load(history[-1]['request_state'],history[-1]['question'],tz)
-    with upstream_budget(100):
-        outcome=_investigate(question, history, tz, rest, request_json, embedding_request,
-                             api_key, model, contact_filter, selected_key,previous_plan)
-    plan=outcome.pop('_request_plan',None)
-    if plan is not None:
-        outcome['request_state']=codec.dump(plan,question,tz)
-    return outcome
+    from server.research_metrics import ResearchMetrics, measuring, log_metrics
+    from server.answer_events import AnswerCancelled
+    from server.semantic_search import EMBED_MODEL
+    metrics=ResearchMetrics()
+    outcome_status='failed'
+    with measuring(metrics):
+        try:
+            codec=RequestStateCodec(api_key)
+            previous_plan=None
+            if history and history[-1].get('request_state'):
+                previous_plan=codec.load(history[-1]['request_state'],history[-1]['question'],tz)
+            with upstream_budget(100):
+                outcome=_investigate(question, history, tz, metrics.database(rest),
+                    metrics.model_request(request_json),
+                    metrics.embedding(embedding_request,EMBED_MODEL) if embedding_request is not None else None,
+                    api_key, model, contact_filter, selected_key,previous_plan)
+            plan=outcome.pop('_request_plan',None)
+            if plan is not None:
+                outcome['request_state']=codec.dump(plan,question,tz)
+            outcome_status='complete'
+            outcome['performance']=metrics.finish(outcome_status)
+            return outcome
+        except AnswerCancelled:
+            outcome_status='cancelled'
+            raise
+        finally:
+            log_metrics(metrics.finish(outcome_status))
 
 
 def _investigate(question, history, tz, rest, request_json, embedding_request,

@@ -211,7 +211,7 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
                         failures.append('Signed context escaped before completion')
                     history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']][:6],
                                         request_state=result.get('request_state')))
-                    detail = dict(published_paragraphs=len(blocks),answer=result['answer'],source_guids=history[-1]['source_guids'],
+                    detail = dict(performance=result.get('performance'),published_paragraphs=len(blocks),answer=result['answer'],source_guids=history[-1]['source_guids'],
                                   request_dates=result.get('request_dates'),
                                   retrieval_coverage=result.get('retrieval_coverage'),
                                   planned_subjects=result.get('planned_subjects'),sampling_coverage=result.get('sampling_coverage'))
@@ -235,6 +235,9 @@ def main():
     parser.add_argument('--check-fixtures', action='store_true',help='Validate gold data without calling OpenAI')
     parser.add_argument('--suite',choices=['dates','answers','all'],default='all')
     parser.add_argument('--verified-paragraphs',action='store_true',help='Evaluate the independent paragraph verification path')
+    parser.add_argument('--baseline',action='store_true',help='Run fixed summary, follow-up, plan and history-analysis cases')
+    parser.add_argument('--repeats',type=int,choices=[1,2,3],default=1,help='Repeat the selected evaluation to expose run-to-run variation')
+    parser.add_argument('--metrics-only',action='store_true',help='Save only numeric performance and pass/fail data; omit answers and model traces')
     parser.add_argument('--case',help='Run one case ID to bound API cost')
     parser.add_argument('--model',default=CHAT_MODEL)
     parser.add_argument('--output',type=Path)
@@ -265,16 +268,32 @@ def main():
         result = request_json(*params)
         usage['tokens'] += result.get('usage',{}).get('total_tokens',0)
         name=params[2].get('response_format',{}).get('json_schema',{}).get('name')
-        if name in {'request_dates','research_references','research_population','research_subject_scopes','research_global_scope','research_evidence_strategy'}:
+        if not args.metrics_only and name in {'request_dates','research_references','research_population','research_subject_scopes','research_global_scope','research_evidence_strategy'}:
             planning_trace.append(dict(stage=name,output=result['choices'][0]['message'].get('content')))
         return result
-    report = evaluate(corpus,backend,send,args.model,key,args.suite,args.case,
-                      lambda row:print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']),flush=True),verified_stream=args.verified_paragraphs)
-    output = dict(model=args.model,usage=usage,results=report,planning_trace=planning_trace)
+    if args.baseline and (args.case or args.suite=='dates'):
+        parser.error('--baseline uses its own fixed answer cases; omit --case and --suite dates')
+    selected=['moving_followups','history_wide_conversation_analysis','multi_day_booking','tone_paragraph_followup'] if args.baseline else [args.case]
+    report=[]
+    for repeat in range(args.repeats):
+        for case in selected:
+            rows=evaluate(corpus,backend,send,args.model,key,'answers' if args.baseline else args.suite,case,
+                lambda row:print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']),flush=True),
+                verified_stream=args.verified_paragraphs or args.baseline)
+            report.extend({**row,'repeat':repeat+1} for row in rows)
+    from tests.evaluation.performance_report import summarize
+    summary=summarize(report)
+    if args.metrics_only:
+        report=[{key:row[key] for key in ('case','turn','repeat','suite','seconds','published_paragraphs','performance') if key in row}
+                | {'passed':not row['failures']} for row in report]
+    output = dict(model=args.model,usage=usage,results=report,
+                  environment='synthetic_sql_stubbed_semantic_candidates_and_embeddings',
+                  delivery_mode='verified_paragraphs' if args.verified_paragraphs or args.baseline else 'json',summary=summary,
+                  **({} if args.metrics_only else {'planning_trace':planning_trace}))
     if args.output:
         args.output.write_text(json.dumps(output,indent=2)+'\n')
     print(f"Model requests: {usage['requests']}; total tokens: {usage['tokens']}")
-    raise SystemExit(1 if any(row['failures'] for row in report) else 0)
+    raise SystemExit(1 if any(not row.get('passed',not row.get('failures')) for row in report) else 0)
 
 
 if __name__ == '__main__':
