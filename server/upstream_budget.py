@@ -16,6 +16,8 @@ def upstream_budget(seconds):
 
 
 def upstream_timeout(default=30):
+    from server.answer_events import checkpoint
+    checkpoint()
     deadline = _deadline.get()
     if deadline is None:
         return default

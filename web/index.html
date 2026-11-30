@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/style.css?v=conversation-interface">
-<link rel="stylesheet" href="/chat/chat.css?v=conversation-interface">
+<link rel="stylesheet" href="/style.css?v=verified-paragraphs">
+<link rel="stylesheet" href="/chat/chat.css?v=verified-paragraphs">
 <title>MessageMind</title>
 </head>
 <body>
@@ -63,6 +63,7 @@
    <label class="sr-only" for="aiAnswerQuestion">Your question</label>
    <textarea id="aiAnswerQuestion" rows="1" maxlength="500" required placeholder="Ask MessageMind…" aria-describedby="chatComposerHint"></textarea>
    <button id="aiAnswerButton" type="submit" class="chat-send" aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+   <button id="aiStopButton" type="button" class="chat-send" aria-label="Stop response" hidden>■</button>
   </form>
   <span id="chatComposerHint" class="sr-only">Enter to send. Shift and Enter for a new line.</span>
   <p id="chatComposerStatus" class="chat-composer-status" role="status" aria-live="polite"></p>
@@ -236,4 +237,4 @@
   <div class="conversation-controls"><button id="conversationLater" type="button" class="secondary">Load later messages</button></div>
  </div>
 </dialog>
-<script type="module" src="/app.js?v=conversation-interface"></script></body></html>
+<script type="module" src="/app.js?v=verified-paragraphs"></script></body></html>
