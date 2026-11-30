@@ -1,4 +1,11 @@
-let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){$("loginPanel").hidden=!!token;$("appPanel").hidden=!token}view();async function api(path,options={}){
+import {createChatController} from './chat/controller.mjs';
+import {createChatView} from './chat/view.mjs';
+let chatController=null,chatView=null;
+let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){
+ $("loginPanel").hidden=!!token;$("appPanel").hidden=!token;
+ $("accountMenu").hidden=!token;$("signedInDot").hidden=!token;
+ document.body.dataset.authenticated=String(!!token);
+}view();async function api(path,options={}){
  const {timeoutMs=0,...requestOptions}=options;
  const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};
  const controller=timeoutMs>0?new AbortController():null;
@@ -56,7 +63,7 @@ let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElement
    if(timer!==null)clearTimeout(timer);
  }
 }
-$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("Signed in")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{
+$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{
  e.preventDefault();
  const button=$("keywordSearchButton");
  if(button.disabled)return;
@@ -189,439 +196,18 @@ $("batchIndexPause").onclick=()=>{
 // Lightweight live progress refresh while the website is open. Background job does not depend on it.
 setInterval(()=>{if(token){updateSemanticStatus()}},60000);
 
-// A chat lives in the active browser tab only; no previous conversation
-// transcripts are stored in localStorage, sessionStorage, or Supabase.
-let aiChatTurns=[];
-let aiTurnNumber=0;
-let aiQuestionInFlight=false;
-let aiChatEpoch=0;
-
-function clearAIChat(){
- aiChatEpoch++;
- aiChatTurns=[];
- aiTurnNumber=0;
- $("aiChatHistory").replaceChildren();
- $("aiAnswerOutput").replaceChildren();
- $("aiAnswerStatus").textContent="";
- for(const id of ["aiAskInlineStatus","aiFollowupStatus"]){
-   $(id).textContent="";
-   $(id).classList.remove("ai-request-error");
- }
- $("aiAskRetryButton").hidden=true;
- $("aiFollowupRetryButton").hidden=true;
- $("aiAnswerForm").hidden=false;
- $("aiFollowupPanel").hidden=true;
- $("aiAnswerQuestion").value="";
- $("aiFollowupQuestion").value="";
-}
-
-function cleanAnswerCitations(answer){
- return String(answer||"")
-   .replace(/[ \t]*\[(?:M\d+)(?:\s*,\s*M\d+)*\]/gi,"")
-   .replace(/[ \t]+([,.;!?])/g,"$1")
-   .replace(/ {2,}/g," ")
-   .trim();
-}
-function displayAIAnswer(r,question,turnNumber){
- const output=$("aiAnswerOutput");
- output.replaceChildren();
- output.append(node("h3","You asked: "+question));
- const heading=node("h3","MessageMind's answer");
- output.append(heading);
- if(r.date_scope){
-   const scope=r.date_scope;
-   const label=scope.event_start===scope.event_end?scope.event_start:
-     scope.event_start+" through "+scope.event_end;
-   const intro=r.inherited_date?"Continued earlier date context. ":"";
-   const note=intro+"Interpreted \""+scope.label+"\" as "+label+
-     " ("+scope.timezone+"). Searched messages sent from "+scope.recent_window_start+
-     " through the current date / selected event period. Send dates do not prove event dates.";
-   output.append(node("p",note,"ai-date-scope"));
- }
- const coverage=r.evidence_coverage;
- if(coverage){
-   const count=coverage.message_count;
-   const dates=coverage.first_date===coverage.last_date?coverage.first_date:
-     coverage.first_date+" through "+coverage.last_date;
-   const period=coverage.first_date&&coverage.last_date?" ("+dates+")":"";
-   output.append(node("p","Reviewed "+count+(count===1?" message":" messages")+period+".","meta"));
- }
- if(Array.isArray(r.sampling_coverage)){
-   for(const sample of r.sampling_coverage){
-     const populated=(sample.periods||[]).filter(period=>period.sampled_count>0).length;
-     const dates=sample.first_date&&sample.last_date?
-       " ("+sample.first_date+" through "+sample.last_date+")":"";
-     const description=sample.complete?"Complete synced population reviewed.":
-       "A bounded chronological sample; other messages may change the picture.";
-     output.append(node("p","History sample for "+sample.name+": "+sample.sampled_count+
-       " of "+sample.population_count+" synced messages across "+populated+
-       (populated===1?" period":" periods")+dates+". "+description,"meta"));
-   }
- }
- const hasInsights=Array.isArray(r.insights)&&r.insights.length>0;
- const answer=hasInsights?node("div","","ai-answer-text"):
-   node("div",cleanAnswerCitations(r.answer),"ai-answer-text");
- if(hasInsights){
-   const list=node("ul","");
-   const sourceNumbers=new Map((r.sources||[]).map((source,index)=>[source.ref,index+1]));
-   for(const insight of r.insights){
-     const item=node("li",insight.text);
-     for(const ref of insight.source_ids){
-       const number=sourceNumbers.get(ref);
-       if(!number)continue;
-       const link=node("a","Source "+number);
-       const id="ai-source-"+turnNumber+"-"+ref;
-       link.href="#"+id;
-       link.addEventListener("click",()=>{
-         const card=$(id);
-         if(card)card.closest("details").open=true;
-       });
-       item.append(document.createTextNode(" "),link);
-     }
-     list.append(item);
-   }
-   answer.append(list);
- }
- output.append(answer);
- if(typeof r.scope_notice==="string"&&r.scope_notice.trim()){
-   output.append(node("p",r.scope_notice.slice(0,300),"meta"));
- }
- if(r.sources&&r.sources.length){
-   const details=document.createElement("details");details.open=true;
-   details.append(node("summary","Sources ("+r.sources.length+")"));
-   for(const [index,s] of r.sources.entries()){
-     const card=node("article","","message ai-source");
-     card.id="ai-source-"+turnNumber+"-"+s.ref;
-     card.append(node("h4","Source "+(index+1)+" · "+(((s.contact_name&&/^\+?[\d\s().-]+$/.test(s.conversation||""))?s.contact_name:(s.conversation||s.contact_name||s.sender||"Conversation"))),"ai-source-head"),
-       node("div",displayTime(s.timestamp)+" · "+(s.direction||"Message"),"meta"),
-       node("div",s.body));
-     if(s.link_preview_title)card.append(node("p","Link preview: "+s.link_preview_title,"meta"));
-     const openButton=node("button","View surrounding conversation","secondary mm-action-button");
-     openButton.type="button";
-     openButton.addEventListener("click",async()=>{
-       if(openButton.disabled)return;
-       openButton.disabled=true;
-       openButton.textContent="Opening…";
-       openButton.setAttribute("aria-busy","true");
-       try{
-         await openConversation(s.guid);
-       }finally{
-         openButton.disabled=false;
-         openButton.textContent="View surrounding conversation";
-         openButton.removeAttribute("aria-busy");
-       }
-     });
-     card.append(openButton);
-     details.append(card);
-   }
-   output.append(details);
- }else if(!["authored_messages","random_message","statistics","activity","contact_resolution","word_mentions","chat_overview","top_contacts","explanation","rank_followup","rank_contact_choice","direct_discussion","person_mentions"].includes(r.retrieval_mode)){
-   output.append(node("p","No supporting message citations were available.","meta"));
- }
- if(Array.isArray(r.contact_choices)&&r.contact_choices.length){
-   const picker=node("section","","contact-choice-picker");
-   picker.append(node("h4","Which contact did you mean?"));
-   const choices=node("div","","contact-choice-list");
-   const choiceStatus=node("p","","meta");
-   choiceStatus.setAttribute("role","status");
-   choiceStatus.setAttribute("aria-live","polite");
-   for(const choice of r.contact_choices){
-     const b=node("button","","secondary contact-choice-option");
-     b.type="button";
-     b.append(node("span",choice.label||"Unknown contact","contact-choice-name"));
-     const details=[
-       choice.sender||"",
-       choice.latest_timestamp?"Latest message: "+displayTime(choice.latest_timestamp):""
-     ].filter(Boolean).join(" · ");
-     if(details)b.append(node("span",details,"contact-choice-details"));
-     b.addEventListener("click",()=>{
-       if(aiQuestionInFlight){
-         choiceStatus.textContent="A contact lookup is already running.";
-         return;
-       }
-       if(r.retrieval_mode==="rank_contact_choice" && choice.candidate_key){
-         choiceStatus.textContent="Checking "+(choice.label||"selected contact")+" against the full ranking…";
-         for(const other of choices.querySelectorAll("button"))other.disabled=true;
-         chooseRankingContact(choice.candidate_key,r.rank_selection_target,r.rank_selected||{},choiceStatus,choices);
-       }else if(choice.candidate_key){
-         choiceStatus.textContent="Verifying selected contact…";
-         chooseResolvedContact(choice.candidate_key);
-       }else{
-         choiceStatus.textContent="Opening selected conversation…";
-         chooseChronologicalSender(choice.candidate_guid);
-       }
-     });
-     choices.append(b);
-   }
-   picker.append(choices,choiceStatus);
-   output.append(picker);
- }
- if(["rank_followup","rank_contact_choice"].includes(r.retrieval_mode)){
-   output.append(node("p","Positions are calculated against the entire verified one-to-one ranking (not only the top 10). Names are resolved against stored contacts; ambiguous matches require your selection. No AI message search was used.","meta"));
- }else if(r.retrieval_mode==="top_contacts"||r.retrieval_mode==="explanation"){
-   output.append(node("p",r.ranking
-     ?"Verified from all synchronized one-to-one message metadata; ranked by exact "+(r.ranking.metric==="sent"?"sent":r.ranking.metric==="received"?"received":"sent + received")+" message counts for "+r.ranking.period+". Group chats and unverified direct threads are excluded. No additional message contents were sent to OpenAI."
-     :"This answer could not be reconstructed as an exact database calculation from the prior question. No new AI message search was performed.","meta"));
- }else if(r.retrieval_mode==="chat_overview"){
-   output.append(node("p","Checked synchronized conversation metadata directly in Supabase, without semantic search or an OpenAI call. Personal chats are counted only when a one-to-one thread has a verified received sender; group chats and unclassified messages are separate.","meta"));
- }else if(r.retrieval_mode==="word_mentions"){
-   output.append(node("p","Exact whole-word message count calculated across stored conversation labels. Personal queries exclude group chats. No AI sampling or additional OpenAI call was used.","meta"));
- }else if(r.retrieval_mode==="contact_resolution"){
-   output.append(node("p","Contact identities are resolved from verified one-to-one messages. Similar names are never merged without an unambiguous match.","meta"));
- }else if(r.retrieval_mode==="activity"){
-   const checked=Number(r.activity?.messages_scanned||0);
-   output.append(node("p","Checked "+checked+" stored messages in the requested date range using complete paginated database results. Only verified one-to-one conversations count toward individuals; groups are separate. Sources are examples, not the complete count. No message content was sent to OpenAI.","meta"));
- }else if(r.retrieval_mode==="extrema"){
-   output.append(node("p","Found by comparing message lengths across stored, verified one-to-one texts; not estimated from retrieved search results. Unclassified chats are excluded.","meta"));
- }else if(r.retrieval_mode==="statistics"){
-   output.append(node("p","Calculated directly from stored, membership-verified one-to-one messages. Group chats and unverified direct chats are excluded. No message content was sent to OpenAI.","meta"));
- }else if(r.retrieval_mode==="chronological"){
-   output.append(node("p","Verified with a chronological database lookup, sorted newest first. This does not rely on AI similarity or require embeddings; no new message text was sent to OpenAI.","meta"));
-   if(r.insufficient_evidence&&!r.contact_choices?.length){
-     output.append(node("p","If the person is unclear, include their name in your next question.","meta"));
-   }
- }else if(!["daily_summary","random_message","authored_messages","exact_messages","message_tools"].includes(r.retrieval_mode)){
-   const coverage=r.total_messages?Math.round(100*r.indexed/r.total_messages):0;
-   output.append(node("p","Based on "+r.context_count+" retrieved messages; "+
-     r.indexed+" of "+r.total_messages+" messages indexed (~"+coverage+"%)."+
-     (r.insufficient_evidence?" The evidence is incomplete.":""),"meta"));
- }
- if(r.context_warning){
-   output.append(node("p","Note: The surrounding-conversation lookup failed; this answer uses individual matched messages only.","meta"));
- }
- if(r.retrieval_mode==="hybrid"){
-   const keywordNote=Number(r.keyword_only_anchors)>0
-     ?" "+r.keyword_only_anchors+" selected anchor(s) matched by keywords without an embedding.":"";
-   output.append(node("p","Search combined semantic similarity + keyword matches and selected varied conversation windows from "+r.candidate_count+" candidates."+keywordNote,"meta"));
- }else if(r.retrieval_fallback){
-   output.append(node("p","Note: Hybrid search isn't available yet. Used the earlier semantic search instead; apply hybrid_search_schema.sql in Supabase.","meta"));
- }
- if(r.reused_sources){
-   output.append(node("p","Follow-up used "+r.reused_sources+
-     " previously cited messages re-verified in Supabase, plus new retrieval.","meta"));
- }
-}
-
-async function chooseRankingContact(candidateKey,target,previousSelections,choiceStatus=null,choices=null){
- if(aiQuestionInFlight||!aiChatTurns.length){
-   if(choiceStatus)choiceStatus.textContent="The ranking conversation is no longer active. Ask the ranking question again.";
-   if(choices)for(const b of choices.querySelectorAll("button"))b.disabled=false;
-   return;
- }
- if(!target||typeof target!=="string"||!candidateKey){
-   if(choiceStatus)choiceStatus.textContent="This contact choice has expired. Refresh MessageMind and try again.";
-   if(choices)for(const b of choices.querySelectorAll("button"))b.disabled=false;
-   return;
- }
- const q=aiChatTurns[aiChatTurns.length-1].question;
- const history=aiChatTurns.slice(0,-1);
- const selections={...previousSelections,[target]:candidateKey};
- const version=aiChatEpoch;
- const feedback=$("aiAnswerStatus");
- const inlineStatus=$("aiFollowupStatus");
- aiQuestionInFlight=true;
- feedback.textContent="Checking selected contact's exact rank…";
- inlineStatus.textContent="Verifying contact identity and full ranking…";
- inlineStatus.classList.remove("ai-request-error");
- try{
-   const r=await api("/api/assistant/answer",{
-     method:"POST",timeoutMs:90000,
-     body:JSON.stringify({question:q,contact:"",history,consent:true,
-       rank_selected:selections,
-       timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"})
-   });
-   if(version!==aiChatEpoch)return;
-   if(!r||typeof r.answer!=="string"||!r.answer.trim()||
-      (r.sources!==undefined&&!Array.isArray(r.sources))){
-     throw new Error("MessageMind returned an incomplete ranking answer.");
-   }
-   displayAIAnswer(r,q,aiTurnNumber);
-   aiChatTurns[aiChatTurns.length-1]={
-     question:q,answer:String(r.answer).slice(0,2600),
-     request_state:r.request_state,
-     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
-   };
-   feedback.textContent=r.retrieval_mode==="rank_contact_choice"
-     ?"Select the next matching contact.":"Ranking confirmed from Supabase.";
-   inlineStatus.textContent="";
-   if(choiceStatus)choiceStatus.textContent="Contact verified.";
- }catch(err){
-   if(version===aiChatEpoch){
-     const message="Could not verify selected contact: "+String(err?.message||"Unknown error");
-     feedback.textContent=message;
-     inlineStatus.textContent=message;
-     inlineStatus.classList.add("ai-request-error");
-     if(choiceStatus)choiceStatus.textContent=message;
-   }
- }finally{
-   aiQuestionInFlight=false;
-   if(choices)for(const b of choices.querySelectorAll("button"))b.disabled=false;
- }
-}
-
-async function chooseResolvedContact(candidateKey){
- if(aiQuestionInFlight||!aiChatTurns.length)return;
- const q=aiChatTurns[aiChatTurns.length-1].question;
- const history=aiChatTurns.slice(0,-1);
- const version=aiChatEpoch;
- aiQuestionInFlight=true;
- const status=$("aiAnswerStatus");
- status.textContent="Verifying the selected contact and answering…";
- try{
-   const r=await api("/api/assistant/answer",{
-     method:"POST",
-     body:JSON.stringify({
-       question:q,contact:"",history,consent:true,
-       selected_contact_key:candidateKey,
-       timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
-     })
-   });
-   if(version!==aiChatEpoch)return;
-   displayAIAnswer(r,q,aiTurnNumber);
-   aiChatTurns[aiChatTurns.length-1]={
-     question:q,answer:String(r.answer||"").slice(0,2600),
-     request_state:r.request_state,
-     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
-   };
-   status.textContent="Answer ready using the contact you selected.";
- }catch(err){
-   if(version===aiChatEpoch)status.textContent="Could not verify selected contact: "+err.message;
- }finally{
-   aiQuestionInFlight=false;
- }
-}
-
-async function chooseChronologicalSender(candidateGuid){
- if(aiQuestionInFlight||!aiChatTurns.length)return;
- const q=aiChatTurns[aiChatTurns.length-1].question;
- const history=aiChatTurns.slice(0,-1);
- const version=aiChatEpoch;
- aiQuestionInFlight=true;
- const status=$("aiAnswerStatus");
- status.textContent="Checking the newest message from the selected sender…";
- try{
-   const r=await api("/api/assistant/answer",{
-     method:"POST",
-     body:JSON.stringify({
-       question:q,contact:"",history,consent:true,
-       selected_sender_guid:candidateGuid,
-       timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
-     })
-   });
-   if(version!==aiChatEpoch)return;
-   displayAIAnswer(r,q,aiTurnNumber);
-   aiChatTurns[aiChatTurns.length-1]={
-     question:q,answer:String(r.answer||"").slice(0,2600),
-     request_state:r.request_state,
-     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
-   };
-   status.textContent="Answer ready. The selected sender was verified in Supabase.";
- }catch(err){
-   if(version===aiChatEpoch)status.textContent="Could not verify contact: "+err.message;
- }finally{
-   aiQuestionInFlight=false;
- }
-}
-async function submitAIChatTurn(isFollowup){
- if(aiQuestionInFlight)return;
- const questionBox=$(isFollowup?"aiFollowupQuestion":"aiAnswerQuestion");
- const button=$(isFollowup?"aiFollowupButton":"aiAnswerButton");
- const inlineStatus=$(isFollowup?"aiFollowupStatus":"aiAskInlineStatus");
- const retry=$(isFollowup?"aiFollowupRetryButton":"aiAskRetryButton");
- const feedback=$("aiAnswerStatus");
- const q=questionBox.value.trim();
- if(!q||q.length<3){
-   const message="Enter a question of at least three characters.";
-   feedback.textContent=message;
-   inlineStatus.textContent=message;
-   inlineStatus.classList.add("ai-request-error");
-   retry.hidden=true;
-   return;
- }
- const requestEpoch=aiChatEpoch;
- aiQuestionInFlight=true;
- button.disabled=true;
- retry.hidden=true;
- inlineStatus.classList.remove("ai-request-error");
- inlineStatus.textContent=isFollowup?"Looking up your follow-up…":"Looking up your question…";
- const originalButtonText=button.textContent;
- button.textContent="Thinking…";
- button.setAttribute("aria-busy","true");
- feedback.textContent=isFollowup?"Retrieving evidence for your follow-up…":
-   "Finding relevant messages and generating an answer…";
- try{
-   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
-   const r=await api("/api/assistant/answer",{
-     method:"POST",
-     timeoutMs:150000,
-     body:JSON.stringify({
-       question:q,contact:"",timezone,consent:true,
-       history:isFollowup?aiChatTurns.slice(-3):[]
-     })
-   });
-   if(requestEpoch!==aiChatEpoch)return;
-   if(!r || typeof r.answer!=="string" || !r.answer.trim() ||
-      (r.sources!==undefined && !Array.isArray(r.sources))){
-     throw new Error("MessageMind returned an incomplete answer. The question was preserved; try again.");
-   }
-   if(isFollowup){
-     const previous=node("article","","ai-previous-turn");
-     while($("aiAnswerOutput").firstChild){
-       previous.append($("aiAnswerOutput").firstChild);
-     }
-     $("aiChatHistory").append(previous);
-     while($("aiChatHistory").children.length>5){
-       $("aiChatHistory").firstElementChild.remove();
-     }
-   }else{
-     $("aiChatHistory").replaceChildren();
-     aiChatTurns=[];
-   }
-   aiTurnNumber++;
-   displayAIAnswer(r,q,aiTurnNumber);
-   aiChatTurns.push({
-     question:q,
-     answer:String(r.answer||"").slice(0,2600),
-     request_state:r.request_state,
-     source_guids:[...new Set((r.sources||[]).map(s=>s.guid))].slice(0,6)
-   });
-   if(aiChatTurns.length>3){
-     aiChatTurns=[aiChatTurns[0],...aiChatTurns.slice(-2)];
-   }
-   $("aiAnswerForm").hidden=true;
-   $("aiFollowupPanel").hidden=false;
-   feedback.textContent="";
-   inlineStatus.textContent="";
-   inlineStatus.classList.remove("ai-request-error");
-   retry.hidden=true;
-   if(isFollowup)questionBox.value="";
- }catch(err){
-   if(requestEpoch===aiChatEpoch){
-     const message="Could not answer this question: "+String(err?.message||"Unknown request error");
-     feedback.textContent=message;
-     inlineStatus.textContent=message;
-     inlineStatus.classList.add("ai-request-error");
-     retry.hidden=false;
-     // Preserve both the existing answer and the user's unsent question.
-   }
- }finally{
-   aiQuestionInFlight=false;
-   button.disabled=false;
-   button.textContent=originalButtonText;
-   button.removeAttribute("aria-busy");
- }
-}
-$("aiAnswerForm").onsubmit=async e=>{
- e.preventDefault();
- await submitAIChatTurn(false);
-};
-$("aiFollowupForm").onsubmit=async e=>{
- e.preventDefault();
- await submitAIChatTurn(true);
-};
-$("aiFollowupRetryButton").onclick=()=>submitAIChatTurn(true);
-$("aiAskRetryButton").onclick=()=>submitAIChatTurn(false);
-$("aiNewChatButton").onclick=clearAIChat;
+// The chat modules own submitted turns, answer rendering and viewport scrolling.
+function clearAIChat(){chatController?.clear();}
+chatView=createChatView({
+ submit:question=>chatController.submit(question),retry:id=>chatController.retry(id),
+ choose:(id,choice)=>chatController.choose(id,choice),clear:()=>chatController.clear(),
+ displayTime,openConversation,
+});
+chatController=createChatController({
+ request:payload=>api("/api/assistant/answer",{method:"POST",timeoutMs:150000,body:JSON.stringify(payload)}),
+ onChange:(state,event)=>chatView.render(state,event),
+});
+chatView.render(chatController.snapshot(),{type:"init"});
 
 /* Conversation viewer: authenticated, read-only, no AI-provider calls. */
 const conversationState={anchor:null,rows:new Map(),busy:false,olderDone:false,newerDone:false,version:0};
@@ -1106,6 +692,14 @@ $("advancedInsightsForm").onsubmit=e=>{
 };
 
 
+// Native disclosure keeps account actions keyboard-accessible and out of the header.
+const accountMenu=$("accountMenu");
+document.addEventListener("pointerdown",event=>{if(!accountMenu.contains(event.target))accountMenu.open=false;});
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&accountMenu.open){accountMenu.open=false;accountMenu.querySelector("summary").focus();}
+});
+$("logout").addEventListener("click",()=>{accountMenu.open=false;});
+
 /* Main feature tabs: retain in-tab form drafts while switching tools.
  * Only the selected TAB NAME is stored in sessionStorage, never message
  * content, question text, results or statistics.
@@ -1128,6 +722,8 @@ function showFeatureTab(name,{remember=true,focus=false,scroll=false}={}){
   name="settings";
  }
  if(!featureNames.includes(name))name="ask";
+ document.body.dataset.feature=name;
+ if(typeof chatView!=="undefined"&&chatView)requestAnimationFrame(()=>chatView.activate());
  for(const key of featureNames){
   const selected=key===name;
   const tab=$("tab-"+key);

@@ -6,6 +6,7 @@ MessageMind syncs selected iMessage texts from a Mac to Supabase. Its private Re
 - [Deploy and configure Render](docs/deployment.md)
 - [Set up the Supabase database](sql/README.md)
 - [Troubleshoot search and sync](docs/troubleshooting.md)
+- [Frontend interface and browser checks](docs/frontend.md)
 - [Read the original setup notes and feature history](docs/project-history.md)
 
 Supabase stores uploaded messages without end-to-end encryption. Review cloud access and retention before uploading private conversations.

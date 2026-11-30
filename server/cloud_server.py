@@ -94,7 +94,9 @@ def index():
 
 @app.get("/<path:name>")
 def asset(name):
-    if name not in {"app.js", "style.css", "manifest.webmanifest", "icon.svg"}:
+    if name not in {"app.js", "style.css", "manifest.webmanifest", "icon.svg",
+                    "chat/state.mjs", "chat/controller.mjs", "chat/view.mjs", "chat/scroll.mjs",
+                    "chat/dom.mjs", "chat/icons.mjs", "chat/answer.mjs", "chat/evidence.mjs", "chat/chat.css"}:
         return jsonify(error="Not found"), 404
     return send_from_directory(WEB_DIR, name)
 
