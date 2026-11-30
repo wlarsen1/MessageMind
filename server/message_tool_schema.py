@@ -1,4 +1,5 @@
 """Read-only model tool contracts and runtime argument validation."""
+from copy import deepcopy
 
 FILTERS = {
     "scope": {"type": "string", "enum": ["all", "direct", "author", "group"]},
@@ -123,3 +124,10 @@ ANSWER_FORMAT = {
         },
     },
 }
+
+
+# Match the delivery boundary in the provider's structured output contract too.
+# A paragraph reviewer must not split one candidate into multiple output blocks.
+PARAGRAPH_FORMAT = deepcopy(ANSWER_FORMAT)
+PARAGRAPH_FORMAT['json_schema']['name'] = 'message_paragraph'
+PARAGRAPH_FORMAT['json_schema']['schema']['properties']['insights']['maxItems'] = 1

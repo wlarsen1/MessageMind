@@ -893,6 +893,62 @@
           }
         }
       ]
+    },
+    {
+      "id": "tone_paragraph_followup",
+      "category": "paragraph_delivery",
+      "turns": [
+        {
+          "question": "Summarize my texts with Avery from November 28, 2026.",
+          "expect": {
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "message_dates": {
+              "start_date": "2026-11-28",
+              "end_date": "2026-11-28"
+            },
+            "event_dates": null,
+            "allowed_threads": [
+              "avery-tone"
+            ],
+            "request_state": true,
+            "insufficient": false,
+            "required_sources": [
+              "avery-tone-3",
+              "avery-tone-4"
+            ]
+          }
+        },
+        {
+          "question": "Give three brief observations about the tone of our texts that day, with an example for each.",
+          "expect": {
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "message_dates": {
+              "start_date": "2026-11-28",
+              "end_date": "2026-11-28"
+            },
+            "event_dates": null,
+            "allowed_threads": [
+              "avery-tone"
+            ],
+            "request_state": true,
+            "insufficient": false,
+            "min_insights": 3,
+            "required_sources": [
+              "avery-tone-4"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
