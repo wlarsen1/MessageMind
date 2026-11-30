@@ -1,5 +1,7 @@
 """Evaluate real AI decisions against synthetic SQL evidence; never a production DB."""
 import argparse
+from contextlib import nullcontext
+from server.answer_events import delivering
 from datetime import datetime
 import json
 import os
@@ -161,7 +163,7 @@ def check_fixtures(corpus, backend):
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
 
 
-def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=None):
+def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=None, verified_stream=False):
     report = []
     tz = ZoneInfo(corpus['timezone'])
     if suite in {'all','dates'}:
@@ -194,13 +196,20 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
                 try:
                     # Only owner configuration is supplied by the fixture. Model
                     # interpretation and SQL retrieval still run without mocks.
-                    with patch.dict(os.environ,{ENVIRONMENT_KEY:json.dumps(case.get('confirmed_aliases',{}))}):
+                    events=[]
+                    delivery=delivering(lambda event,data:events.append((event,data)),lambda:False) if verified_stream else nullcontext()
+                    with delivery, patch.dict(os.environ,{ENVIRONMENT_KEY:json.dumps(case.get('confirmed_aliases',{}))}):
                         result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
                             lambda _: ([[0.0]*DIMENSIONS],0),key,model)
                     failures = grade(result,turn['expect'])
+                    blocks=[data['insight'] for event,data in events if event=='paragraph']
+                    if verified_stream and blocks!=result.get('insights',[]):
+                        failures.append('Published paragraphs differ from final verified answer')
+                    if any('request_state' in data for _,data in events):
+                        failures.append('Signed context escaped before completion')
                     history.append(dict(question=turn['question'],source_guids=[r['guid'] for r in result['sources']][:6],
                                         request_state=result.get('request_state')))
-                    detail = dict(answer=result['answer'],source_guids=history[-1]['source_guids'],
+                    detail = dict(published_paragraphs=len(blocks),answer=result['answer'],source_guids=history[-1]['source_guids'],
                                   request_dates=result.get('request_dates'),
                                   retrieval_coverage=result.get('retrieval_coverage'),
                                   planned_subjects=result.get('planned_subjects'),sampling_coverage=result.get('sampling_coverage'))
@@ -223,6 +232,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check-fixtures', action='store_true',help='Validate gold data without calling OpenAI')
     parser.add_argument('--suite',choices=['dates','answers','all'],default='all')
+    parser.add_argument('--verified-paragraphs',action='store_true',help='Evaluate the independent paragraph verification path')
     parser.add_argument('--case',help='Run one case ID to bound API cost')
     parser.add_argument('--model',default=CHAT_MODEL)
     parser.add_argument('--output',type=Path)
@@ -257,7 +267,7 @@ def main():
             planning_trace.append(dict(stage=name,output=result['choices'][0]['message'].get('content')))
         return result
     report = evaluate(corpus,backend,send,args.model,key,args.suite,args.case,
-                      lambda row:print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']),flush=True))
+                      lambda row:print(('FAIL' if row['failures'] else 'PASS'),row['case'],row.get('turn',''),'; '.join(row['failures']),flush=True),verified_stream=args.verified_paragraphs)
     output = dict(model=args.model,usage=usage,results=report,planning_trace=planning_trace)
     if args.output:
         args.output.write_text(json.dumps(output,indent=2)+'\n')

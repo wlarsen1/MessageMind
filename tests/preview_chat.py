@@ -7,6 +7,8 @@ from collections import Counter
 from time import sleep
 from flask import request, jsonify
 from server.cloud_server import app
+from server.answer_stream import stream_answer
+from server.answer_events import publish, progress
 
 attempts=Counter()
 sources=[dict(ref='M1',guid='preview-1',conversation='Alex',contact_name='Alex',timestamp='2026-11-27T18:00:00Z',direction='Received',body='Let us meet at 7 on Saturday. I can book the table.'),
@@ -41,10 +43,22 @@ def synthetic_api():
         paragraph='This fictional example checks a long answer. It stays inside the message viewport while the composer remains available. '
         insights=[dict(text=paragraph*8,source_ids=['M1']) for _ in range(5)]
         answer='\n'.join(item['text'] for item in insights)
-    return jsonify(answer=answer,retrieval_mode='message_tools',request_state='synthetic-state',sources=sources,
+    result=dict(answer=answer,retrieval_mode='message_tools',request_state='synthetic-state',sources=sources,
         insights=insights,
         evidence_coverage=dict(message_count=12,first_date='2026-11-25',last_date='2026-11-27'),
         scope_notice='One-to-one messages with Alex. Preview data only.')
+    if request.accept_mimetypes.best=='text/event-stream':
+        def fixture_stream():
+            progress('searching')
+            # Delays are test-fixture latency only; production emits on real work.
+            for index,item in enumerate(insights):
+                sleep(2 if 'slow' not in question.lower() else 8)
+                progress('verifying')
+                publish('paragraph',dict(id=index+1,insight=item,
+                    sources=[source for source in sources if source['ref'] in item['source_ids']]))
+            return result
+        return stream_answer(fixture_stream,app.logger)
+    return jsonify(**result)
 
 if __name__=='__main__':
     app.run(host='127.0.0.1',port=8765,debug=False)

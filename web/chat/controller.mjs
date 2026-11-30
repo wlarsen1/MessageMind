@@ -3,17 +3,21 @@ import {createConversationStore,validateResponse} from './state.mjs';
 // Transport and rendering are adapters: neither owns the submitted conversation.
 export function createChatController({request,onChange,timezone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}){
  const store=createConversationStore();
- let operation=Promise.resolve();
+ let operation=Promise.resolve(),aborter=null,currentTicket=null;
  const emit=(type,id=null)=>onChange(store.snapshot(),{type,id});
  function run(ticket,selection={}){
+  const cancellation=new AbortController();aborter=cancellation;currentTicket=ticket;
   emit('pending',ticket.id);
   operation=(async()=>{
    try{
     const response=validateResponse(await request({question:ticket.question,contact:'',
-     timezone:timezone(),consent:true,history:ticket.history,...selection}));
+     timezone:timezone(),consent:true,history:ticket.history,...selection},{signal:cancellation.signal,
+      onProgress:stage=>{if(store.progress(ticket,stage))emit('progress',ticket.id);},
+      onPartial:response=>{if(store.partial(ticket,response))emit('paragraph',ticket.id);}}));
     if(store.succeed(ticket,response))emit('complete',ticket.id);
    }catch(error){
-    if(store.fail(ticket,error))emit('error',ticket.id);
+    if(error?.name==='AbortError'){if(store.stop(ticket))emit('stopped',ticket.id);}
+    else if(store.fail(ticket,error))emit('error',ticket.id);
    }
   })();
  }
@@ -42,6 +46,7 @@ export function createChatController({request,onChange,timezone=()=>Intl.DateTim
    const ticket=store.start(null,id);if(!ticket)return false;
    run(ticket,selection);return true;
   },
-  clear(){store.clear();emit('clear');},
+  stop(){if(currentTicket&&store.stop(currentTicket)){aborter?.abort();emit('stopped',currentTicket.id);}},
+  clear(){store.clear();aborter?.abort();emit('clear');},
  };
 }

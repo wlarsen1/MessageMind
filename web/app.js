@@ -1,4 +1,5 @@
 import {createChatController} from './chat/controller.mjs';
+import {readAnswerStream} from './chat/transport.mjs';
 import {createChatView} from './chat/view.mjs';
 let chatController=null,chatView=null;
 let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElementById(id);function status(s){$("status").textContent=s}function view(){
@@ -6,22 +7,33 @@ let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElement
  $("accountMenu").hidden=!token;$("signedInDot").hidden=!token;
  document.body.dataset.authenticated=String(!!token);
 }view();async function api(path,options={}){
- const {timeoutMs=0,...requestOptions}=options;
+ const {timeoutMs=0,readResponse=null,signal:externalSignal,...requestOptions}=options;
  const headers={"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})};
  const controller=timeoutMs>0?new AbortController():null;
+ const cancel=()=>controller?.abort();
+ externalSignal?.addEventListener('abort',cancel,{once:true});
+ if(externalSignal?.aborted)cancel();
  const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
  try{
    let response;
    try{
      response=await fetch(path,{...requestOptions,
        headers:{...headers,...(requestOptions.headers||{})},
-       ...(controller?{signal:controller.signal}:{})});
+       signal:controller?.signal||externalSignal});
    }catch(err){
+     if(externalSignal?.aborted)throw new DOMException("Stopped","AbortError");
      if(err?.name==="AbortError"){
        throw new Error("MessageMind did not respond within "+Math.round(timeoutMs/1000)+
                        " seconds. The server may be busy. You can retry your question.");
      }
      throw new Error("Could not connect to MessageMind. Check your connection and Render service, then try again.");
+   }
+   if(response.ok&&readResponse){
+     try{return await readResponse(response,controller?.signal||externalSignal);}
+     catch(error){
+       if(error?.name==='AbortError'&&!externalSignal?.aborted)throw new Error('The response timed out before it was complete. You can retry this question.');
+       throw error;
+     }
    }
    let data;
    try{
@@ -61,6 +73,7 @@ let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElement
    return data;
  }finally{
    if(timer!==null)clearTimeout(timer);
+   externalSignal?.removeEventListener('abort',cancel);
  }
 }
 $("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginButton");if(button.disabled)return;button.disabled=true;button.textContent="Signing in…";button.setAttribute("aria-busy","true");status("Signing in…");try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});token=r.access_token;sessionStorage.setItem("mm_token",token);$("password").value="";view();status("")}catch(err){status(err.message)}finally{button.disabled=false;button.textContent="Sign in";button.removeAttribute("aria-busy")}};$("logout").onclick=()=>{if($("conversationDialog").open)$("conversationDialog").close();clearAIChat();clearInsights();resetFeatureTabs();token="";sessionStorage.removeItem("mm_token");view();status("Signed out")};function displayTime(iso){const d=new Date(iso);if(Number.isNaN(d.getTime()))return iso||"Unknown date";return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZoneName:"short"}).format(d)};function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}$("searchForm").onsubmit=async e=>{
@@ -201,10 +214,12 @@ function clearAIChat(){chatController?.clear();}
 chatView=createChatView({
  submit:question=>chatController.submit(question),retry:id=>chatController.retry(id),
  choose:(id,choice)=>chatController.choose(id,choice),clear:()=>chatController.clear(),
- displayTime,openConversation,
+ stop:()=>chatController.stop(),displayTime,openConversation,
 });
 chatController=createChatController({
- request:payload=>api("/api/assistant/answer",{method:"POST",timeoutMs:150000,body:JSON.stringify(payload)}),
+ request:(payload,hooks)=>api("/api/assistant/answer",{method:"POST",timeoutMs:150000,
+  headers:{Accept:'text/event-stream'},signal:hooks.signal,body:JSON.stringify(payload),
+  readResponse:(response,signal)=>readAnswerStream(response,{...hooks,signal})}),
  onChange:(state,event)=>chatView.render(state,event),
 });
 chatView.render(chatController.snapshot(),{type:"init"});

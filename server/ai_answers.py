@@ -203,6 +203,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             api_key = os.getenv("OPENAI_API_KEY")
             if not api_key:
                 return jsonify(error="OpenAI API key not configured in Render"), 503
+            if request.accept_mimetypes.best == 'text/event-stream':
+                from server.answer_stream import stream_answer
+                return stream_answer(lambda: tool_answer(q, history, tz, rest, request_json,
+                    embedding_request, api_key, RESEARCH_MODEL, contact_filter=contact,
+                    selected_key=selected_key), app.logger)
             try:
                 outcome = tool_answer(q, history, tz, rest, request_json, embedding_request,
                                       api_key, RESEARCH_MODEL, contact_filter=contact,
