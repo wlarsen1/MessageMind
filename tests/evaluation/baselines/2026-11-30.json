@@ -1,0 +1,248 @@
+{
+  "model": "gpt-4.1",
+  "usage": {
+    "requests": 176,
+    "tokens": 356921
+  },
+  "environment": "synthetic_sql_stubbed_semantic_candidates_and_embeddings",
+  "summary": {
+    "cases": [
+      {
+        "case": "moving_followups",
+        "turn": 1,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 12983.099,
+        "min_total_ms": 11060.063,
+        "max_total_ms": 14906.134,
+        "median_first_ready_ms": 11647.108,
+        "median_phases_ms": {
+          "planning": 5135.875,
+          "searching": 3549.181,
+          "setup": 0.726,
+          "verifying": 4297.314
+        },
+        "median_ai_calls": 10.5,
+        "median_estimated_usd": 0.028072,
+        "estimate_complete": true
+      },
+      {
+        "case": "moving_followups",
+        "turn": 2,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 10942.382,
+        "min_total_ms": 10528.032,
+        "max_total_ms": 11356.733,
+        "median_first_ready_ms": 10941.792,
+        "median_phases_ms": {
+          "planning": 5012.026,
+          "searching": 2649.826,
+          "setup": 0.386,
+          "verifying": 3280.144
+        },
+        "median_ai_calls": 9.0,
+        "median_estimated_usd": 0.017046,
+        "estimate_complete": true
+      },
+      {
+        "case": "moving_followups",
+        "turn": 3,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 9919.165,
+        "min_total_ms": 9918.326,
+        "max_total_ms": 9920.004,
+        "median_first_ready_ms": 9918.683,
+        "median_phases_ms": {
+          "planning": 4437.725,
+          "searching": 3354.667,
+          "setup": 0.26,
+          "verifying": 2126.512
+        },
+        "median_ai_calls": 10.0,
+        "median_estimated_usd": 0.02062,
+        "estimate_complete": true
+      },
+      {
+        "case": "history_wide_conversation_analysis",
+        "turn": 1,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 15632.469,
+        "min_total_ms": 14268.828,
+        "max_total_ms": 16996.11,
+        "median_first_ready_ms": 11287.787,
+        "median_phases_ms": {
+          "planning": 4884.039,
+          "searching": 2870.023,
+          "setup": 0.099,
+          "verifying": 7878.306
+        },
+        "median_ai_calls": 11.0,
+        "median_estimated_usd": 0.067913,
+        "estimate_complete": true
+      },
+      {
+        "case": "history_wide_conversation_analysis",
+        "turn": 2,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 11347.309,
+        "min_total_ms": 10155.37,
+        "max_total_ms": 12539.249,
+        "median_first_ready_ms": 9238.76,
+        "median_phases_ms": {
+          "planning": 4247.239,
+          "searching": 2072.864,
+          "setup": 0.286,
+          "verifying": 5026.918
+        },
+        "median_ai_calls": 9.5,
+        "median_estimated_usd": 0.040575,
+        "estimate_complete": true
+      },
+      {
+        "case": "history_wide_conversation_analysis",
+        "turn": 3,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 9109.641,
+        "min_total_ms": 9041.152,
+        "max_total_ms": 9178.131,
+        "median_first_ready_ms": 9108.896,
+        "median_phases_ms": {
+          "planning": 4678.887,
+          "searching": 2190.878,
+          "setup": 0.437,
+          "verifying": 2239.437
+        },
+        "median_ai_calls": 9.0,
+        "median_estimated_usd": 0.018148,
+        "estimate_complete": true
+      },
+      {
+        "case": "multi_day_booking",
+        "turn": 1,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 11384.72,
+        "min_total_ms": 10809.077,
+        "max_total_ms": 11960.363,
+        "median_first_ready_ms": 11383.925,
+        "median_phases_ms": {
+          "planning": 4406.686,
+          "searching": 4585.36,
+          "setup": 0.114,
+          "verifying": 2392.556
+        },
+        "median_ai_calls": 12.0,
+        "median_estimated_usd": 0.025049,
+        "estimate_complete": true
+      },
+      {
+        "case": "tone_paragraph_followup",
+        "turn": 1,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 9041.529,
+        "min_total_ms": 8856.413,
+        "max_total_ms": 9226.645,
+        "median_first_ready_ms": 9040.919,
+        "median_phases_ms": {
+          "planning": 4735.859,
+          "searching": 1664.588,
+          "setup": 0.123,
+          "verifying": 2640.957
+        },
+        "median_ai_calls": 8.0,
+        "median_estimated_usd": 0.021074,
+        "estimate_complete": true
+      },
+      {
+        "case": "tone_paragraph_followup",
+        "turn": 2,
+        "runs": 2,
+        "passed": 2,
+        "median_total_ms": 11738.252,
+        "min_total_ms": 11378.023,
+        "max_total_ms": 12098.481,
+        "median_first_ready_ms": 9442.498,
+        "median_phases_ms": {
+          "planning": 4525.449,
+          "searching": 2104.639,
+          "setup": 0.334,
+          "verifying": 5107.829
+        },
+        "median_ai_calls": 10.0,
+        "median_estimated_usd": 0.029387,
+        "estimate_complete": true
+      }
+    ],
+    "by_phase": {
+      "planning": {
+        "elapsed_ms": 84127.57,
+        "ai_calls": 90,
+        "estimated_usd": 0.084476
+      },
+      "searching": {
+        "elapsed_ms": 50084.056,
+        "ai_calls": 37,
+        "estimated_usd": 0.13633
+      },
+      "setup": {
+        "elapsed_ms": 5.527,
+        "ai_calls": 0,
+        "estimated_usd": 0
+      },
+      "verifying": {
+        "elapsed_ms": 69979.945,
+        "ai_calls": 51,
+        "estimated_usd": 0.314962
+      }
+    },
+    "by_call_kind": {
+      "model": {
+        "calls": 125,
+        "elapsed_ms": 129330.718,
+        "estimated_usd": 0.220806
+      },
+      "database": {
+        "calls": 126,
+        "elapsed_ms": 4794.088,
+        "estimated_usd": 0
+      },
+      "whole_review": {
+        "calls": 18,
+        "elapsed_ms": 27108.251,
+        "estimated_usd": 0.113804
+      },
+      "paragraph_review": {
+        "calls": 33,
+        "elapsed_ms": 42837.57,
+        "estimated_usd": 0.201158
+      },
+      "embedding": {
+        "calls": 2,
+        "elapsed_ms": 0.056,
+        "estimated_usd": 0
+      }
+    },
+    "sample_note": "Descriptive only. Small repeated synthetic fixture sample; no production SLA or percentile claim."
+  },
+  "measured_on": "2026-11-30",
+  "delivery_mode": "verified_paragraphs",
+  "repeats": 2,
+  "answer_turns": 18,
+  "passed": 18,
+  "rates_checked_on": "2026-11-30",
+  "median_server_total_ms": 10934.57,
+  "median_first_verified_paragraph_ready_ms": 9843.486,
+  "median_estimated_usd": 0.024912,
+  "estimated_usd_range": [
+    0.013686,
+    0.07312
+  ],
+  "total_estimated_usd": 0.535768,
+  "all_estimates_complete": true
+}

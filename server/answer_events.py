@@ -32,6 +32,9 @@ def checkpoint():
 def publish(event, data):
     checkpoint()
     current = _delivery.get()
+    if event=='paragraph':
+        from server.research_metrics import note_paragraph
+        note_paragraph()
     if current:
         current[0](event, data)
 
@@ -39,4 +42,6 @@ def publish(event, data):
 def progress(stage):
     if stage not in STAGES:
         raise ValueError('Unknown progress stage')
+    from server.research_metrics import note_stage
+    note_stage(stage)
     publish('progress', {'stage': stage})

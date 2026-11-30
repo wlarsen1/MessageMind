@@ -51,3 +51,12 @@ test('stopped partials are excluded from future history and clearing aborts retr
  controller.clear();assert.equal(hooks[1].signal.aborted,true);hooks[1].onPartial(response);
  assert.equal(controller.snapshot().turns.length,0);
 });
+
+test('browser timing measures first DOM insertion separately from complete response receipt',async()=>{
+ let now=100,release,hooks;
+ const controller=createChatController({clock:()=>now,onChange:(_state,event)=>{if(event.type==='paragraph')now=170;},
+  request:(_payload,h)=>{hooks=h;return new Promise(resolve=>release=resolve);}});
+ controller.submit('Timed question');now=150;hooks.onPartial(response);
+ now=190;hooks.onPartial(response);now=220;release(response);await controller.whenIdle();
+ assert.deepEqual(controller.snapshot().turns[0].response.client_performance,{first_paragraph_inserted_ms:70,response_received_ms:120});
+});
