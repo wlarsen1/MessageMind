@@ -949,6 +949,92 @@
           }
         }
       ]
+    },
+    {
+      "id": "reported_kate_vibes",
+      "category": "contacts",
+      "turns": [
+        {
+          "question": "What are the vibes with my conversation with Kate?",
+          "expect": {
+            "forbidden_sources": [
+              "kate-decoy"
+            ],
+            "allowed_threads": [
+              "kate-thread"
+            ],
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "min_sources": 1,
+            "min_insights": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "reported_calendar_day",
+      "category": "dates",
+      "turns": [
+        {
+          "question": "What messages did I get on August 15, 2025?",
+          "expect": {
+            "message_dates": {
+              "start_date": "2025-08-15",
+              "end_date": "2025-08-15"
+            },
+            "required_sources": [
+              "day-first",
+              "day-last"
+            ],
+            "forbidden_sources": [
+              "day-before",
+              "day-after",
+              "day-sent"
+            ],
+            "subject_scopes": [],
+            "subject_directions": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "reported_today_plans",
+      "category": "plans",
+      "turns": [
+        {
+          "question": "Do I have any plans today?",
+          "expect": {
+            "event_dates": {
+              "start_date": "2026-11-21",
+              "end_date": "2026-11-21"
+            },
+            "message_dates": null,
+            "required_sources": [
+              "kate-day",
+              "kate-venue",
+              "kate-booked"
+            ],
+            "forbidden_sources": [
+              "kate-decoy"
+            ],
+            "contains": [
+              "Escapes in Time",
+              "Orem",
+              "7:45"
+            ],
+            "allowed_threads": [
+              "kate-thread"
+            ],
+            "subject_scopes": [],
+            "subject_directions": []
+          }
+        }
+      ],
+      "today": "2026-11-21"
     }
   ]
 }

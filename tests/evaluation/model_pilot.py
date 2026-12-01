@@ -14,6 +14,7 @@ from time import monotonic
 from server.cloud_server import request_json
 from tests.evaluation.backend import FixtureBackend
 from tests.evaluation.run import CORPUS, check_fixtures, evaluate
+from server.upstream_errors import provider_error
 
 SOL='gpt-6.2-sol'
 MODELS=('gpt-4.1',SOL)
@@ -68,9 +69,10 @@ def diagnostic_send(url,method='GET',data=None,headers=None):
         if not isinstance(fields,dict):fields={}
         text=str(fields.get('message',''))
         scopes=sorted(set(re.findall(r'\bapi\.[a-z_.]+',text)))
+        failure=provider_error(error.code,url,{'error':fields})
         print('API_REJECTION',json.dumps(dict(http_status=error.code,
-            scopes=[scope.rstrip('.') for scope in scopes])),flush=True)
-        raise ValueError('Upstream request failed: '+str(error.code)) from None
+            scopes=[scope.rstrip('.') for scope in scopes],provider_code=failure.provider_code)),flush=True)
+        raise failure from None
     except (TimeoutError,urllib.error.URLError):
         raise ValueError('Upstream connection or request timed out') from None
 

@@ -16,7 +16,12 @@ export async function readAnswerStream(response,{onProgress=()=>{},onPartial=()=
   const data=JSON.parse(raw);
   if(complete)throw incomplete();
   if(event==='error'){
-   const messages={context_expired:'Conversation context expired or changed. Start a new conversation.',plan_invalid:'I could not safely interpret that change. Specify the person, conversation type, or dates you want to change.'};
+   const messages={context_expired:'Conversation context expired or changed. Start a new conversation.',plan_invalid:'I could not safely interpret that change. Specify the person, conversation type, or dates you want to change.',
+    openai_account_limit:'OpenAI blocked the request because of an API credit or account limit. Check the API account’s billing and limits before retrying. This does not mean your messages are missing.',
+    openai_rate_limit:'OpenAI is limiting requests right now. Wait before retrying. This does not mean your messages are missing.',
+    openai_limit:'OpenAI rejected the request (HTTP 429). The response did not identify whether this was a rate, credit, or account limit. This does not mean your messages are missing.',
+    openai_access:'OpenAI did not authorize the request. Check MessageMind’s API key and permissions before retrying.',
+    openai_unavailable:'The OpenAI request could not be completed. Please try again later. This does not mean your messages are missing.'};
    const error=new Error(messages[data.code]||'The message investigation could not be completed. Please retry your question.');
    if(data.search_trace?.version===1)error.search_trace=data.search_trace;
    throw error;

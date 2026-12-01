@@ -8,6 +8,7 @@ from server.answer_events import delivering, AnswerCancelled
 from server.request_state import InvalidRequestState
 from server.request_plan import InvalidRequestPlan
 from server.search_trace import error_trace
+from server.upstream_errors import public_failure
 
 _slots = BoundedSemaphore(2)
 
@@ -48,6 +49,7 @@ def stream_answer(investigate, logger):
             logger.warning('message_stream_unavailable')
             try:
                 emit('error', {'message': 'The message investigation could not be completed. Please retry your question.',
+                               **public_failure(error),
                                **error_trace(error)})
             except AnswerCancelled:
                 pass
