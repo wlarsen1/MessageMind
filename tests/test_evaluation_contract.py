@@ -40,3 +40,49 @@ class EvaluationContractTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+class ReportedFailureReplayTests(unittest.TestCase):
+    def test_replay_clock_controls_both_planner_and_event_search_then_resets(self):
+        from tests.evaluation.run import fixture_clock
+        from server import message_agent, message_tools
+        from datetime import timezone
+        from zoneinfo import ZoneInfo
+        original_agent,original_tools=message_agent.datetime,message_tools.datetime
+        with fixture_clock('2026-11-21',ZoneInfo('America/Denver')):
+            self.assertEqual(message_agent.datetime.now(timezone.utc).date().isoformat(),'2026-11-21')
+            self.assertEqual(message_tools.datetime.now(timezone.utc).date().isoformat(),'2026-11-21')
+        self.assertIs(message_agent.datetime,original_agent)
+        self.assertIs(message_tools.datetime,original_tools)
+
+    def test_trace_summary_retains_structured_decisions_but_excludes_names_and_message_text(self):
+        from tests.evaluation.replay_failures import trace_summary
+        summary=trace_summary(dict(dates={'event_dates':{'start_date':'2026-11-21','end_date':'2026-11-21'}},
+            subjects=[dict(scope='direct',name='PRIVATE_NAME',address='PRIVATE_ADDRESS')],
+            evidence=[dict(message_id='fictional-1',chat_id='thread-1',body='PRIVATE_BODY')],
+            resolutions=[dict(reference='PRIVATE_REFERENCE')]))
+        self.assertNotIn('PRIVATE',json.dumps(summary))
+        self.assertEqual(summary['evidence'][0]['message_id'],'fictional-1')
+        self.assertEqual(summary['dates']['event_dates']['start_date'],'2026-11-21')
+        self.assertIn('Missing supporting message sources',grade(dict(sources=[]),dict(min_sources=1)))
+
+    def test_replay_stops_after_provider_rejection_instead_of_repeating_paid_failures(self):
+        from tests.evaluation import replay_failures
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch, Mock
+        with TemporaryDirectory() as temporary:
+            env=Path(temporary)/'private.env';env.write_text('OPENAI_API_KEY=fictional-test-key\n')
+            output=Path(temporary)/'report.json'
+            transport=Mock(calls=[dict(estimated_usd=None,usage_known=False)])
+            def evaluate(*args,**kwargs):
+                args[7](dict(case=args[6],turn=1,failures=['Answer evaluation could not complete'],
+                    seconds=0,upstream_status=429,search_trace=None))
+            with patch('sys.argv',['replay','--env-file',str(env),'--output',str(output)]), \
+                 patch.dict('os.environ',{'MESSAGEMIND_EVAL_DATABASE_URL':'fictional'}), \
+                 patch.object(replay_failures,'FixtureBackend'),patch.object(replay_failures,'check_fixtures'), \
+                 patch.object(replay_failures,'PilotTransport',return_value=transport), \
+                 patch.object(replay_failures,'evaluate',side_effect=evaluate) as evaluated, \
+                 self.assertRaises(SystemExit) as stopped:
+                replay_failures.main()
+            self.assertEqual(stopped.exception.code,1)
+            self.assertEqual(evaluated.call_count,1)
+            self.assertFalse(json.loads(output.read_text())['results'][0]['estimate_complete'])

@@ -2,7 +2,7 @@
 import argparse
 from contextlib import nullcontext
 from server.answer_events import delivering
-from datetime import datetime
+from datetime import datetime, time
 import json
 import os
 import re
@@ -27,6 +27,22 @@ from tests.evaluation.backend import FixtureBackend
 CORPUS = Path(__file__).with_name('cases.json')
 
 
+def fixture_clock(day, tz):
+    """Opt-in historical replay clock; production continues to use real time."""
+    if day is None:
+        return nullcontext()
+    fixed=datetime.combine(date.fromisoformat(day),time(12),tzinfo=tz)
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, target_tz=None):
+            return fixed.astimezone(target_tz) if target_tz is not None else fixed.replace(tzinfo=None)
+    from contextlib import ExitStack
+    stack=ExitStack()
+    stack.enter_context(patch('server.message_agent.datetime',FrozenDateTime))
+    stack.enter_context(patch('server.message_tools.datetime',FrozenDateTime))
+    return stack
+
+
 def grade(result, expected):
     """Assert observable grounding and scope, not a model's preferred prose style."""
     failures = []
@@ -41,6 +57,8 @@ def grade(result, expected):
     if len(result.get('insights',[]))<expected.get('min_insights',0):
         failures.append('Missing requested separate observations')
     sources = result.get('sources', [])
+    if len(sources)<expected.get('min_sources',0):
+        failures.append('Missing supporting message sources')
     guids = {row['guid'] for row in sources}
     for guid in expected.get('required_sources', []):
         if guid not in guids:
@@ -162,6 +180,31 @@ def check_fixtures(corpus, backend):
         raise ValueError('Synthetic chronological overview coverage failed')
     if any(row['chat_guid']!='rowan-history' for row in tools.evidence.values()):
         raise ValueError('Overview crossed the verified conversation boundary')
+    # Reproduce the reported question boundaries against production SQL without
+    # claiming that an offline fixture check verifies the model's interpretation.
+    from server.search_trace import SearchTrace, tracing
+    trace=SearchTrace()
+    tz=ZoneInfo(corpus['timezone'])
+    with tracing(trace),fixture_clock('2026-11-21',tz):
+        tools=MessageTools(backend.rest,lambda _:([[0.0]*DIMENSIONS],0),tz)
+        tools.set_request_dates(RequestDates(events=DateWindow(date(2026,11,21),date(2026,11,21))))
+        tools.bind_prepared_subjects([],[])
+        tools.search_event_plans('all','','2026-11-21','2026-11-21','')
+        booked=tools.by_guid.get('kate-booked')
+        if booked is None:
+            raise ValueError('Global event lead-up did not reach the booking thread')
+        context=tools.read_thread(booked,'older',None,12)
+        snapshot=trace.snapshot()
+        retained={r['message_id'] for r in snapshot['evidence']}
+        context_threads={tools.evidence[r['ref']]['chat_guid'] for r in context['messages']}
+        if not {'kate-day','kate-venue','kate-booked'}<=retained or context_threads!={'kate-thread'}:
+            raise ValueError('Event replay lost date/venue/booking context or mixed threads')
+        if snapshot['dates']['message_dates'] is not None or snapshot['dates']['event_dates']['start_date']!='2026-11-21':
+            raise ValueError('Event replay restricted messages to the event day')
+    tools=MessageTools(backend.rest,None,tz)
+    page=tools.read_messages('all','','2025-08-15','2025-08-15','Received','','oldest',12,0)
+    if {tools.evidence[r['ref']]['guid'] for r in page['messages']}!={'day-first','day-last'}:
+        raise ValueError('Reported calendar-day replay crossed date/direction boundaries')
     return len(corpus['date_cases']), sum(len(case['turns']) for case in corpus['answer_cases'])
 
 
@@ -200,7 +243,7 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
                     # interpretation and SQL retrieval still run without mocks.
                     events=[]
                     delivery=delivering(lambda event,data:events.append((event,data)),lambda:False) if verified_stream else nullcontext()
-                    with delivery, patch.dict(os.environ,{ENVIRONMENT_KEY:json.dumps(case.get('confirmed_aliases',{}))}):
+                    with delivery, fixture_clock(case.get('today'),tz), patch.dict(os.environ,{ENVIRONMENT_KEY:json.dumps(case.get('confirmed_aliases',{}))}):
                         result = answer_with_tools(turn['question'],history,tz,backend.rest,send,
                             lambda _: ([[0.0]*DIMENSIONS],0),key,model)
                     failures = grade(result,turn['expect'])
@@ -215,10 +258,15 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
                                   request_dates=result.get('request_dates'),
                                   retrieval_coverage=result.get('retrieval_coverage'),
                                   planned_subjects=result.get('planned_subjects'),sampling_coverage=result.get('sampling_coverage'))
+                    detail['search_trace']=result.get('search_trace')
                 except (ValueError, KeyError, TypeError, RuntimeError) as error:
                     failures,detail = ['Answer evaluation could not complete'],dict(exception_type=type(error).__name__)
+                    detail['search_trace']=getattr(error,'search_trace',None)
                     status=re.search(r'Upstream request failed: (\d{3})',str(error))
                     if status:detail['upstream_status']=int(status.group(1))
+                    from server.upstream_errors import PROVIDER_CODES
+                    if getattr(error,'provider_code',None) in PROVIDER_CODES:
+                        detail['provider_code']=error.provider_code
                     if hasattr(error,'code'):detail['validation_stage']=error.code
                 report.append(dict(case=case['id'],turn=index+1,suite='answers',failures=failures,
                                    seconds=round(monotonic()-start,2),**detail))

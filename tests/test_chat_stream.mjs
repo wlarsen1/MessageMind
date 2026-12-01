@@ -75,3 +75,10 @@ test('failed stream trace survives in the failed turn and is cleared before retr
  assert.ok(!JSON.stringify(payloads.at(-1).history).includes('search_trace'));
  controller.clear();assert.deepEqual(controller.snapshot().turns,[]);
 });
+
+test('known provider rejection codes use fixed helpful text and never raw error messages',async()=>{
+ for(const code of ['openai_account_limit','openai_rate_limit','openai_limit','openai_access','openai_unavailable']){
+  await assert.rejects(readAnswerStream(wire(event('error',{code,message:'PRIVATE_PROVIDER_BODY'}))),error=>
+   error.message.includes('OpenAI')&&!error.message.includes('PRIVATE_PROVIDER_BODY'));
+ }
+});

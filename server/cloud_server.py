@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from flask import Flask, request, jsonify, send_from_directory
 from server.upstream_budget import upstream_timeout
+from server.upstream_errors import provider_error
 
 app = Flask(__name__)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -28,6 +29,7 @@ def request_json(url, method="GET", data=None, headers=None):
         # that machine-readable identifier, never error messages, hints,
         # response bodies, query text, or personally identifying values.
         safe_code = None
+        obj=None
         try:
             obj = json.loads(e.read(8192))
             candidate = obj.get("code") if isinstance(obj, dict) else None
@@ -37,8 +39,7 @@ def request_json(url, method="GET", data=None, headers=None):
                 safe_code = candidate
         except (ValueError, OSError, UnicodeDecodeError, TypeError):
             pass
-        suffix = " [code:" + safe_code + "]" if safe_code else ""
-        raise ValueError("Upstream request failed: " + str(e.code) + suffix) from None
+        raise provider_error(e.code,url,obj,safe_code) from None
     except (TimeoutError, urllib.error.URLError):
         # Convert transport failures into the same bounded, redacted error
         # shape as HTTP failures. Exact endpoint/secret/message is never logged.

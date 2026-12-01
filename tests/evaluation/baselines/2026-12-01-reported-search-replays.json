@@ -1,0 +1,212 @@
+{
+  "date": "2026-12-01",
+  "model": "gpt-4.1",
+  "environment": "fictional_SQL_data_semantic_candidates_and_embeddings_stubbed",
+  "conclusion": "Paid answer validation blocked by HTTP 429 before planning completed; no search-quality result established.",
+  "intended_answer_replays": 3,
+  "rejected_requests": 4,
+  "known_estimated_usd": 0,
+  "estimate_complete": false,
+  "notes": [
+    "No usage was returned for any rejected request. The known subtotal is not proof the requests were free.",
+    "Three initial scenarios were attempted before stop-on-provider-rejection was added. One further diagnostic request was rejected.",
+    "The first classification allowlist did not retain a specific 429 code. The exact cause is unverified; current code recognizes documented credit/spend/usage and rate-limit codes.",
+    "The deployed API key may be configured separately; this establishes a failure for the local test key, not a production outage.",
+    "Offline PostgreSQL checks verify retrieval boundaries and same-thread context; they do not verify AI interpretation or final answer quality."
+  ],
+  "attempts": [
+    {
+      "case": "reported_kate_vibes",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Answer evaluation could not complete"
+      ],
+      "seconds": 0.97,
+      "diagnostics": {
+        "status": "failed",
+        "stage": "planning",
+        "date_status": "not_planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": null
+        },
+        "identity_resolved": null,
+        "strategy": null,
+        "global_direction": null,
+        "last_problem": {
+          "stage": "planning",
+          "operation": "request_dates",
+          "status": "failed"
+        },
+        "failure_stage": "planning",
+        "truncated": false,
+        "subjects": [],
+        "evidence": [],
+        "searches": [],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "failed",
+            "elapsed_ms": 966
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.966,
+          "estimated_usd": null,
+          "usage_known": false
+        }
+      ],
+      "estimated_usd": 0,
+      "estimate_complete": false
+    },
+    {
+      "case": "reported_calendar_day",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Answer evaluation could not complete"
+      ],
+      "seconds": 0.35,
+      "diagnostics": {
+        "status": "failed",
+        "stage": "planning",
+        "date_status": "not_planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": null
+        },
+        "identity_resolved": null,
+        "strategy": null,
+        "global_direction": null,
+        "last_problem": {
+          "stage": "planning",
+          "operation": "request_dates",
+          "status": "failed"
+        },
+        "failure_stage": "planning",
+        "truncated": false,
+        "subjects": [],
+        "evidence": [],
+        "searches": [],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "failed",
+            "elapsed_ms": 353
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.353,
+          "estimated_usd": null,
+          "usage_known": false
+        }
+      ],
+      "estimated_usd": 0,
+      "estimate_complete": false
+    },
+    {
+      "case": "reported_today_plans",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Answer evaluation could not complete"
+      ],
+      "seconds": 0.13,
+      "diagnostics": {
+        "status": "failed",
+        "stage": "planning",
+        "date_status": "not_planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": null
+        },
+        "identity_resolved": null,
+        "strategy": null,
+        "global_direction": null,
+        "last_problem": {
+          "stage": "planning",
+          "operation": "request_dates",
+          "status": "failed"
+        },
+        "failure_stage": "planning",
+        "truncated": false,
+        "subjects": [],
+        "evidence": [],
+        "searches": [],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "failed",
+            "elapsed_ms": 129
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.129,
+          "estimated_usd": null,
+          "usage_known": false
+        }
+      ],
+      "estimated_usd": 0,
+      "estimate_complete": false
+    },
+    {
+      "case": "reported_kate_vibes",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Answer evaluation could not complete"
+      ],
+      "seconds": 0.35,
+      "diagnostics": {
+        "status": "failed",
+        "stage": "planning",
+        "date_status": "not_planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": null
+        },
+        "identity_resolved": null,
+        "strategy": null,
+        "global_direction": null,
+        "last_problem": {
+          "stage": "planning",
+          "operation": "request_dates",
+          "status": "failed"
+        },
+        "failure_stage": "planning",
+        "truncated": false,
+        "subjects": [],
+        "evidence": [],
+        "searches": [],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "failed",
+            "elapsed_ms": 342
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.341,
+          "estimated_usd": null,
+          "usage_known": false
+        }
+      ],
+      "estimated_usd": 0,
+      "estimate_complete": false,
+      "upstream_status": 429
+    }
+  ]
+}

@@ -223,7 +223,11 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                                      "conversation type, or dates you want to change.",plan_error=error.code,**error_trace(error)),422
             except (ValueError, TypeError, KeyError, IndexError, RuntimeError) as error:
                 from server.search_trace import error_trace
+                from server.upstream_errors import public_failure
                 app.logger.warning("message_tool_workflow_unavailable")
+                failure=public_failure(error)
+                if failure:
+                    return jsonify(error=failure['message'],**failure,**error_trace(error)),503
                 return jsonify(error="The message investigation could not be completed. "
                                      "Please retry your question.",**error_trace(error)), 503
 

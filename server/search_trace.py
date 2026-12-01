@@ -35,6 +35,7 @@ class SearchTrace:
         self.omitted=0
         self.published_guids=set()
         self.last_failure=None
+        self.upstream_failure=None
 
     def record(self, operation, status, **counts):
         operation=operation if isinstance(operation,str) and operation in OPERATIONS else 'investigation'
@@ -88,6 +89,7 @@ class SearchTrace:
             evidence=evidence,searches=searches,events=list(self.events),
             resolutions=list(self.resolutions),
             last_problem=self.last_failure,
+            upstream_failure=self.upstream_failure,
             truncated=bool(self.omitted or tools is not None and len(tools.coverage.searches)>48),
             failure_stage=self.stage if outcome=='failed' else None)
 
@@ -113,8 +115,13 @@ def operation(name):
     trace=current_trace()
     try:
         yield
-    except Exception:
-        if trace:trace.record(name,'failed')
+    except Exception as error:
+        if trace:
+            from server.upstream_errors import UpstreamError
+            if isinstance(error,UpstreamError):
+                trace.upstream_failure=dict(service=error.service,http_status=error.http_status,
+                    provider_code=error.provider_code)
+            trace.record(name,'failed')
         raise
     else:
         if trace:trace.record(name,'complete')
