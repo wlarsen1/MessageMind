@@ -43,7 +43,7 @@ Message bodies, link-preview titles, topic query text, contact addresses, select
 keys, provider messages, exception text, API keys and raw tool arguments are not
 copied into the trace. Identity references, saved names and IDs remain private
 metadata: do not publish screenshots of the expanded trace without reviewing them.
-Bounds: 64 processing events, 16 matching attempts (up to 20 candidates each),
+Bounds: 64 processing events, 16 matching attempts (up to eight candidates each),
 48 coverage records, 36 evidence references, and four selected subjects. Truncation
 is explicit. A disconnected/stopped request cannot deliver a terminal trace; only
 already verified paragraphs remain visible. This feature does not add AI calls.

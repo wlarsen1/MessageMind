@@ -137,7 +137,8 @@ def identity_lookup(kind):
                 if len(trace.resolutions)<16:
                     candidates=[]
                     matches=result.get('groups',[]) if kind=='group' else [result] if result.get('resolved') else []
-                    for match in matches[:20]:
+                    if len(matches)>8:trace.omitted+=1
+                    for match in matches[:8]:
                         saved=(tools.groups if kind=='group' else tools.contacts).get(match.get('target'),{})
                         candidates.append(dict(target=text(match.get('target')),name=text(match.get('name')),
                                                chat_id=text(saved.get('chat_guid'))))

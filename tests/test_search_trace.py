@@ -53,6 +53,17 @@ class SearchTraceTests(unittest.TestCase):
         self.assertEqual(snapshot['events'][0]['operation'],'paragraph_review')
         self.assertNotIn('PRIVATE',json.dumps(snapshot))
 
+    def test_large_group_directories_cannot_overflow_the_stream_frame(self):
+        trace=SearchTrace()
+        with tracing(trace):
+            tools=MessageTools(lambda *args:dict(groups=[dict(name='B'*250,chat_guid=str(i)+'G'*250,
+                first_at='2026-01-01',last_at='2026-11-01',message_count=1) for i in range(20)]),None,ZoneInfo('UTC'))
+            for _ in range(16):tools.find_group('B'*250)
+            snapshot=trace.snapshot()
+        self.assertEqual(len(snapshot['resolutions'][0]['candidates']),8)
+        self.assertTrue(snapshot['truncated'])
+        self.assertLess(len(json.dumps(snapshot)),100000)
+
     def test_diagnostics_are_bounded_and_isolated_across_requests(self):
         def run(stage):
             trace=SearchTrace()
