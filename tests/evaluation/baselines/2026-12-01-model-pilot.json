@@ -1,0 +1,582 @@
+{
+  "date": "2026-12-01",
+  "status": "complete",
+  "production_model_changed": false,
+  "summary": {
+    "gpt-4.1": {
+      "passed": 3,
+      "answers": 3,
+      "total_estimated_usd": 0.09207,
+      "mean_seconds": 11.47,
+      "reported_requests": 29,
+      "reported_reasoning_tokens": 0,
+      "estimate_complete": true
+    },
+    "gpt-6.2-sol": {
+      "passed": 3,
+      "answers": 3,
+      "total_estimated_usd": 0.0885128,
+      "mean_seconds": 23.363,
+      "reported_requests": 28,
+      "reported_reasoning_tokens": null,
+      "estimate_complete": true,
+      "reasoning_breakdown_note": "This pilot did not distinguish an absent reasoning breakdown from zero. Total output usage was priced; no separate reasoning count is asserted."
+    }
+  },
+  "configuration": {
+    "sol_reasoning_effort": "low",
+    "sol_output_budget_including_reasoning": 4096,
+    "gpt41_output_budget": 1000,
+    "gpt41_api": "Chat Completions",
+    "sol_api": "Responses",
+    "evidence_pipeline": "same production tools and verified paragraph gates",
+    "environment": "fictional messages, local PostgreSQL, stubbed semantic candidates and embeddings",
+    "repetitions": 1,
+    "rates_verified_on": "2026-12-01"
+  },
+  "limitations": [
+    "Only three question turns per model; no general accuracy claim.",
+    "The completed GPT-4.1 booking result is reused from the earlier pilot attempt.",
+    "Different API transports, reasoning/token settings and cache states; timings are observational.",
+    "Earlier permission failures and one incomplete GPT-4.1 request are excluded from the completed-answer comparison, but retained in attempt cost accounting."
+  ],
+  "current_turn_reported_estimated_usd": 0.1533128,
+  "all_attempts_reported_estimated_usd": 0.2145548,
+  "attempts_cost_coverage_complete": false,
+  "results": [
+    {
+      "model": "gpt-4.1",
+      "case": "tone_paragraph_followup",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 9.31,
+      "calls": [
+        {
+          "seconds": 1.507,
+          "estimated_usd": 0.001634,
+          "usage_known": true,
+          "input_tokens": 633,
+          "output_tokens": 46,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.313,
+          "estimated_usd": 0.000582,
+          "usage_known": true,
+          "input_tokens": 263,
+          "output_tokens": 7,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.694,
+          "estimated_usd": 0.000852,
+          "usage_known": true,
+          "input_tokens": 378,
+          "output_tokens": 12,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.846,
+          "estimated_usd": 0.000806,
+          "usage_known": true,
+          "input_tokens": 335,
+          "output_tokens": 17,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.694,
+          "estimated_usd": 0.000586,
+          "usage_known": true,
+          "input_tokens": 265,
+          "output_tokens": 7,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.468,
+          "estimated_usd": 0.008284,
+          "usage_known": true,
+          "input_tokens": 3642,
+          "output_tokens": 125,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.27,
+          "estimated_usd": 0.005848,
+          "usage_known": true,
+          "input_tokens": 3308,
+          "output_tokens": 120,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.273,
+          "estimated_usd": 0.007764,
+          "usage_known": true,
+          "input_tokens": 3402,
+          "output_tokens": 120,
+          "reasoning_tokens": 0
+        }
+      ],
+      "first_paragraph_ready_ms": 9309.629,
+      "estimated_usd": 0.026356,
+      "estimate_complete": true
+    },
+    {
+      "model": "gpt-4.1",
+      "case": "tone_paragraph_followup",
+      "turn": 2,
+      "passed": true,
+      "failures": [],
+      "seconds": 11.57,
+      "calls": [
+        {
+          "seconds": 0.833,
+          "estimated_usd": 0.001654,
+          "usage_known": true,
+          "input_tokens": 763,
+          "output_tokens": 16,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.57,
+          "estimated_usd": 0.000564,
+          "usage_known": true,
+          "input_tokens": 266,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.81,
+          "estimated_usd": 0.001036,
+          "usage_known": true,
+          "input_tokens": 470,
+          "output_tokens": 12,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.952,
+          "estimated_usd": 0.000888,
+          "usage_known": true,
+          "input_tokens": 376,
+          "output_tokens": 17,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.126,
+          "estimated_usd": 0.000626,
+          "usage_known": true,
+          "input_tokens": 285,
+          "output_tokens": 7,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.664,
+          "estimated_usd": 0.009776,
+          "usage_known": true,
+          "input_tokens": 4300,
+          "output_tokens": 147,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.824,
+          "estimated_usd": 0.007858,
+          "usage_known": true,
+          "input_tokens": 3365,
+          "output_tokens": 141,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.01,
+          "estimated_usd": 0.007202,
+          "usage_known": true,
+          "input_tokens": 3357,
+          "output_tokens": 61,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.881,
+          "estimated_usd": 0.004388,
+          "usage_known": true,
+          "input_tokens": 3394,
+          "output_tokens": 60,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.093,
+          "estimated_usd": 0.004452,
+          "usage_known": true,
+          "input_tokens": 3430,
+          "output_tokens": 59,
+          "reasoning_tokens": 0
+        }
+      ],
+      "first_paragraph_ready_ms": 9596.199,
+      "estimated_usd": 0.038444,
+      "estimate_complete": true
+    },
+    {
+      "model": "gpt-4.1",
+      "case": "multi_day_booking",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 13.53,
+      "calls": [
+        {
+          "seconds": 1.854,
+          "estimated_usd": 0.001662,
+          "usage_known": true,
+          "input_tokens": 643,
+          "output_tokens": 47,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.848,
+          "estimated_usd": 0.00061,
+          "usage_known": true,
+          "input_tokens": 273,
+          "output_tokens": 8,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.0,
+          "estimated_usd": 0.000868,
+          "usage_known": true,
+          "input_tokens": 386,
+          "output_tokens": 12,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.656,
+          "estimated_usd": 0.000822,
+          "usage_known": true,
+          "input_tokens": 343,
+          "output_tokens": 17,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.843,
+          "estimated_usd": 0.000596,
+          "usage_known": true,
+          "input_tokens": 274,
+          "output_tokens": 6,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.793,
+          "estimated_usd": 0.002782,
+          "usage_known": true,
+          "input_tokens": 2775,
+          "output_tokens": 14,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.021,
+          "estimated_usd": 0.002214,
+          "usage_known": true,
+          "input_tokens": 2839,
+          "output_tokens": 47,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.965,
+          "estimated_usd": 0.003038,
+          "usage_known": true,
+          "input_tokens": 3411,
+          "output_tokens": 31,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.603,
+          "estimated_usd": 0.003814,
+          "usage_known": true,
+          "input_tokens": 3923,
+          "output_tokens": 96,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.3,
+          "estimated_usd": 0.00678,
+          "usage_known": true,
+          "input_tokens": 3026,
+          "output_tokens": 91,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.263,
+          "estimated_usd": 0.004084,
+          "usage_known": true,
+          "input_tokens": 3118,
+          "output_tokens": 91,
+          "reasoning_tokens": 0
+        }
+      ],
+      "first_paragraph_ready_ms": 13517.565,
+      "estimated_usd": 0.02727,
+      "estimate_complete": true
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "case": "tone_paragraph_followup",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 21.42,
+      "calls": [
+        {
+          "seconds": 4.183,
+          "estimated_usd": 0.001884,
+          "usage_known": true,
+          "input_tokens": 677,
+          "output_tokens": 53,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.23,
+          "estimated_usd": 0.000724,
+          "usage_known": true,
+          "input_tokens": 282,
+          "output_tokens": 16,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.053,
+          "estimated_usd": 0.000982,
+          "usage_known": true,
+          "input_tokens": 391,
+          "output_tokens": 20,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.013,
+          "estimated_usd": 0.000972,
+          "usage_known": true,
+          "input_tokens": 351,
+          "output_tokens": 27,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.097,
+          "estimated_usd": 0.000706,
+          "usage_known": true,
+          "input_tokens": 268,
+          "output_tokens": 17,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 3.303,
+          "estimated_usd": 0.0110185,
+          "usage_known": true,
+          "input_tokens": 3864,
+          "output_tokens": 136,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.791,
+          "estimated_usd": 0.0097785,
+          "usage_known": true,
+          "input_tokens": 3376,
+          "output_tokens": 134,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.567,
+          "estimated_usd": 0.009786,
+          "usage_known": true,
+          "input_tokens": 3431,
+          "output_tokens": 121,
+          "reasoning_tokens": null
+        }
+      ],
+      "first_paragraph_ready_ms": 21409.885,
+      "estimated_usd": 0.035851,
+      "estimate_complete": true
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "case": "tone_paragraph_followup",
+      "turn": 2,
+      "passed": true,
+      "failures": [],
+      "seconds": 25.76,
+      "calls": [
+        {
+          "seconds": 1.466,
+          "estimated_usd": 0.001902,
+          "usage_known": true,
+          "input_tokens": 831,
+          "output_tokens": 24,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.685,
+          "estimated_usd": 0.0007,
+          "usage_known": true,
+          "input_tokens": 285,
+          "output_tokens": 13,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.202,
+          "estimated_usd": 0.001166,
+          "usage_known": true,
+          "input_tokens": 483,
+          "output_tokens": 20,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.223,
+          "estimated_usd": 0.001004,
+          "usage_known": true,
+          "input_tokens": 392,
+          "output_tokens": 22,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.494,
+          "estimated_usd": 0.000746,
+          "usage_known": true,
+          "input_tokens": 288,
+          "output_tokens": 17,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 4.457,
+          "estimated_usd": 0.0067331,
+          "usage_known": true,
+          "input_tokens": 4522,
+          "output_tokens": 226,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 3.606,
+          "estimated_usd": 0.0061039,
+          "usage_known": true,
+          "input_tokens": 3506,
+          "output_tokens": 221,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.538,
+          "estimated_usd": 0.0042186,
+          "usage_known": true,
+          "input_tokens": 3413,
+          "output_tokens": 73,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 2.252,
+          "estimated_usd": 0.0043486,
+          "usage_known": true,
+          "input_tokens": 3461,
+          "output_tokens": 74,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.945,
+          "estimated_usd": 0.0045086,
+          "usage_known": true,
+          "input_tokens": 3517,
+          "output_tokens": 76,
+          "reasoning_tokens": null
+        }
+      ],
+      "first_paragraph_ready_ms": 21556.751,
+      "estimated_usd": 0.0314308,
+      "estimate_complete": true
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "case": "multi_day_booking",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 22.91,
+      "calls": [
+        {
+          "seconds": 2.337,
+          "estimated_usd": 0.001914,
+          "usage_known": true,
+          "input_tokens": 687,
+          "output_tokens": 54,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.432,
+          "estimated_usd": 0.000734,
+          "usage_known": true,
+          "input_tokens": 292,
+          "output_tokens": 15,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.702,
+          "estimated_usd": 0.000998,
+          "usage_known": true,
+          "input_tokens": 399,
+          "output_tokens": 20,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.735,
+          "estimated_usd": 0.000988,
+          "usage_known": true,
+          "input_tokens": 359,
+          "output_tokens": 27,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.407,
+          "estimated_usd": 0.000714,
+          "usage_known": true,
+          "input_tokens": 277,
+          "output_tokens": 16,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.802,
+          "estimated_usd": 0.0014043,
+          "usage_known": true,
+          "input_tokens": 2997,
+          "output_tokens": 51,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 1.871,
+          "estimated_usd": 0.0021029,
+          "usage_known": true,
+          "input_tokens": 3576,
+          "output_tokens": 35,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 3.499,
+          "estimated_usd": 0.0032008,
+          "usage_known": true,
+          "input_tokens": 4095,
+          "output_tokens": 154,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 3.261,
+          "estimated_usd": 0.0045639,
+          "usage_known": true,
+          "input_tokens": 3142,
+          "output_tokens": 158,
+          "reasoning_tokens": null
+        },
+        {
+          "seconds": 3.651,
+          "estimated_usd": 0.0046111,
+          "usage_known": true,
+          "input_tokens": 3218,
+          "output_tokens": 161,
+          "reasoning_tokens": null
+        }
+      ],
+      "first_paragraph_ready_ms": 22892.555,
+      "estimated_usd": 0.021231,
+      "estimate_complete": true
+    }
+  ]
+}
