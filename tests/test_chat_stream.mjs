@@ -60,3 +60,18 @@ test('browser timing measures first DOM insertion separately from complete respo
  now=190;hooks.onPartial(response);now=220;release(response);await controller.whenIdle();
  assert.deepEqual(controller.snapshot().turns[0].response.client_performance,{first_paragraph_inserted_ms:70,response_received_ms:120});
 });
+
+test('failed stream trace survives in the failed turn and is cleared before retry',async()=>{
+ const trace={version:1,status:'failed',failure_stage:'searching',events:[],dates:{},evidence:[]};
+ let error;
+ try{await readAnswerStream(wire(block+event('error',{message:'PRIVATE_PROVIDER_ERROR',search_trace:trace})));}catch(value){error=value;}
+ assert.deepEqual(error.search_trace,trace);assert.ok(!error.message.includes('PRIVATE_PROVIDER_ERROR'));
+ let fail=true,payloads=[];
+ const controller=createChatController({onChange:()=>{},request:async payload=>{payloads.push(payload);if(fail)throw error;return {...response,search_trace:trace};}});
+ controller.submit('Show the messages');await controller.whenIdle();
+ assert.deepEqual(controller.snapshot().turns[0].search_trace,trace);
+ fail=false;controller.retry(1);assert.equal(controller.snapshot().turns[0].search_trace,null);await controller.whenIdle();
+ controller.submit('What happened next?');await controller.whenIdle();
+ assert.ok(!JSON.stringify(payloads.at(-1).history).includes('search_trace'));
+ controller.clear();assert.deepEqual(controller.snapshot().turns,[]);
+});

@@ -169,6 +169,10 @@ def _finish(message, tools, calls, rounds):
             insights.append(dict(text=text, source_ids=list(dict.fromkeys(refs))))
             cited.update(refs)
     sources = [row for ref, row in tools.evidence.items() if ref in cited]
+    from server.search_trace import current_trace
+    trace=current_trace()
+    if trace:trace.record('citation_check','complete',accepted_claims=len(insights),
+                          rejected_claims=max(0,min(len(output['insights']),5)-len(insights)))
     insufficient = output.get("insufficient_evidence") is True or not insights
     if not insights:
         # Free-form clarification text can contain an unsupported answer followed
@@ -300,9 +304,11 @@ def answer_with_tools(question, history, tz, rest, request_json, embedding_reque
     from server.research_metrics import ResearchMetrics, measuring, log_metrics
     from server.answer_events import AnswerCancelled
     from server.semantic_search import EMBED_MODEL
+    from server.search_trace import SearchTrace, tracing
     metrics=ResearchMetrics()
+    trace=SearchTrace()
     outcome_status='failed'
-    with measuring(metrics):
+    with measuring(metrics), tracing(trace):
         try:
             codec=RequestStateCodec(api_key)
             previous_plan=None
@@ -318,9 +324,13 @@ def answer_with_tools(question, history, tz, rest, request_json, embedding_reque
                 outcome['request_state']=codec.dump(plan,question,tz)
             outcome_status='complete'
             outcome['performance']=metrics.finish(outcome_status)
+            outcome['search_trace']=trace.snapshot(outcome,outcome=outcome_status)
             return outcome
         except AnswerCancelled:
             outcome_status='cancelled'
+            raise
+        except Exception as error:
+            error.search_trace=trace.snapshot()
             raise
         finally:
             log_metrics(metrics.finish(outcome_status))
@@ -335,6 +345,11 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
     progress('planning')
     request_plan,resolved = plan_research(question, previous_questions, today, tz, request_json, model, api_key,
                                          tools,previous_plan,contact_filter)
+    from server.search_trace import current_trace
+    trace=current_trace()
+    if trace:
+        trace.plan=request_plan
+        trace.resolved=resolved
     request_dates = request_plan.dates
     if request_dates.clarification:
         return dict(answer=request_dates.clarification, sources=[], insufficient_evidence=True,
@@ -375,7 +390,9 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                     and not tools.coverage.recovery_used and _needs_recovery(message,tools)):
                 calls += 1
                 try:
-                    recovery = tools.recover_empty_search()
+                    from server.search_trace import operation
+                    with operation('recovery'):
+                        recovery = tools.recover_empty_search()
                 except (ValueError,TypeError,KeyError):
                     recovery = None
                 if recovery is not None:

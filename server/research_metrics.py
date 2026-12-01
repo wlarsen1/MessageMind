@@ -83,6 +83,7 @@ class ResearchMetrics:
 
     def model_request(self, send):
         def wrapped(url, method='GET', data=None, headers=None):
+            from server.search_trace import operation
             start=self.clock()
             kind='model'
             if self.phase=='verifying':
@@ -94,7 +95,13 @@ class ResearchMetrics:
                 kind='paragraph_review' if schema=='message_paragraph' else 'whole_review'
             result=None
             try:
-                result=send(url,method,data,headers)
+                payload=data if isinstance(data,dict) else {}
+                format_=payload.get('response_format')
+                schema=format_.get('json_schema') if isinstance(format_,dict) else None
+                name=schema.get('name') if isinstance(schema,dict) else None
+                operation_name=('paragraph_review' if name=='message_paragraph' else 'answer_review') if self.phase=='verifying' else name or 'investigation'
+                with operation(operation_name):
+                    result=send(url,method,data,headers)
                 return result
             finally:
                 model=result.get('model') if isinstance(result,dict) else None
@@ -104,8 +111,11 @@ class ResearchMetrics:
 
     def database(self, rest):
         def wrapped(*args,**kwargs):
+            from server.search_trace import operation
             start=self.clock()
-            try:return rest(*args,**kwargs)
+            try:
+                with operation('database'):
+                    return rest(*args,**kwargs)
             finally:
                 if len(self.calls)<64:
                     self.calls.append(dict(kind='database',phase=self.phase,

@@ -2,6 +2,7 @@ import {progressLabels} from './transport.mjs';
 import {el} from './dom.mjs';
 import {icon} from './icons.mjs';
 import {renderAnswer} from './answer.mjs';
+import {renderSearchTrace} from './trace.mjs';
 import {createChatScroll} from './scroll.mjs';
 
 export function createChatView({submit,retry,choose,clear,stop,displayTime,openConversation}){
@@ -71,6 +72,7 @@ export function createChatView({submit,retry,choose,clear,stop,displayTime,openC
     const error=el('div','','chat-request-error');error.setAttribute('role','alert');
     if(turn.response&&turn.status==='error')error.append(el('p','Response interrupted. The paragraphs shown passed checks, but the answer is incomplete.'));
     error.append(el('p',turn.error));
+    const trace=renderSearchTrace(turn.search_trace);if(trace)error.append(trace);
     const button=el('button','Retry question','secondary');button.type='button';button.dataset.chatRetry=String(turn.id);
     button.addEventListener('click',()=>retry(turn.id));error.append(button);entry.body.append(error);
    }

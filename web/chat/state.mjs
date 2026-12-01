@@ -30,7 +30,7 @@ export function createConversationStore(){
    turns.push({id,question:validateQuestion(question),status:'pending',response:null,error:''});
   }else{
    if(turns.at(-1)?.id!==id)return null;
-   turns=turns.map(turn=>turn.id===id?{...turn,status:'pending',response:null,progress:null,error:''}:turn);
+   turns=turns.map(turn=>turn.id===id?{...turn,status:'pending',response:null,progress:null,error:'',search_trace:null}:turn);
   }
   const ticket={epoch,id,attempt:++attempt};active=ticket;
   return {...ticket,question:turns.at(-1).question,history:historyBefore(turns,id)};
@@ -50,7 +50,8 @@ export function createConversationStore(){
   partial:(ticket,response)=>update(ticket,{response}),
   stop:ticket=>finish(ticket,{status:'stopped',error:'Response stopped. Any paragraphs shown are verified, but the answer is incomplete.'}),
   succeed:(ticket,response)=>finish(ticket,{status:'complete',response,error:''}),
-  fail:(ticket,error)=>finish(ticket,{status:'error',error:String(error?.message||error)}),
+  fail:(ticket,error)=>finish(ticket,{status:'error',error:String(error?.message||error),
+   search_trace:error?.search_trace?.version===1?error.search_trace:null}),
   clear(){epoch++;turns=[];active=null;},
  };
 }

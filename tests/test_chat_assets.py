@@ -5,7 +5,7 @@ from server.cloud_server import app
 class ChatAssetTests(unittest.TestCase):
     def test_chat_modules_are_served_with_script_mime_and_security_headers(self):
         client=app.test_client()
-        for name in ('transport','state','controller','view','scroll','dom','icons','answer','evidence'):
+        for name in ('transport','state','controller','view','scroll','dom','icons','answer','evidence','trace'):
             response=client.get('/chat/'+name+'.mjs')
             self.assertEqual(response.status_code,200)
             self.assertIn(response.mimetype,{'text/javascript','application/javascript'})

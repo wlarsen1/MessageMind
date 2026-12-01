@@ -1,4 +1,5 @@
 import {el as node} from './dom.mjs';
+import {renderSearchTrace} from './trace.mjs';
 
 export function sourceId(turnId,index){return 'chat-source-'+turnId+'-'+(index+1);}
 export function renderEvidence(r,turnId,{displayTime,openConversation}){
@@ -96,5 +97,7 @@ export function renderEvidence(r,turnId,{displayTime,openConversation}){
   });
   card.append(button);output.append(card);
  }
+ const trace=renderSearchTrace(r.search_trace);
+ if(trace)output.append(trace);
  disclosure.append(output);return disclosure;
 }

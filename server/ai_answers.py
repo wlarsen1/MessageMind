@@ -214,15 +214,18 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
                                       selected_key=selected_key)
                 return jsonify(**outcome)
             except InvalidRequestState as error:
-                return jsonify(error=str(error)),400
+                from server.search_trace import error_trace
+                return jsonify(error=str(error),**error_trace(error)),400
             except InvalidRequestPlan as error:
+                from server.search_trace import error_trace
                 app.logger.warning('request_plan_invalid stage=%s',error.code)
                 return jsonify(error="I couldn't safely interpret that change. Please specify the person, "
-                                     "conversation type, or dates you want to change.",plan_error=error.code),422
-            except (ValueError, TypeError, KeyError, IndexError, RuntimeError):
+                                     "conversation type, or dates you want to change.",plan_error=error.code,**error_trace(error)),422
+            except (ValueError, TypeError, KeyError, IndexError, RuntimeError) as error:
+                from server.search_trace import error_trace
                 app.logger.warning("message_tool_workflow_unavailable")
                 return jsonify(error="The message investigation could not be completed. "
-                                     "Please retry your question."), 503
+                                     "Please retry your question.",**error_trace(error)), 503
 
         exact_plan = parse_exact_lookup(q)
         if exact_plan:

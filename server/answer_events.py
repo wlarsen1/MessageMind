@@ -34,7 +34,10 @@ def publish(event, data):
     current = _delivery.get()
     if event=='paragraph':
         from server.research_metrics import note_paragraph
+        from server.search_trace import current_trace
         note_paragraph()
+        trace=current_trace()
+        if trace:trace.published_guids.update(row['guid'] for row in data.get('sources',[]) if row.get('guid'))
     if current:
         current[0](event, data)
 
@@ -43,5 +46,7 @@ def progress(stage):
     if stage not in STAGES:
         raise ValueError('Unknown progress stage')
     from server.research_metrics import note_stage
+    from server.search_trace import trace_stage
     note_stage(stage)
+    trace_stage(stage)
     publish('progress', {'stage': stage})
