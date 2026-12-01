@@ -78,6 +78,22 @@ class ParagraphTests(unittest.TestCase):
 
 
 class StreamBoundaryTests(unittest.TestCase):
+    def test_error_frames_keep_private_trace_but_never_exception_details(self):
+        app=Flask(__name__)
+        trace=dict(version=1,status='failed',failure_stage='verifying',evidence=[])
+        @app.get('/')
+        def route():
+            def fail():
+                error=ValueError('PRIVATE_PROVIDER_RESPONSE')
+                error.search_trace=trace
+                raise error
+            return stream_answer(fail,Mock())
+        response=app.test_client().get('/')
+        self.assertIn('"search_trace"',response.text)
+        self.assertIn('"verifying"',response.text)
+        self.assertNotIn('PRIVATE_PROVIDER',response.text)
+        self.assertNotIn('event: complete',response.text)
+
     def test_errors_are_sanitized_and_completion_is_terminal(self):
         app=Flask(__name__)
         @app.get('/error')
@@ -102,6 +118,7 @@ class StreamBoundaryTests(unittest.TestCase):
         register_answer(app,lambda:False,None,None,None,None,tool_answer=answer)
         result=app.test_client().post('/api/assistant/answer',headers={'Accept':'text/event-stream'},json={'consent':True,'question':'Hello'})
         self.assertEqual(result.status_code,401);answer.assert_not_called()
+        self.assertNotIn('search_trace',result.json)
         app=Flask(__name__)
         register_answer(app,lambda:True,None,None,None,None,tool_answer=answer)
         for payload in ({'question':'Hello'}, {'consent':True,'question':'x'}):
@@ -134,7 +151,8 @@ class StreamBoundaryTests(unittest.TestCase):
     def test_route_negotiates_stream_after_validation_and_keeps_json_compatible(self):
         from server.answer_events import progress, publish
         answer=dict(answer='A checked paragraph',sources=[dict(ref='M1',guid='one')],
-                    insights=[dict(text='A checked paragraph',source_ids=['M1'])],request_state='signed')
+                    insights=[dict(text='A checked paragraph',source_ids=['M1'])],request_state='signed',
+                    search_trace=dict(version=1,status='complete',dates={},evidence=[]))
         def investigate(*args,**kwargs):
             progress('planning')
             publish('paragraph',dict(id=1,insight=answer['insights'][0],sources=answer['sources']))
@@ -149,6 +167,8 @@ class StreamBoundaryTests(unittest.TestCase):
             self.assertEqual(result.mimetype,'text/event-stream')
             self.assertLess(frames.index('event: paragraph'),frames.index('event: complete'))
             self.assertNotIn('signed',frames[:frames.index('event: complete')])
+            self.assertNotIn('search_trace',frames[:frames.index('event: complete')])
+            self.assertIn('search_trace',frames[frames.index('event: complete'):])
             result=app.test_client().post('/api/assistant/answer',json=payload)
             self.assertEqual(result.json,answer)
 

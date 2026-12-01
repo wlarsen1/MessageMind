@@ -157,6 +157,14 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(len(result.json["sources"]), 2)
         self.assertEqual(result.json["sources"][1]["link_preview_title"], "Compare Saratoga And SLO")
         self.assertEqual(result.json["tool_calls"], 3)
+        trace=result.json['search_trace']
+        self.assertEqual(trace['subjects'][0]['name'],'Mom')
+        self.assertEqual(trace['subjects'][0]['scope'],'author')
+        self.assertEqual({r['chat_id'] for r in trace['evidence']},{'family-one'})
+        self.assertEqual({r['message_id'] for r in trace['evidence']},{'message','link'})
+        self.assertTrue(all(r['cited'] for r in trace['evidence']))
+        self.assertNotIn('Compare Saratoga',json.dumps(trace))
+        self.assertNotIn('18015550001',json.dumps(trace))
         data = json.loads(self.payloads[-1]["messages"][-1]["content"])
         self.assertIn("Compare Saratoga", data["messages"][0]["link_preview_title"])
 
@@ -190,6 +198,10 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(response.json["evidence_coverage"]["last_date"],"2026-11-03")
         self.assertIn("2026-11-10",response.json["scope_notice"])
         self.assertEqual(response.json["request_dates"]["message_dates"]["start_date"],"2026-11-01")
+        trace=response.json['search_trace']
+        self.assertEqual(trace['dates']['message_dates'],dict(start_date='2026-11-01',end_date='2026-11-10'))
+        self.assertNotIn('phrase',trace['dates']['message_dates'])
+        self.assertTrue(any(event['operation']=='read_messages' and event['status']=='invalid_result' for event in trace['events']))
 
     def test_invalid_date_plan_does_not_fall_back_to_unbounded_search(self):
         client=self.client(lambda *args:self.fail("Invalid plan reached database"),[],
@@ -198,6 +210,8 @@ class MessageAgentTests(unittest.TestCase):
         response=self.post(client,"Show my messages")
         self.assertEqual(response.status_code,422)
         self.assertFalse(self.payloads)
+        self.assertEqual(response.json['search_trace']['failure_stage'],'planning')
+        self.assertEqual(response.json['search_trace']['date_status'],'not_planned')
 
     def test_unresolved_dates_ask_before_retrieving_any_messages(self):
         client=self.client(lambda *args:self.fail("Unresolved dates reached database"),[],
@@ -207,6 +221,20 @@ class MessageAgentTests(unittest.TestCase):
         self.assertEqual(response.json["retrieval_mode"],"date_clarification")
         self.assertEqual(response.json["sources"],[])
         self.assertFalse(self.payloads)
+
+    def test_database_failure_retains_private_trace_without_exception_or_key_in_logs(self):
+        def rest(path,*args):
+            raise RuntimeError('SECRET_DATABASE_BODY_AND_KEY')
+        client=self.client(rest,[call('read_messages',**READ)])
+        with self.assertLogs('server.research_metrics',level='INFO') as logs:
+            result=self.post(client,'Show messages about dinner')
+        self.assertEqual(result.status_code,503)
+        trace=result.json['search_trace']
+        self.assertEqual(trace['failure_stage'],'searching')
+        self.assertTrue(any(event['operation']=='database' and event['status']=='failed' for event in trace['events']))
+        self.assertNotIn('SECRET_DATABASE',json.dumps(result.json))
+        self.assertNotIn('search_trace',''.join(logs.output))
+        self.assertNotIn('SECRET_DATABASE',''.join(logs.output))
 
     def test_planned_author_scope_cannot_be_narrowed_to_direct_or_global(self):
         plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",

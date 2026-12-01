@@ -33,6 +33,9 @@ def structured(request_json,model,key,name,properties,instructions,data,parse,li
                 raise ValueError('Invalid fields')
             return parse(value)
         except (ValueError,TypeError,KeyError):
+            from server.search_trace import current_trace
+            trace=current_trace()
+            if trace:trace.record(name,'invalid_result')
             if attempt:
                 raise InvalidRequestPlan(name) from None
             messages.extend([{'role':'assistant','content':content},

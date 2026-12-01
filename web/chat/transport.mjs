@@ -17,7 +17,9 @@ export async function readAnswerStream(response,{onProgress=()=>{},onPartial=()=
   if(complete)throw incomplete();
   if(event==='error'){
    const messages={context_expired:'Conversation context expired or changed. Start a new conversation.',plan_invalid:'I could not safely interpret that change. Specify the person, conversation type, or dates you want to change.'};
-   throw new Error(messages[data.code]||'The message investigation could not be completed. Please retry your question.');
+   const error=new Error(messages[data.code]||'The message investigation could not be completed. Please retry your question.');
+   if(data.search_trace?.version===1)error.search_trace=data.search_trace;
+   throw error;
   }
   if(event==='progress'){
    if(!Object.hasOwn(progressLabels,data.stage))throw incomplete();

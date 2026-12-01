@@ -68,7 +68,9 @@ let token=sessionStorage.getItem("mm_token")||"";const $=id=>document.getElement
         /^(?:[A-Z0-9]{5}|PGRST[A-Z0-9]{3,6})$/.test(data.upstream_code)){
        reason+=" [database code: "+data.upstream_code+"]";
      }
-     throw new Error(reason);
+     const error=new Error(reason);
+     if(data.search_trace?.version===1)error.search_trace=data.search_trace;
+     throw error;
    }
    return data;
  }finally{

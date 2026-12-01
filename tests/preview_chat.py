@@ -47,6 +47,15 @@ def synthetic_api():
         insights=insights,
         evidence_coverage=dict(message_count=12,first_date='2026-11-25',last_date='2026-11-27'),
         scope_notice='One-to-one messages with Alex. Preview data only.')
+    result['search_trace']=dict(version=1,status='complete',stage='verifying',timezone='America/Denver',
+        dates=dict(message_dates=None,event_dates=None),date_status='planned',identity_resolved=True,
+        subjects=[dict(target='C1',name='Alex',scope='direct',direction='either')],
+        strategy='investigate',resolutions=[dict(kind='person',reference='Alex',status='resolved',
+            candidates=[dict(name='Alex',target='C1')])],
+        evidence=[dict(ref=source['ref'],message_id=source['guid'],chat_id='synthetic-alex-thread',
+            conversation='Alex',timestamp=source['timestamp'],direction=source['direction'],cited=True,context_only=False) for source in sources],
+        searches=[dict(kind='read',scope='direct',target='C1',direction='either',returned=2,total_count=2,query_present=False)],
+        events=[dict(stage='searching',operation='read_messages',status='complete',new_evidence=2)],truncated=False)
     if request.accept_mimetypes.best=='text/event-stream':
         def fixture_stream():
             progress('searching')

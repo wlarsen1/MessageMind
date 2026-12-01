@@ -77,3 +77,10 @@
  .chat-evidence{flex-basis:75%}.chat-evidence>summary{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.chat-pending{animation:none}.chat-composer{transition:none}}
+/* Diagnostics remain behind the existing search-details disclosure. */
+.chat-search-trace{margin-top:14px;font-size:12px;line-height:1.6;min-width:0}
+.chat-search-trace>summary{cursor:pointer;color:#a9bdd9}
+.chat-trace-body{padding:8px 0;overflow-wrap:anywhere}
+.chat-trace-body h4{font-size:12px;margin:16px 0 6px}
+.chat-trace-body p{margin:6px 0}.chat-trace-body ul,.chat-trace-body ol{padding-left:20px}
+.chat-trace-body li{margin:5px 0}

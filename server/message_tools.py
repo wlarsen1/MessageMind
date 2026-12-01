@@ -10,6 +10,7 @@ from server.hybrid_retrieval import query_candidates
 from server.message_tool_schema import validate_arguments
 from server.request_dates import RequestDates
 from server.search_evidence import SearchCoverage, SearchScopeError
+from server.search_trace import identity_lookup
 
 
 class MessageTools:
@@ -45,9 +46,15 @@ class MessageTools:
         self.hydrated_threads=set()
         self.metadata_cache={}
         self.overview_samples=[]
+        from server.search_trace import current_trace
+        trace=current_trace()
+        if trace:trace.tools=self
 
     def set_request_dates(self,dates):
         self.request_dates=dates
+        from server.search_trace import current_trace
+        trace=current_trace()
+        if trace:trace.dates_ready=True
         self.event_windows=[dates.events.as_dict()] if dates.events else []
         self.notices=[f"Request {kind.replace('_',' ')}: {window['start_date']} through {window['end_date']} ({self.tz})."
                       for kind,window in dates.as_dict().items() if window]
@@ -87,6 +94,22 @@ class MessageTools:
             self.notices.append(f"{scope} {subject['name']}{suffix}.")
 
     def execute(self, name, arguments):
+        from server.search_trace import current_trace
+        trace=current_trace()
+        before=len(self.evidence)
+        try:
+            result=self._execute(name,arguments)
+        except SearchScopeError:
+            if trace:trace.record(name,'scope_rejected')
+            raise
+        except (ValueError,TypeError,KeyError):
+            if trace:trace.record(name,'invalid_result')
+            raise
+        else:
+            if trace:trace.record(name,'complete',new_evidence=len(self.evidence)-before)
+            return result
+
+    def _execute(self, name, arguments):
         validate_arguments(name, arguments)
         arguments = self._planned_arguments(name,arguments)
         method = getattr(self, name)
@@ -148,6 +171,7 @@ class MessageTools:
             result["direction"]=binding["direction"]
         return result
 
+    @identity_lookup('person')
     def find_contact(self, name):
         if self.population_bound and not self.bound_subjects:
             raise SearchScopeError('This request searches all conversations; names are not population selectors')
@@ -177,6 +201,7 @@ class MessageTools:
         return {"resolved": True, "target": handle, "name": resolved["name"],
                 "notice": "direct means exchanged one-to-one texts; author means their received texts in direct and group chats."}
 
+    @identity_lookup('group')
     def find_group(self, name):
         if self.population_bound and not self.bound_subjects:
             raise SearchScopeError('Use retrieved stable-thread context within the global population')

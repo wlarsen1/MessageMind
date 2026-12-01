@@ -55,3 +55,18 @@ test('coverage details remain available without adding them to the answer prose'
  assert.ok(all(details,'p').some(element=>element.textContent.includes('24 of 1500')));
  assert.equal(all(root,'li')[0].textContent,'An observation');
 });
+
+test('private trace is collapsed, renders metadata literally and omits unlisted fields',()=>{
+ documentFixture();
+ const payload='<img src=x onerror=alert(1)>';
+ const root=renderAnswer({...base,search_trace:{version:1,status:'complete',dates:{message_dates:{start_date:'2026-11-01',end_date:'2026-11-10'}},
+  subjects:[{name:payload,scope:'author',direction:'Received'}],
+  evidence:[{ref:'M1',message_id:'message-one',chat_id:'family-one',conversation:'Family',cited:true,body:'PRIVATE_BODY'}],
+  events:[],searches:[],resolutions:[],api_key:'PRIVATE_KEY'}},1,deps);
+ const trace=all(root,'details').find(element=>element.className==='chat-search-trace');
+ assert.equal(trace.open,false);assert.equal(all(root,'img').length,0);
+ assert.ok(all(trace,'p').some(element=>element.textContent.includes(payload)));
+ assert.ok(all(trace,'li').some(element=>element.textContent.includes('family-one')));
+ const text=JSON.stringify(trace);
+ assert.ok(!text.includes('PRIVATE_BODY'));assert.ok(!text.includes('PRIVATE_KEY'));
+});

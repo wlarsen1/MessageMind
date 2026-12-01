@@ -7,6 +7,7 @@ from flask import Response, jsonify
 from server.answer_events import delivering, AnswerCancelled
 from server.request_state import InvalidRequestState
 from server.request_plan import InvalidRequestPlan
+from server.search_trace import error_trace
 
 _slots = BoundedSemaphore(2)
 
@@ -39,14 +40,15 @@ def stream_answer(investigate, logger):
         except (InvalidRequestState, InvalidRequestPlan) as error:
             code = 'context_expired' if isinstance(error, InvalidRequestState) else 'plan_invalid'
             try:
-                emit('error', {'code':code})
+                emit('error', {'code':code, **error_trace(error)})
             except AnswerCancelled:
                 pass
-        except Exception:
+        except Exception as error:
             # Never log exception bodies, model output, message content or keys.
             logger.warning('message_stream_unavailable')
             try:
-                emit('error', {'message': 'The message investigation could not be completed. Please retry your question.'})
+                emit('error', {'message': 'The message investigation could not be completed. Please retry your question.',
+                               **error_trace(error)})
             except AnswerCancelled:
                 pass
         finally:
