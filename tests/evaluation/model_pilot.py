@@ -17,7 +17,10 @@ from tests.evaluation.run import CORPUS, check_fixtures, evaluate
 
 SOL='gpt-6.2-sol'
 MODELS=('gpt-4.1',SOL)
-CASES=('tone_paragraph_followup','multi_day_booking')
+DEFAULT_CASES=('tone_paragraph_followup','multi_day_booking')
+HARD_CASES=('ambiguous_jordyn','duplicate_group_name','missing_location_evidence',
+            'scope_only_transition','contact_correction_after_clarification')
+CASES=DEFAULT_CASES+HARD_CASES
 
 
 def cost(usage, model):
@@ -142,7 +145,7 @@ def main():
     parser.add_argument('--env-file',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--model',choices=MODELS,action='append',help='Run only a selected model; default is both')
-    parser.add_argument('--case',choices=CASES,action='append',help='Run only a selected case; default is both')
+    parser.add_argument('--case',choices=CASES,action='append',help='Run a selected case; default is the original three-turn pilot')
     args=parser.parse_args()
     database=os.getenv('MESSAGEMIND_EVAL_DATABASE_URL')
     if not database:parser.error('Set the disposable evaluation database URL')
@@ -152,12 +155,15 @@ def main():
         if name=='OPENAI_API_KEY' and sep:os.environ.setdefault(name,value.strip().strip('\"\''))
     key=os.getenv('OPENAI_API_KEY')
     if not key:parser.error('A private API key is required')
+    selected_cases=args.case or DEFAULT_CASES
     report=dict(date=datetime.now(ZoneInfo('America/Denver')).date().isoformat(),configuration={'sol_reasoning':'low','sol_max_output_tokens':4096,
         'sol_transport':'Responses','gpt41_transport':'Chat Completions','streaming':'verified_paragraphs',
-        'environment':'fictional_SQL_data_semantic_candidates_and_embeddings_stubbed','repeats':1},results=[])
+        'environment':'fictional_SQL_data_semantic_candidates_and_embeddings_stubbed','repeats':1,
+        'selected_cases':list(selected_cases),
+        'intended_turns_per_model':sum(len(case['turns']) for case in corpus['answer_cases'] if case['id'] in selected_cases)},results=[])
     for model in args.model or MODELS:
         transport=PilotTransport(model,diagnostic_send)
-        for case in args.case or CASES:
+        for case in selected_cases:
             offset=len(transport.calls)
             def progress(row):
                 nonlocal offset

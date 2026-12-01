@@ -80,10 +80,55 @@ tests.test_model_pilot` verifies price calculations, malformed usage handling,
 Responses tool/schema conversion, encrypted replay and incomplete-call rejection
 without an API key.
 
-## Next experiment
+## Harder comparison: December 1, 2026
 
-Keep GPT-4.1 as the current default. Before considering a switch, evaluate harder
-ambiguous follow-ups, person/group scope changes, and missing-evidence cases. A
-broader comparison should use multiple interleaved repetitions and report failures,
-API transport, reasoning effort, cache conditions and every test's cost. These
-experiments require deliberate scope rather than automatic repeated paid suites.
+[Content-free results, including every call's usage and cost](../tests/evaluation/baselines/2026-12-01-harder-model-comparison.json).
+Five scenarios covered ambiguous contacts, duplicate group names, unnamed locations,
+an author-to-direct-chat scope change, and correcting a contact after clarification.
+Seven turns were intended for each model. No failed question was retried.
+
+| Result | GPT-4.1 | GPT-6.2 Sol |
+| --- | --- | --- |
+| Passed / attempted | 7 / 7 | 4 / 6 |
+| Skipped dependent follow-ups | 0 | 1 |
+| Mean time for the six turns both attempted | 7.57 seconds | 11.59 seconds |
+| Estimated cost for those six turns | $0.08496 | $0.08075 |
+| Estimated cost for all attempted turns | $0.10665 | $0.08075 |
+
+Both models passed contact and group ambiguity checks and the contact-correction
+sequence. Sol failed `message_dates` expectations on `missing_location_evidence`
+and the first `scope_only_transition` turn. The dependent scope-change follow-up
+was therefore skipped, rather than marked as a pass or run with invalid history.
+Other assertions on those two turns passed; the failures do not establish that
+Sol invented locations or mixed threads. The numeric baseline preserves the grader's
+failure classifications, not generated prose or actual planned date windows, so
+it cannot explain exactly which date boundary Sol chose. There were no reported
+transport exceptions in this run.
+
+Known estimated API spend for this additional experiment was **$0.1874008**.
+Every completed call supplied priceable usage. This is an estimate, not invoice
+reconciliation, and includes failed-answer costs. It is separate from the earlier
+pilot's $0.21455 known subtotal. No other paid tests were run during this experiment.
+
+The recommendation remains **keep GPT-4.1**. Sol showed no accuracy advantage in
+this sample and took longer on the six matched turns. These are single observations
+using fictional SQL data, stubbed semantic retrieval/embeddings, uncontrolled cache
+states and the different API transports described above. They do not establish
+general model quality or a production failure rate.
+
+To select the harder cases explicitly, add these flags to the command above:
+
+```sh
+--case ambiguous_jordyn --case duplicate_group_name \
+--case missing_location_evidence --case scope_only_transition \
+--case contact_correction_after_clarification
+```
+
+The original three-turn pilot remains the default; adding selectable cases does
+not automatically expand paid runs. New reports record intended turn counts so
+skipped follow-ups remain visible. CI runs only offline and fixture checks.
+
+Next, improve failure diagnostics to retain safe structured planned-date fields
+before investigating Sol's date interpretation. Any later model-switch decision
+should use a deliberate repeated, interleaved comparison with failures and all costs
+retained. No production model, search logic or key permissions changed here.
