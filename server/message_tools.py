@@ -13,6 +13,14 @@ from server.search_evidence import SearchCoverage, SearchScopeError
 from server.search_trace import identity_lookup
 
 
+def sent_weekday(timestamp,tz):
+    try:
+        stamp=datetime.fromisoformat(str(timestamp).replace('Z','+00:00'))
+        return stamp.astimezone(tz).strftime('%A') if stamp.tzinfo is not None else None
+    except (ValueError,TypeError,OverflowError):
+        return None
+
+
 class MessageTools:
     """Only this object can translate model handles into database identities."""
 
@@ -46,6 +54,7 @@ class MessageTools:
         self.hydrated_threads=set()
         self.metadata_cache={}
         self.overview_samples=[]
+        self.event_context_refs={}
         from server.search_trace import current_trace
         trace=current_trace()
         if trace:trace.tools=self
@@ -313,6 +322,7 @@ class MessageTools:
                 ref = "M" + str(len(self.evidence) + 1)
                 record.update(
                     ref=ref, local_time=local_stamp(row.get("timestamp"), self.tz),
+                    sent_weekday=sent_weekday(row.get('timestamp'),self.tz),
                     speaker="you" if row.get("direction") == "Sent" else (
                         row.get("contact_name") or row.get("sender") or "unknown sender"),
                 )
@@ -459,13 +469,15 @@ class MessageTools:
         if notice not in self.notices:
             self.notices.append(notice)
         self.event_windows.append({"start_date": event_start_date, "end_date": event_end_date})
-        return {"event_start_date": event_start_date, "event_end_date": event_end_date,
+        from server.evidence_windows import attach_context
+        return attach_context(self,{"event_start_date": event_start_date, "event_end_date": event_end_date,
+                "event_start_weekday":event_start.strftime('%A'),"event_end_weekday":event_end.strftime('%A'),
                 "message_start_date": search_start.isoformat(), "message_end_date": search_end.isoformat(),
                 "messages": list(records.values()), "complete": False,
                 "notice": "Verify each event date from message content and same-thread context. "
                           "Resolve tomorrow and weekdays relative to that message's local timestamp. "
                           "An old plan for a different date is insufficient. Check nearby context "
-                          "for acceptance, changes or cancellation."}
+                          "for acceptance, changes or cancellation."},max_threads=4,page_size=4,event=True)
 
     def message_activity(self, kind, target, start_date, end_date, direction):
         from server.activity_router import activity_answer

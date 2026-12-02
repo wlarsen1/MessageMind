@@ -76,6 +76,8 @@ save incrementally and preserve actual planned dates, scope, thread references,
 search counts and failure classifications. Semantic candidates and embeddings are
 stubbed; this does not measure production search quality or Supabase latency.
 
-Next: resolve the local API rejection without changing retrieval, then run the
-three bounded answer replays and diagnose any actual identity/date/context failure
-from their traces. A successful offline SQL check is not a substitute for that run.
+Follow-up: API access was restored and these replays exposed an event-context gap.
+The [event-context fix and retained before/after results](event-plan-context.md)
+document the correction, stronger sufficiency acceptance, final three passing
+controlled cases, all failed attempts, and their usage costs. The rejected attempts
+above remain historical failures with unknown usage coverage.

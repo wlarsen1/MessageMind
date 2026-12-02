@@ -189,10 +189,13 @@ def check_fixtures(corpus, backend):
         tools=MessageTools(backend.rest,lambda _:([[0.0]*DIMENSIONS],0),tz)
         tools.set_request_dates(RequestDates(events=DateWindow(date(2026,11,21),date(2026,11,21))))
         tools.bind_prepared_subjects([],[])
-        tools.search_event_plans('all','','2026-11-21','2026-11-21','')
+        event_result=tools.search_event_plans('all','','2026-11-21','2026-11-21','')
         booked=tools.by_guid.get('kate-booked')
         if booked is None:
             raise ValueError('Global event lead-up did not reach the booking thread')
+        automatic={tools.evidence[r['ref']]['guid'] for r in event_result['context_messages']}
+        if not {'kate-day','kate-venue'}<=automatic or event_result['event_start_weekday']!='Saturday':
+            raise ValueError('Event retrieval did not automatically provide the older day/venue context')
         context=tools.read_thread(booked,'older',None,12)
         snapshot=trace.snapshot()
         retained={r['message_id'] for r in snapshot['evidence']}
