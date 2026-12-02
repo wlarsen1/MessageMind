@@ -1,0 +1,2363 @@
+{
+  "date": "2026-12-01",
+  "model": "gpt-4.1",
+  "environment": "fictional_SQL_data_semantic_candidates_and_embeddings_stubbed",
+  "estimated_usd": 0.226314,
+  "estimate_complete": true,
+  "final_passed": 3,
+  "final_attempted": 3,
+  "final_estimated_usd": 0.058768,
+  "notes": [
+    "All observed attempts are retained; final cases ran once each after the last production change.",
+    "Earlier context-only runs were insufficient or cited another thread. One earlier pass is explicitly regraded for the strengthened sufficiency requirement.",
+    "The calendar-only answer established the correct booking but omitted the date-anchor citation. Citation closure now retains server-loaded same-thread context.",
+    "No fictional answer text, names, private payment details or credentials are retained in this artifact.",
+    "Provider access had been restored before these attempts. Prior rejected requests are recorded separately and still have unknown usage coverage.",
+    "Small controlled replay, not a production accuracy rate or a guarantee of flawless temporal reasoning."
+  ],
+  "results": [
+    {
+      "case": "reported_kate_vibes",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 9.65,
+      "diagnostics": {
+        "status": "complete",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": null
+        },
+        "identity_resolved": true,
+        "strategy": "conversation_overview",
+        "global_direction": null,
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [
+          {
+            "scope": "direct",
+            "direction": "either",
+            "target": "C1",
+            "chat_id": null
+          }
+        ],
+        "evidence": [
+          {
+            "message_id": "kate-day",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-venue",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          }
+        ],
+        "searches": [
+          {
+            "kind": "overview",
+            "scope": "direct",
+            "target": "C1",
+            "start_date": null,
+            "end_date": null,
+            "direction": "either",
+            "query_present": false,
+            "total_count": 4,
+            "returned": 4,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 1892
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 3042
+          },
+          {
+            "stage": "planning",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3079
+          },
+          {
+            "stage": "planning",
+            "operation": "find_contact",
+            "status": "complete",
+            "elapsed_ms": 3080
+          },
+          {
+            "stage": "planning",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3113
+          },
+          {
+            "stage": "planning",
+            "operation": "find_group",
+            "status": "complete",
+            "elapsed_ms": 3113
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 3951
+          },
+          {
+            "stage": "planning",
+            "operation": "research_subject_scopes",
+            "status": "complete",
+            "elapsed_ms": 4460
+          },
+          {
+            "stage": "planning",
+            "operation": "research_evidence_strategy",
+            "status": "complete",
+            "elapsed_ms": 5550
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5600
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5644
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 6862
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 7940
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 9641
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9641,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9641,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 1.891,
+          "estimated_usd": 0.001382,
+          "usage_known": true,
+          "input_tokens": 627,
+          "output_tokens": 16,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.149,
+          "estimated_usd": 0.000562,
+          "usage_known": true,
+          "input_tokens": 257,
+          "output_tokens": 6,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.837,
+          "estimated_usd": 0.000836,
+          "usage_known": true,
+          "input_tokens": 370,
+          "output_tokens": 12,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.508,
+          "estimated_usd": 0.00079,
+          "usage_known": true,
+          "input_tokens": 327,
+          "output_tokens": 17,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.09,
+          "estimated_usd": 0.000528,
+          "usage_known": true,
+          "input_tokens": 236,
+          "output_tokens": 7,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.215,
+          "estimated_usd": 0.00739,
+          "usage_known": true,
+          "input_tokens": 3367,
+          "output_tokens": 82,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.078,
+          "estimated_usd": 0.006464,
+          "usage_known": true,
+          "input_tokens": 2924,
+          "output_tokens": 77,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.7,
+          "estimated_usd": 0.006648,
+          "usage_known": true,
+          "input_tokens": 3016,
+          "output_tokens": 77,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.0246,
+      "estimate_complete": true,
+      "stage": "restored_access_before_fix"
+    },
+    {
+      "case": "reported_calendar_day",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 9.98,
+      "diagnostics": {
+        "status": "complete",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": {
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-15"
+          },
+          "event_dates": null
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "Received",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "day-first",
+            "chat_id": "old-mom",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "day-last",
+            "chat_id": null,
+            "cited": true,
+            "context_only": false
+          }
+        ],
+        "searches": [
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-15",
+            "direction": "Received",
+            "query_present": false,
+            "total_count": 2,
+            "returned": 2,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 725
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1344
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 2084
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 2634
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 3605
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3654
+          },
+          {
+            "stage": "searching",
+            "operation": "read_messages",
+            "status": "complete",
+            "elapsed_ms": 3655,
+            "new_evidence": 2
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 5144
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 6305
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 8644
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8644,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 9971
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9972,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9972,
+            "accepted_claims": 2,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.724,
+          "estimated_usd": 0.00163,
+          "usage_known": true,
+          "input_tokens": 631,
+          "output_tokens": 46,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.619,
+          "estimated_usd": 0.000554,
+          "usage_known": true,
+          "input_tokens": 261,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.739,
+          "estimated_usd": 0.00073,
+          "usage_known": true,
+          "input_tokens": 329,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.55,
+          "estimated_usd": 0.000286,
+          "usage_known": true,
+          "input_tokens": 123,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.971,
+          "estimated_usd": 0.003034,
+          "usage_known": true,
+          "input_tokens": 2737,
+          "output_tokens": 55,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.489,
+          "estimated_usd": 0.007152,
+          "usage_known": true,
+          "input_tokens": 3124,
+          "output_tokens": 113,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.161,
+          "estimated_usd": 0.006136,
+          "usage_known": true,
+          "input_tokens": 2636,
+          "output_tokens": 108,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 2.339,
+          "estimated_usd": 0.002976,
+          "usage_known": true,
+          "input_tokens": 2672,
+          "output_tokens": 64,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.327,
+          "estimated_usd": 0.005916,
+          "usage_known": true,
+          "input_tokens": 2710,
+          "output_tokens": 62,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.028414,
+      "estimate_complete": true,
+      "stage": "restored_access_before_fix"
+    },
+    {
+      "case": "reported_today_plans",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Missing supporting citation: kate-day",
+        "Missing supporting citation: kate-venue",
+        "Missing supporting citation: kate-booked",
+        "Citation from a different conversation thread",
+        "Missing supported answer detail: Escapes in Time",
+        "Missing supported answer detail: Orem",
+        "Missing supported answer detail: 7:45"
+      ],
+      "seconds": 9.11,
+      "diagnostics": {
+        "status": "complete",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": {
+            "start_date": "2026-11-21",
+            "end_date": "2026-11-21"
+          }
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "either",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "presty-reply",
+            "chat_id": "preston-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "preston-plan",
+            "chat_id": "preston-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "mom-late",
+            "chat_id": "mom-direct",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-decoy",
+            "chat_id": "different-kate-thread",
+            "cited": false,
+            "context_only": false
+          }
+        ],
+        "searches": [
+          {
+            "kind": "topic",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "either",
+            "query_present": true,
+            "total_count": 0,
+            "returned": 0,
+            "offset": 0
+          },
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "either",
+            "query_present": false,
+            "total_count": 14,
+            "returned": 6,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 888
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1537
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 2459
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 3027
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 4466
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4520
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4521
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4570
+          },
+          {
+            "stage": "searching",
+            "operation": "search_event_plans",
+            "status": "complete",
+            "elapsed_ms": 4571,
+            "new_evidence": 6
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 5436
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5482
+          },
+          {
+            "stage": "searching",
+            "operation": "read_thread",
+            "status": "complete",
+            "elapsed_ms": 5482,
+            "new_evidence": 0
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 6605
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 8006
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 9106
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9106,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9106,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.887,
+          "estimated_usd": 0.00156,
+          "usage_known": true,
+          "input_tokens": 624,
+          "output_tokens": 39,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.649,
+          "estimated_usd": 0.00054,
+          "usage_known": true,
+          "input_tokens": 254,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.921,
+          "estimated_usd": 0.000716,
+          "usage_known": true,
+          "input_tokens": 322,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.568,
+          "estimated_usd": 0.000272,
+          "usage_known": true,
+          "input_tokens": 116,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.438,
+          "estimated_usd": 0.002934,
+          "usage_known": true,
+          "input_tokens": 2731,
+          "output_tokens": 44,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.865,
+          "estimated_usd": 0.003452,
+          "usage_known": true,
+          "input_tokens": 3522,
+          "output_tokens": 31,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.122,
+          "estimated_usd": 0.003536,
+          "usage_known": true,
+          "input_tokens": 3848,
+          "output_tokens": 104,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.401,
+          "estimated_usd": 0.00731,
+          "usage_known": true,
+          "input_tokens": 3259,
+          "output_tokens": 99,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.099,
+          "estimated_usd": 0.00461,
+          "usage_known": true,
+          "input_tokens": 3349,
+          "output_tokens": 99,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.02493,
+      "estimate_complete": true,
+      "stage": "restored_access_before_fix"
+    },
+    {
+      "case": "reported_today_plans",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Citation from a different conversation thread",
+        "Incorrect evidence sufficiency"
+      ],
+      "seconds": 12.05,
+      "diagnostics": {
+        "status": "insufficient_evidence",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": {
+            "start_date": "2026-11-21",
+            "end_date": "2026-11-21"
+          }
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "either",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "presty-reply",
+            "chat_id": "preston-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "preston-plan",
+            "chat_id": "preston-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "mom-late",
+            "chat_id": "mom-direct",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-decoy",
+            "chat_id": "different-kate-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "mom-checkin",
+            "chat_id": "mom-direct",
+            "cited": false,
+            "context_only": true
+          },
+          {
+            "message_id": "kate-day",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": true
+          },
+          {
+            "message_id": "kate-venue",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": true
+          }
+        ],
+        "searches": [
+          {
+            "kind": "topic",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "either",
+            "query_present": true,
+            "total_count": 0,
+            "returned": 0,
+            "offset": 0
+          },
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "either",
+            "query_present": false,
+            "total_count": 14,
+            "returned": 6,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 1383
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 2247
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 3476
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 4216
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 5308
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5349
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5349
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5388
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5427
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5466
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5504
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 5542
+          },
+          {
+            "stage": "searching",
+            "operation": "search_event_plans",
+            "status": "complete",
+            "elapsed_ms": 5542,
+            "new_evidence": 9
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 7147
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 8958
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 10357
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 10357,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 12037
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 12037,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 12037,
+            "accepted_claims": 2,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 1.382,
+          "estimated_usd": 0.00156,
+          "usage_known": true,
+          "input_tokens": 624,
+          "output_tokens": 39,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.864,
+          "estimated_usd": 0.00054,
+          "usage_known": true,
+          "input_tokens": 254,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.228,
+          "estimated_usd": 0.000716,
+          "usage_known": true,
+          "input_tokens": 322,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.74,
+          "estimated_usd": 0.000272,
+          "usage_known": true,
+          "input_tokens": 116,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.091,
+          "estimated_usd": 0.002934,
+          "usage_known": true,
+          "input_tokens": 2731,
+          "output_tokens": 44,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.605,
+          "estimated_usd": 0.006698,
+          "usage_known": true,
+          "input_tokens": 4617,
+          "output_tokens": 163,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.81,
+          "estimated_usd": 0.009352,
+          "usage_known": true,
+          "input_tokens": 3804,
+          "output_tokens": 218,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.399,
+          "estimated_usd": 0.00614,
+          "usage_known": true,
+          "input_tokens": 3886,
+          "output_tokens": 156,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.679,
+          "estimated_usd": 0.005862,
+          "usage_known": true,
+          "input_tokens": 3943,
+          "output_tokens": 107,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.034074,
+      "estimate_complete": true,
+      "stage": "context_only",
+      "original_passed": false,
+      "regraded_note": "The final acceptance test requires sufficient evidence; the earlier grader did not check this."
+    },
+    {
+      "case": "reported_today_plans",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Incorrect evidence sufficiency"
+      ],
+      "seconds": 9.52,
+      "diagnostics": {
+        "status": "insufficient_evidence",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": {
+            "start_date": "2026-11-21",
+            "end_date": "2026-11-21"
+          }
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "either",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "presty-reply",
+            "chat_id": "preston-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "preston-plan",
+            "chat_id": "preston-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "mom-late",
+            "chat_id": "mom-direct",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-decoy",
+            "chat_id": "different-kate-thread",
+            "cited": false,
+            "context_only": false
+          },
+          {
+            "message_id": "mom-checkin",
+            "chat_id": "mom-direct",
+            "cited": false,
+            "context_only": true
+          },
+          {
+            "message_id": "kate-day",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": true
+          },
+          {
+            "message_id": "kate-venue",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": true
+          }
+        ],
+        "searches": [
+          {
+            "kind": "topic",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "either",
+            "query_present": true,
+            "total_count": 0,
+            "returned": 0,
+            "offset": 0
+          },
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "either",
+            "query_present": false,
+            "total_count": 14,
+            "returned": 6,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 959
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1648
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 2298
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 2858
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 3680
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3724
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3724
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3770
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3812
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3937
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4001
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4065
+          },
+          {
+            "stage": "searching",
+            "operation": "search_event_plans",
+            "status": "complete",
+            "elapsed_ms": 4065,
+            "new_evidence": 9
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 5419
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 7108
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 8289
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8289,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 9512
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9512,
+            "accepted_claims": 0,
+            "rejected_claims": 1
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 9513,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.958,
+          "estimated_usd": 0.00156,
+          "usage_known": true,
+          "input_tokens": 624,
+          "output_tokens": 39,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.688,
+          "estimated_usd": 0.00054,
+          "usage_known": true,
+          "input_tokens": 254,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.65,
+          "estimated_usd": 0.000716,
+          "usage_known": true,
+          "input_tokens": 322,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.559,
+          "estimated_usd": 0.000272,
+          "usage_known": true,
+          "input_tokens": 116,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.821,
+          "estimated_usd": 0.002934,
+          "usage_known": true,
+          "input_tokens": 2731,
+          "output_tokens": 44,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.353,
+          "estimated_usd": 0.003754,
+          "usage_known": true,
+          "input_tokens": 4617,
+          "output_tokens": 155,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.689,
+          "estimated_usd": 0.009008,
+          "usage_known": true,
+          "input_tokens": 3796,
+          "output_tokens": 177,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.18,
+          "estimated_usd": 0.00583,
+          "usage_known": true,
+          "input_tokens": 3855,
+          "output_tokens": 125,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.222,
+          "estimated_usd": 0.005554,
+          "usage_known": true,
+          "input_tokens": 3901,
+          "output_tokens": 79,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.030168,
+      "estimate_complete": true,
+      "stage": "context_diagnostic",
+      "original_passed": true,
+      "regraded_note": "The final acceptance test requires sufficient evidence; the earlier grader did not check this."
+    },
+    {
+      "case": "reported_today_plans",
+      "turn": 1,
+      "passed": false,
+      "failures": [
+        "Missing supporting citation: kate-day"
+      ],
+      "seconds": 8.57,
+      "diagnostics": {
+        "status": "complete",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": {
+            "start_date": "2026-11-21",
+            "end_date": "2026-11-21"
+          }
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "Sent",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-venue",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-day",
+            "chat_id": "kate-thread",
+            "cited": false,
+            "context_only": true
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": false,
+            "context_only": true
+          }
+        ],
+        "searches": [
+          {
+            "kind": "topic",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "Sent",
+            "query_present": true,
+            "total_count": 0,
+            "returned": 0,
+            "offset": 0
+          },
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "Sent",
+            "query_present": false,
+            "total_count": 2,
+            "returned": 2,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 1000
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1629
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 2337
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 3256
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 4119
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4159
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4159
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4198
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4238
+          },
+          {
+            "stage": "searching",
+            "operation": "search_event_plans",
+            "status": "complete",
+            "elapsed_ms": 4238,
+            "new_evidence": 4
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 5398
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 6527
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 8566
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8567,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8568,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 1.0,
+          "estimated_usd": 0.00156,
+          "usage_known": true,
+          "input_tokens": 624,
+          "output_tokens": 39,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.628,
+          "estimated_usd": 0.00054,
+          "usage_known": true,
+          "input_tokens": 254,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.707,
+          "estimated_usd": 0.000716,
+          "usage_known": true,
+          "input_tokens": 322,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.919,
+          "estimated_usd": 0.000272,
+          "usage_known": true,
+          "input_tokens": 116,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.862,
+          "estimated_usd": 0.002934,
+          "usage_known": true,
+          "input_tokens": 2731,
+          "output_tokens": 44,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.16,
+          "estimated_usd": 0.004038,
+          "usage_known": true,
+          "input_tokens": 3595,
+          "output_tokens": 86,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.12,
+          "estimated_usd": 0.00756,
+          "usage_known": true,
+          "input_tokens": 3456,
+          "output_tokens": 81,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 2.038,
+          "estimated_usd": 0.00774,
+          "usage_known": true,
+          "input_tokens": 3546,
+          "output_tokens": 81,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.02536,
+      "estimate_complete": true,
+      "stage": "calendar_grounding"
+    },
+    {
+      "case": "reported_today_plans",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 8.99,
+      "diagnostics": {
+        "status": "complete",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": {
+            "start_date": "2026-11-21",
+            "end_date": "2026-11-21"
+          }
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "Sent",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-venue",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-day",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": true
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": true
+          }
+        ],
+        "searches": [
+          {
+            "kind": "topic",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "Sent",
+            "query_present": true,
+            "total_count": 0,
+            "returned": 0,
+            "offset": 0
+          },
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2026-10-31",
+            "end_date": "2026-11-21",
+            "direction": "Sent",
+            "query_present": false,
+            "total_count": 2,
+            "returned": 2,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 1207
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1746
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 2848
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 3614
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 4457
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4508
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4508
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4554
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4600
+          },
+          {
+            "stage": "searching",
+            "operation": "search_event_plans",
+            "status": "complete",
+            "elapsed_ms": 4601,
+            "new_evidence": 4
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 6736
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 7906
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 8985
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8985,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8985,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 1.207,
+          "estimated_usd": 0.00156,
+          "usage_known": true,
+          "input_tokens": 624,
+          "output_tokens": 39,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.538,
+          "estimated_usd": 0.00054,
+          "usage_known": true,
+          "input_tokens": 254,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.101,
+          "estimated_usd": 0.000716,
+          "usage_known": true,
+          "input_tokens": 322,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.767,
+          "estimated_usd": 0.000272,
+          "usage_known": true,
+          "input_tokens": 116,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.842,
+          "estimated_usd": 0.001974,
+          "usage_known": true,
+          "input_tokens": 2731,
+          "output_tokens": 44,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 2.135,
+          "estimated_usd": 0.00275,
+          "usage_known": true,
+          "input_tokens": 3595,
+          "output_tokens": 93,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.17,
+          "estimated_usd": 0.00763,
+          "usage_known": true,
+          "input_tokens": 3463,
+          "output_tokens": 88,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.078,
+          "estimated_usd": 0.007814,
+          "usage_known": true,
+          "input_tokens": 3555,
+          "output_tokens": 88,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.023256,
+      "estimate_complete": true,
+      "stage": "final_event_fix"
+    },
+    {
+      "case": "reported_kate_vibes",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 8.28,
+      "diagnostics": {
+        "status": "complete",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": null,
+          "event_dates": null
+        },
+        "identity_resolved": true,
+        "strategy": "conversation_overview",
+        "global_direction": null,
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [
+          {
+            "scope": "direct",
+            "direction": "either",
+            "target": "C1",
+            "chat_id": null
+          }
+        ],
+        "evidence": [
+          {
+            "message_id": "kate-day",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-venue",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-yes",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "kate-booked",
+            "chat_id": "kate-thread",
+            "cited": true,
+            "context_only": false
+          }
+        ],
+        "searches": [
+          {
+            "kind": "overview",
+            "scope": "direct",
+            "target": "C1",
+            "start_date": null,
+            "end_date": null,
+            "direction": "either",
+            "query_present": false,
+            "total_count": 4,
+            "returned": 4,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 885
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1587
+          },
+          {
+            "stage": "planning",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 1624
+          },
+          {
+            "stage": "planning",
+            "operation": "find_contact",
+            "status": "complete",
+            "elapsed_ms": 1625
+          },
+          {
+            "stage": "planning",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 1658
+          },
+          {
+            "stage": "planning",
+            "operation": "find_group",
+            "status": "complete",
+            "elapsed_ms": 1658
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 3166
+          },
+          {
+            "stage": "planning",
+            "operation": "research_subject_scopes",
+            "status": "complete",
+            "elapsed_ms": 3717
+          },
+          {
+            "stage": "planning",
+            "operation": "research_evidence_strategy",
+            "status": "complete",
+            "elapsed_ms": 4777
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4818
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 4858
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 6116
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 7162
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 8276
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8276,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 8277,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.884,
+          "estimated_usd": 0.001382,
+          "usage_known": true,
+          "input_tokens": 627,
+          "output_tokens": 16,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.701,
+          "estimated_usd": 0.000562,
+          "usage_known": true,
+          "input_tokens": 257,
+          "output_tokens": 6,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.507,
+          "estimated_usd": 0.000836,
+          "usage_known": true,
+          "input_tokens": 370,
+          "output_tokens": 12,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.55,
+          "estimated_usd": 0.00079,
+          "usage_known": true,
+          "input_tokens": 327,
+          "output_tokens": 17,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.06,
+          "estimated_usd": 0.000528,
+          "usage_known": true,
+          "input_tokens": 236,
+          "output_tokens": 7,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.256,
+          "estimated_usd": 0.004566,
+          "usage_known": true,
+          "input_tokens": 3399,
+          "output_tokens": 81,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.046,
+          "estimated_usd": 0.003912,
+          "usage_known": true,
+          "input_tokens": 3092,
+          "output_tokens": 76,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.114,
+          "estimated_usd": 0.004064,
+          "usage_known": true,
+          "input_tokens": 3184,
+          "output_tokens": 72,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.01664,
+      "estimate_complete": true,
+      "stage": "final_controls"
+    },
+    {
+      "case": "reported_calendar_day",
+      "turn": 1,
+      "passed": true,
+      "failures": [],
+      "seconds": 7.96,
+      "diagnostics": {
+        "status": "insufficient_evidence",
+        "stage": "verifying",
+        "date_status": "planned",
+        "dates": {
+          "message_dates": {
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-15"
+          },
+          "event_dates": null
+        },
+        "identity_resolved": true,
+        "strategy": "investigate",
+        "global_direction": "Received",
+        "last_problem": null,
+        "failure_stage": null,
+        "upstream_failure": null,
+        "truncated": false,
+        "subjects": [],
+        "evidence": [
+          {
+            "message_id": "day-first",
+            "chat_id": "old-mom",
+            "cited": true,
+            "context_only": false
+          },
+          {
+            "message_id": "day-last",
+            "chat_id": null,
+            "cited": true,
+            "context_only": false
+          }
+        ],
+        "searches": [
+          {
+            "kind": "read",
+            "scope": "all",
+            "target": "",
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-15",
+            "direction": "Received",
+            "query_present": false,
+            "total_count": 2,
+            "returned": 2,
+            "offset": 0
+          }
+        ],
+        "events": [
+          {
+            "stage": "planning",
+            "operation": "request_dates",
+            "status": "complete",
+            "elapsed_ms": 976
+          },
+          {
+            "stage": "planning",
+            "operation": "research_references",
+            "status": "complete",
+            "elapsed_ms": 1555
+          },
+          {
+            "stage": "planning",
+            "operation": "research_population",
+            "status": "complete",
+            "elapsed_ms": 2137
+          },
+          {
+            "stage": "planning",
+            "operation": "research_global_scope",
+            "status": "complete",
+            "elapsed_ms": 2716
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 3607
+          },
+          {
+            "stage": "searching",
+            "operation": "database",
+            "status": "complete",
+            "elapsed_ms": 3646
+          },
+          {
+            "stage": "searching",
+            "operation": "read_messages",
+            "status": "complete",
+            "elapsed_ms": 3647,
+            "new_evidence": 2
+          },
+          {
+            "stage": "searching",
+            "operation": "investigation",
+            "status": "complete",
+            "elapsed_ms": 4837
+          },
+          {
+            "stage": "verifying",
+            "operation": "answer_review",
+            "status": "complete",
+            "elapsed_ms": 5807
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 6807
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 6807,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          },
+          {
+            "stage": "verifying",
+            "operation": "paragraph_review",
+            "status": "complete",
+            "elapsed_ms": 7956
+          },
+          {
+            "stage": "verifying",
+            "operation": "citation_check",
+            "status": "complete",
+            "elapsed_ms": 7956,
+            "accepted_claims": 1,
+            "rejected_claims": 0
+          }
+        ]
+      },
+      "calls": [
+        {
+          "seconds": 0.975,
+          "estimated_usd": 0.00163,
+          "usage_known": true,
+          "input_tokens": 631,
+          "output_tokens": 46,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.578,
+          "estimated_usd": 0.000554,
+          "usage_known": true,
+          "input_tokens": 261,
+          "output_tokens": 4,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.581,
+          "estimated_usd": 0.00073,
+          "usage_known": true,
+          "input_tokens": 329,
+          "output_tokens": 9,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.579,
+          "estimated_usd": 0.000286,
+          "usage_known": true,
+          "input_tokens": 123,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.891,
+          "estimated_usd": 0.002074,
+          "usage_known": true,
+          "input_tokens": 2737,
+          "output_tokens": 55,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.19,
+          "estimated_usd": 0.00336,
+          "usage_known": true,
+          "input_tokens": 3140,
+          "output_tokens": 115,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.969,
+          "estimated_usd": 0.003582,
+          "usage_known": true,
+          "input_tokens": 2791,
+          "output_tokens": 110,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 0.999,
+          "estimated_usd": 0.00342,
+          "usage_known": true,
+          "input_tokens": 2826,
+          "output_tokens": 81,
+          "reasoning_tokens": 0
+        },
+        {
+          "seconds": 1.148,
+          "estimated_usd": 0.003236,
+          "usage_known": true,
+          "input_tokens": 2882,
+          "output_tokens": 44,
+          "reasoning_tokens": 0
+        }
+      ],
+      "estimated_usd": 0.018872,
+      "estimate_complete": true,
+      "stage": "final_controls"
+    }
+  ]
+}

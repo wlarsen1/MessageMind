@@ -30,6 +30,7 @@ def main():
     parser.add_argument('--env-file',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--case',choices=CASES,action='append')
+    parser.add_argument('--include-fixture-answer',action='store_true',help='Include fictional answer text in the local report for diagnosis; never use for production data')
     args=parser.parse_args()
     database=os.getenv('MESSAGEMIND_EVAL_DATABASE_URL')
     if not database:parser.error('Set the disposable fixture database URL')
@@ -53,6 +54,7 @@ def main():
             calls=batch,estimated_usd=round(sum(call['estimated_usd'] or 0 for call in batch),9),
             estimate_complete=all(call['usage_known'] for call in batch))
         result.update({key:row[key] for key in ('upstream_status','provider_code') if key in row})
+        if args.include_fixture_answer and 'answer' in row:result['fixture_answer']=row['answer']
         report['results'].append(result)
         args.output.write_text(json.dumps(report,indent=2)+'\n')
         print('REPLAY_RESULT',json.dumps({key:result[key] for key in ('case','turn','passed','failures','seconds','estimated_usd','estimate_complete')}),flush=True)

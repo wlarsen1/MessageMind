@@ -1030,7 +1030,8 @@
               "kate-thread"
             ],
             "subject_scopes": [],
-            "subject_directions": []
+            "subject_directions": [],
+            "insufficient": false
           }
         }
       ],

@@ -180,7 +180,7 @@ class ParagraphContractTests(unittest.TestCase):
         from unittest.mock import patch
         tools=SimpleNamespace(event_windows=[],evidence={'M1':{'ref':'M1'}},
             coverage=SimpleNamespace(searches=[]),overview_samples=[],
-            request_dates=SimpleNamespace(as_dict=lambda:{}),facts=[],planned_subjects=lambda:[])
+            request_dates=SimpleNamespace(as_dict=lambda:{}),facts=[],planned_subjects=lambda:[],tz=None)
         send=Mock(return_value={'choices':[{'message':message([claim('Verified')])}]})
         _review_answer(message([claim('Draft')]),tools,send,'model','synthetic-key','Question',approved=[])
         schema=send.call_args.args[2]['response_format']['json_schema']['schema']
