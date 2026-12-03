@@ -94,6 +94,25 @@ begin
     group by 1
     having count(distinct public.mm_tool_address(sender))=1
        and min(public.mm_tool_address(sender))=p_identity
+  ), scoped as (
+    -- A join exposes thread membership to the planner instead of executing a
+    -- correlated CTE scan for every message under a multi-scope OR predicate.
+    select m.guid,m.timestamp,m.direction,m.body,m.link_preview_title
+    from direct_identities d join public.messages m
+      on d.thread=case when m.chat_guid is not null then 'id:'||m.chat_guid
+                      else 'label:'||lower(btrim(m.conversation)) end
+    where p_scope='direct' and m.chat_kind='direct'
+    union all
+    select m.guid,m.timestamp,m.direction,m.body,m.link_preview_title
+    from public.messages m
+    where p_scope<>'direct' and (
+      p_scope='all'
+      or (p_scope='author' and m.direction='Received'
+          and public.mm_tool_address(m.sender)=p_identity)
+      or (p_scope='group' and m.chat_kind='group'
+          and case when p_chat_guid is not null then m.chat_guid=p_chat_guid
+                   else lower(btrim(m.conversation))=lower(btrim(p_group_label)) end)
+    )
   ), query as (
     select websearch_to_tsquery('english',coalesce(nullif(btrim(p_query),''),'placeholder')) as terms
   ), filtered as materialized (
@@ -101,7 +120,7 @@ begin
            case when p_order='relevance' and nullif(btrim(p_query),'') is not null
              then ts_rank_cd(to_tsvector('english',coalesce(m.body,'')||' '||coalesce(m.link_preview_title,'')),q.terms)
              else 0 end as relevance
-    from public.messages m cross join query q
+    from scoped m cross join query q
     where (p_start is null or m.timestamp>=p_start)
       and (p_end is null or m.timestamp<p_end)
       and (p_direction='either' or m.direction=p_direction)
@@ -109,20 +128,6 @@ begin
            or to_tsvector('english',coalesce(m.body,'')||' '||coalesce(m.link_preview_title,'')) @@ q.terms
            or (numnode(q.terms)=0 and position(lower(p_query) in
                lower(coalesce(m.body,'')||' '||coalesce(m.link_preview_title,'')))>0))
-      and (
-        p_scope='all'
-        or (p_scope='author' and m.direction='Received'
-            and public.mm_tool_address(m.sender)=p_identity)
-        or (p_scope='group' and m.chat_kind='group'
-            and case when p_chat_guid is not null then m.chat_guid=p_chat_guid
-                     else lower(btrim(m.conversation))=lower(btrim(p_group_label)) end)
-        or (p_scope='direct' and m.chat_kind='direct' and exists (
-          select 1 from direct_identities d
-          where d.thread=case when m.chat_guid is not null then 'id:'||m.chat_guid
-                              else 'label:'||lower(btrim(m.conversation)) end
-            and d.identities=1 and d.identity=p_identity
-        ))
-      )
   ), selected as (
     select m.guid, m.timestamp, m.direction, m.sender, m.contact_name, m.conversation,
            left(m.body,900) as body, m.chat_guid, m.chat_kind,

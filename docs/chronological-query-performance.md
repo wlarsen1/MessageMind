@@ -16,6 +16,9 @@ direction filters apply only after identity verification. Candidate identificati
 does not itself verify ownership. Two partial expression indexes support the sender
 and stable-thread lookups. Exact counts, sorting, pagination and RPC arguments are
 unchanged. Display labels remain a fallback only for legacy records without chat IDs.
+The verified threads join directly to messages in a separate direct-scope branch.
+Other scopes use a mutually exclusive UNION ALL branch. This removes the remaining
+correlated membership check beneath the multi-scope OR predicate.
 No message rows, grants, timeout settings, or identity-normalization rules change.
 
 Fresh installs use `message_tools.sql`. Existing installations apply
@@ -62,3 +65,15 @@ A six-second statement guard catches severe regressions without asserting a tiny
 machine-specific duration. CI runs it through the existing fixture setup, including
 two applications of the upgrade. Python tests compare fresh/upgrade RPC bodies and
 verify database-error propagation; browser tests verify fixed, non-sensitive errors.
+
+## Production follow-up
+
+The first candidate-thread optimization still canceled after about 8.1 seconds in
+production, despite the local improvement. Replacing the remaining correlated
+membership check with a direct join completed the backend-role production query
+in 713.62 ms under the unchanged eight-second limit. This was a direct SQL timing
+check without an OpenAI request; it is one observation, not a latency guarantee.
+
+The same local sample with the join took 0.1264 s (both directions), 0.0648 s
+(sent), and 0.0498 s (received), with identical counts and message IDs. The SQL
+regression now also covers a 7,000-message fictional contact under a generic plan.

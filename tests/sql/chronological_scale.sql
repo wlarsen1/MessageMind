@@ -22,6 +22,13 @@ insert into public.messages(guid,timestamp,direction,sender,conversation,body,ch
  ('scale-sent-only','2018-01-01','Sent',null,'Same display name','sent only','scale-unverified','direct'),
  ('scale-legacy-target','2019-01-01','Received','+19990000001','Legacy collision','target',null,'direct'),
  ('scale-legacy-other','2026-01-01','Received','+19990009999','Legacy collision','other',null,'direct');
+-- A heavily used contact must also avoid row-by-row membership scans.
+insert into public.messages(guid,timestamp,direction,sender,conversation,body,chat_guid,chat_kind)
+select 'busy-'||g,'2022-01-01'::timestamptz+g*interval '1 minute',
+ case when g%2=1 then 'Received' else 'Sent' end,
+ case when g%2=1 then '+18880000001' end,
+ 'Busy fictional contact','Synthetic busy-thread message','busy-thread','direct'
+from generate_series(1,7000) g;
 analyze public.messages;
 set local statement_timeout='6s';
 do $$
@@ -49,6 +56,10 @@ end $$;
 -- PL/pgSQL can reuse a generic plan after several calls. Verify that path too.
 set local plan_cache_mode=force_generic_plan;
 do $$ declare r jsonb; begin
+ r:=public.mm_tool_messages('direct',p_identity=>'phone:18880000001',p_order=>'oldest',p_limit=>1);
+ assert r->'messages'->0->>'guid'='busy-1' and (r->>'total_count')::int=7000,'busy thread generic plan';
+ r:=public.mm_tool_messages('direct',p_identity=>'phone:18880000001',p_order=>'oldest',p_direction=>'Sent',p_limit=>1);
+ assert r->'messages'->0->>'guid'='busy-2' and (r->>'total_count')::int=3500,'busy thread sent population';
  r:=public.mm_tool_messages('direct',p_identity=>'phone:19990000001',p_order=>'oldest',p_limit=>1);
  assert r->'messages'->0->>'guid'='scale-1' and (r->>'total_count')::int=50,'generic cached plan';
 end $$;
