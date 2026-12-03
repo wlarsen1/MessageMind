@@ -82,3 +82,10 @@ test('known provider rejection codes use fixed helpful text and never raw error 
    error.message.includes('OpenAI')&&!error.message.includes('PRIVATE_PROVIDER_BODY'));
  }
 });
+
+test('database cancellation is a retryable error rather than an insufficient answer',async()=>{
+ for(const code of ['database_cancelled','database_unavailable']){
+  await assert.rejects(readAnswerStream(wire(event('error',{code,message:'PRIVATE_DATABASE_BODY'}))),error=>
+   error.message.includes('database')&&!error.message.includes('PRIVATE_DATABASE_BODY'));
+ }
+});

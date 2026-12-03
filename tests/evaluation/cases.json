@@ -1036,6 +1036,35 @@
         }
       ],
       "today": "2026-11-21"
+    },
+    {
+      "id": "earliest_direct_message",
+      "category": "chronological",
+      "turns": [
+        {
+          "question": "What is my first message with Avery?",
+          "expect": {
+            "message_dates": null,
+            "required_sources": [
+              "avery-tone-1"
+            ],
+            "forbidden_sources": [
+              "avery-tone-6",
+              "kate-venue"
+            ],
+            "allowed_threads": [
+              "avery-tone"
+            ],
+            "subject_scopes": [
+              "direct"
+            ],
+            "subject_directions": [
+              "either"
+            ],
+            "insufficient": false
+          }
+        }
+      ]
     }
   ]
 }

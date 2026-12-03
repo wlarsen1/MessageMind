@@ -53,6 +53,8 @@ def rest(path, method="GET", data=None, extra=None):
     try:
         return request_json(URL + "/rest/v1/" + path, method, data, headers)
     except ValueError as error:
+        from server.upstream_errors import UpstreamError
+        if isinstance(error,UpstreamError):error.service='database'
         # Logs show which RPC failed even when a hybrid query silently
         # falls back to legacy semantic search. Never log URL params,
         # message text, embedding vectors or raw upstream response.

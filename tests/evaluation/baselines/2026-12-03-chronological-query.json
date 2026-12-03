@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-03",
+  "environment": "disposable_postgresql_fictional_data",
+  "generated_messages": 50000,
+  "generated_direct_threads": 1000,
+  "repeats": 1,
+  "statement_timeout_seconds": 8,
+  "timings_include_process_and_connection": true,
+  "api_calls": 0,
+  "estimated_api_usd": 0,
+  "notes": [
+    "Before ran before creating the two new indexes; after includes their effects.",
+    "No live message content or account identifiers are retained.",
+    "The old query completed locally; this does not reproduce the observed live eight-second cancellation."
+  ],
+  "results": [
+    {
+      "label": "before",
+      "direction": "either",
+      "seconds": 0.8769,
+      "succeeded": true,
+      "count": 50,
+      "first_id": "scale-1"
+    },
+    {
+      "label": "before",
+      "direction": "Sent",
+      "seconds": 0.8643,
+      "succeeded": true,
+      "count": 25,
+      "first_id": "scale-2"
+    },
+    {
+      "label": "before",
+      "direction": "Received",
+      "seconds": 0.8693,
+      "succeeded": true,
+      "count": 25,
+      "first_id": "scale-1"
+    },
+    {
+      "label": "after",
+      "direction": "either",
+      "seconds": 0.1225,
+      "succeeded": true,
+      "count": 50,
+      "first_id": "scale-1"
+    },
+    {
+      "label": "after",
+      "direction": "Sent",
+      "seconds": 0.1269,
+      "succeeded": true,
+      "count": 25,
+      "first_id": "scale-2"
+    },
+    {
+      "label": "after",
+      "direction": "Received",
+      "seconds": 0.1604,
+      "succeeded": true,
+      "count": 25,
+      "first_id": "scale-1"
+    }
+  ]
+}

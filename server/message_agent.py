@@ -13,6 +13,7 @@ from server.research_planner import plan_research
 from server.request_state import RequestStateCodec
 from server.search_evidence import calculation_text, absence_proven, SearchScopeError
 from server.event_calendar import source_calendars
+from server.upstream_errors import UpstreamError
 
 MAX_ROUNDS = 6
 MAX_CALLS = 12
@@ -413,6 +414,8 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                     from server.search_trace import operation
                     with operation('recovery'):
                         recovery = tools.recover_empty_search()
+                except UpstreamError:
+                    raise
                 except (ValueError,TypeError,KeyError):
                     recovery = None
                 if recovery is not None:
@@ -440,6 +443,8 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
                 try:
                     arguments = json.loads(function.get("arguments") or "")
                     result = tools.execute(name, arguments)
+                except UpstreamError:
+                    raise
                 except SearchScopeError as error:
                     result = {"error":str(error)}
                 except (ValueError, TypeError, KeyError):

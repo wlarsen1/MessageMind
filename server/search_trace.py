@@ -120,7 +120,8 @@ def operation(name):
             from server.upstream_errors import UpstreamError
             if isinstance(error,UpstreamError):
                 trace.upstream_failure=dict(service=error.service,http_status=error.http_status,
-                    provider_code=error.provider_code)
+                    provider_code=error.provider_code,
+                    **({'database_code':error.database_code} if error.database_code else {}))
             trace.record(name,'failed')
         raise
     else:

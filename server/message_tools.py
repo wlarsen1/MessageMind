@@ -11,6 +11,7 @@ from server.message_tool_schema import validate_arguments
 from server.request_dates import RequestDates
 from server.search_evidence import SearchCoverage, SearchScopeError
 from server.search_trace import identity_lookup
+from server.upstream_errors import UpstreamError
 
 
 def sent_weekday(timestamp,tz):
@@ -108,6 +109,9 @@ class MessageTools:
         before=len(self.evidence)
         try:
             result=self._execute(name,arguments)
+        except UpstreamError:
+            if trace:trace.record(name,'failed')
+            raise
         except SearchScopeError:
             if trace:trace.record(name,'scope_rejected')
             raise
