@@ -44,3 +44,8 @@ insert into public.messages values
 ('avery-tone-4','2026-11-28T18:03:00Z','Received','+18015550031','Avery','Avery','No worries at all. Take your time.','avery-tone','direct',null),
 ('avery-tone-5','2026-11-28T18:04:00Z','Sent',null,'Avery','Avery','Thanks! I will join for the second half.','avery-tone','direct',null),
 ('avery-tone-6','2026-11-28T18:05:00Z','Received','+18015550031','Avery','Avery','Perfect, see you then!','avery-tone','direct',null);
+
+-- Existing databases receive the same compatible upgrade; repeat is safe.
+\ir ../../sql/migrations/chronological_query_speed.sql
+\ir ../../sql/migrations/chronological_query_speed.sql
+\ir ../sql/chronological_scale.sql

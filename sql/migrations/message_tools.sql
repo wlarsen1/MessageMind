@@ -19,6 +19,17 @@ as $$
     end;
 $$;
 
+-- Resolve candidate direct threads by identity, then verify every sender in
+-- those threads. Indexes use the same stable-ID/legacy-label key as retrieval.
+create index if not exists mm_tool_direct_sender_thread_idx on public.messages
+  (public.mm_tool_address(sender), (case when chat_guid is not null then 'id:'||chat_guid
+    else 'label:'||lower(btrim(conversation)) end))
+  where chat_kind='direct' and direction='Received';
+create index if not exists mm_tool_direct_thread_idx on public.messages
+  ((case when chat_guid is not null then 'id:'||chat_guid
+    else 'label:'||lower(btrim(conversation)) end))
+  where chat_kind='direct' and direction='Received';
+
 create or replace function public.mm_tool_groups(p_name text)
 returns jsonb language sql stable security invoker set search_path=public
 as $$
@@ -65,14 +76,24 @@ begin
     or (p_scope='group' and nullif(btrim(coalesce(p_chat_guid,p_group_label)),'') is null)
   then raise exception 'Invalid message tool arguments'; end if;
 
-  with direct_identities as materialized (
+  with candidate_threads as materialized (
+    select distinct case when chat_guid is not null then 'id:'||chat_guid
+                else 'label:'||lower(btrim(conversation)) end as thread
+    from public.messages
+    where p_scope='direct' and chat_kind='direct' and direction='Received'
+      and public.mm_tool_address(sender)=p_identity
+  ), direct_identities as materialized (
     select case when chat_guid is not null then 'id:'||chat_guid
                 else 'label:'||lower(btrim(conversation)) end as thread,
            min(public.mm_tool_address(sender)) as identity,
            count(distinct public.mm_tool_address(sender)) as identities
-    from public.messages
-    where p_scope='direct' and chat_kind='direct' and direction='Received'
+    from public.messages m
+    join candidate_threads c on c.thread=case when m.chat_guid is not null then 'id:'||m.chat_guid
+                else 'label:'||lower(btrim(m.conversation)) end
+    where p_scope='direct' and m.chat_kind='direct' and m.direction='Received'
     group by 1
+    having count(distinct public.mm_tool_address(sender))=1
+       and min(public.mm_tool_address(sender))=p_identity
   ), query as (
     select websearch_to_tsquery('english',coalesce(nullif(btrim(p_query),''),'placeholder')) as terms
   ), filtered as materialized (

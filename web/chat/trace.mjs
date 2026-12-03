@@ -14,7 +14,8 @@ export function renderSearchTrace(trace){
  if(trace.failure_stage)body.append(el('p','Failed during: '+(stages[trace.failure_stage]||'request processing')));
  if(trace.last_problem)body.append(el('p','Last recorded problem: '+limit(trace.last_problem.operation)+' · '+limit(trace.last_problem.status)));
  if(trace.upstream_failure)body.append(el('p','Service rejection: '+limit(trace.upstream_failure.service)+' · HTTP '+Number(trace.upstream_failure.http_status)+
-  (trace.upstream_failure.provider_code?' · '+limit(trace.upstream_failure.provider_code):' · cause not identified')));
+  (trace.upstream_failure.database_code?' · database code '+limit(trace.upstream_failure.database_code):
+   trace.upstream_failure.provider_code?' · '+limit(trace.upstream_failure.provider_code):' · cause not identified')));
  for(const [field,label] of [['message_dates','Messages sent'],['event_dates','Events happening']]){
   const window=trace.dates?.[field];
   const period=trace.date_status&&trace.date_status!=='planned'?'Not determined':

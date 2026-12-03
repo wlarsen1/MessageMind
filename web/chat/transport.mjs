@@ -21,7 +21,9 @@ export async function readAnswerStream(response,{onProgress=()=>{},onPartial=()=
     openai_rate_limit:'OpenAI is limiting requests right now. Wait before retrying. This does not mean your messages are missing.',
     openai_limit:'OpenAI rejected the request (HTTP 429). The response did not identify whether this was a rate, credit, or account limit. This does not mean your messages are missing.',
     openai_access:'OpenAI did not authorize the request. Check MessageMind’s API key and permissions before retrying.',
-    openai_unavailable:'The OpenAI request could not be completed. Please try again later. This does not mean your messages are missing.'};
+    openai_unavailable:'The OpenAI request could not be completed. Please try again later. This does not mean your messages are missing.',
+    database_cancelled:'The message database canceled the lookup, possibly because it took too long. Please retry your question.',
+    database_unavailable:'The message database could not complete the lookup. Please retry later.'};
    const error=new Error(messages[data.code]||'The message investigation could not be completed. Please retry your question.');
    if(data.search_trace?.version===1)error.search_trace=data.search_trace;
    throw error;
