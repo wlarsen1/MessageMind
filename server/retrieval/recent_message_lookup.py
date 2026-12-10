@@ -24,7 +24,7 @@ def newest_answer(rest, question, name, tz, selected_guid, intent):
         raise ValueError("Unknown newest-message intent")
     if not name and re.search(r"\b(?:to|with)\s+(?:her|him|them|someone|that\s+person)\b", question, re.I):
         return _response("Please name the person you mean so I don't return an unrelated latest message.")
-    from server.ai.ai_answers import label_evidence
+    from server.ai.evidence import label_evidence
     from server.retrieval.chronological_router import canonical_sender, unique_contact_candidates, contact_choices
 
     direct=intent in {"latest_direct_any","latest_direct_sent","latest_global_direct_received"}

@@ -48,7 +48,7 @@ class ActivityRouterTests(unittest.TestCase):
         # These tests isolate the legacy route behavior; alias integration is
         # exercised separately in test_contact_resolution_integration.py.
         from unittest.mock import patch
-        resolver=patch("server.ai.ai_answers.resolve",return_value=(None,[]))
+        resolver=patch("server.ai.legacy_answers.resolve",return_value=(None,[]))
         resolver.start()
         self.addCleanup(resolver.stop)
 

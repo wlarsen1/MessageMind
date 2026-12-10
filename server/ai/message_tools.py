@@ -306,7 +306,7 @@ class MessageTools:
         return self.request_dates.constrain_messages(params, self.tz)
 
     def _remember(self, rows, *, context=False):
-        from server.ai.ai_answers import local_stamp
+        from server.ai.evidence import local_stamp
         output = []
         for row in rows:
             if not self.request_dates.contains_message(row.get("timestamp"), self.tz):
