@@ -2,7 +2,8 @@
 import json
 import unittest
 from flask import Flask, jsonify
-from server.ai.ai_answers import build_evidence, validate_answer, register_answer
+from server.ai.evidence import build_evidence, validate_answer
+from server.ai.ai_answers import register_answer
 
 HIT = {
     "guid": "guid-A", "timestamp": "2026-11-05T19:00:00+00:00",
@@ -117,7 +118,7 @@ class AnswerTests(unittest.TestCase):
         register_answer(app, lambda: True, rest, unexpected,
                         lambda q: (["[0.1]"], 1), unexpected)
         with (patch.dict(os.environ, {"OPENAI_API_KEY": "fake"}),
-              patch("server.ai.ai_answers.resolve_followup_date", return_value=(date_scope, False))):
+              patch("server.ai.legacy_answers.resolve_followup_date", return_value=(date_scope, False))):
             r = app.test_client().post("/api/assistant/answer", json={
                 "consent": True, "question": "Do I have plans this weekend?",
                 "timezone": "America/Denver"

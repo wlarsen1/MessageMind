@@ -303,7 +303,7 @@ def chronological_answer(rest, question, contact, history, tz, selected_guid=Non
                 "contact_choices":contact_choices(matches)}
     else:
         row=matches[0]  # SQL sorts per-sender newest message by timestamp DESC.
-    from server.ai.ai_answers import label_evidence
+    from server.ai.evidence import label_evidence
     source=label_evidence([{
         "guid":row["guid"], "timestamp":row.get("timestamp"),
         "direction":row.get("direction"),"sender":str(row.get("sender") or ""),

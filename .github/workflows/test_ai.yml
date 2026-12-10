@@ -32,7 +32,7 @@ jobs:
       - name: Verify frontend JavaScript syntax
         run: |
           node --input-type=module --check < web/app.js
-          for module in web/chat/*.mjs; do node --check "$module"; done
+          for module in web/chat/*.mjs web/features/*.mjs; do node --check "$module"; done
       - name: Test frontend behavior
         run: node --test tests/web/*.mjs
 

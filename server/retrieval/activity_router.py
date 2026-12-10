@@ -237,7 +237,7 @@ def _direct_identity_groups(rows):
     return people,ambiguous
 
 def fetch_message_sources(rest,rows,tz):
-    from server.ai.ai_answers import label_evidence
+    from server.ai.evidence import label_evidence
     selected=[]
     seen=set()
     for row in rows[:5]:

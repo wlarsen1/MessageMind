@@ -106,7 +106,7 @@ def group_endpoint_answer(rest, plan, tz):
     rows = rest("messages?" + urlencode(params))
     if not isinstance(rows, list) or len(rows) != 1:
         raise ValueError("The selected group message is no longer available")
-    from server.ai.ai_answers import label_evidence
+    from server.ai.evidence import label_evidence
     row = dict(rows[0], body=str(rows[0].get("body") or "")[:700])
     sources = label_evidence([row], tz)
     endpoint = "earliest" if order == "asc" else "latest"

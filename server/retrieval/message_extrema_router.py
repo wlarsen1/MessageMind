@@ -40,7 +40,7 @@ def extrema_answer(rest,q,contact,tz,intent):
         names=", ".join(str(r.get("display_name") or r.get("conversation") or "Unknown contact") for r in rows[:12])
         return _empty("Several separately identified contacts match "+target+": "+names+". Please use a full name or verified phone number; I won't combine them or choose one.")
     row=rows[0]
-    from server.ai.ai_answers import label_evidence
+    from server.ai.evidence import label_evidence
     source=label_evidence([{
         "guid":row["guid"],"timestamp":row.get("timestamp"),
         "direction":row.get("direction"),"sender":row.get("sender") or "",

@@ -20,3 +20,12 @@ not introduce new API calls, settings, database migrations, or sync changes.
 
 Tests use the corresponding package under `tests/`. See
 [testing instructions](../tests/README.md) and [deployment](../docs/deployment.md).
+
+## Answer components
+
+`ai/ai_answers.py` registers the authenticated answer endpoint, validates consent
+and request fields, and dispatches the primary tool workflow or compatibility
+pipeline. `ai/legacy_answers.py` owns the older retrieval and exact-calculation
+pipeline. `ai/evidence.py` formats bounded excerpts and validates citation IDs
+without depending on Flask or the endpoint. Retrieval modules and model tools
+import evidence helpers directly, rather than importing the HTTP route.

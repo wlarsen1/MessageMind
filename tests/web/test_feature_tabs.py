@@ -55,7 +55,7 @@ class FeatureTabTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html=(Path(__file__).resolve().parents[2] / "web" / "index.html").read_text()
-        cls.js=(Path(__file__).resolve().parents[2] / "web" / "app.js").read_text()
+        cls.js="\n".join((Path(__file__).resolve().parents[2]/"web"/name).read_text() for name in ("app.js","features/insights.mjs","features/conversation.mjs"))
         cls.css=(Path(__file__).resolve().parents[2] / "web" / "style.css").read_text()
         cls.parser=PageParser()
         cls.parser.feed(cls.html)

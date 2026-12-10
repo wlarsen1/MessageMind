@@ -1,6 +1,6 @@
 # Frontend interface
 
-The web app uses native ES modules, served through the Flask asset allowlist. There is no frontend build step or third-party browser dependency. `web/app.js` integrates authentication, the existing feature tabs, Insights and the read-only source viewer with the conversation modules.
+The web app uses native ES modules, served through the Flask asset allowlist. There is no frontend build step or third-party browser dependency. `web/app.js` owns authentication, transport, feature navigation and wiring. `web/features/insights.mjs` owns statistics, advanced insights and contact comparisons; `web/features/conversation.mjs` owns the read-only source viewer. Each feature receives its authenticated request function and DOM helpers explicitly; Insights reads current sign-in state through a callback. Their clear/close methods invalidate in-flight results when a session ends.
 
 - `web/chat/state.mjs` owns submitted turns in tab memory and builds the existing bounded follow-up payload. All turns remain visible; only the first and two most recent completed turns are sent as API context. Signed request state and up to six source GUID hints are preserved.
 - `controller.mjs` owns requests, retry-in-place and contact/ranking/sender selection. Epoch- and attempt-bound request tickets prevent a cleared or signed-out conversation from reappearing when an older request finishes.
