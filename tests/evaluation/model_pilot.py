@@ -11,10 +11,10 @@ import os
 from pathlib import Path
 from time import monotonic
 
-from server.cloud_server import request_json
+from server.api.cloud_server import request_json
 from tests.evaluation.backend import FixtureBackend
 from tests.evaluation.run import CORPUS, check_fixtures, evaluate
-from server.upstream_errors import provider_error
+from server.infrastructure.upstream_errors import provider_error
 
 SOL='gpt-6.2-sol'
 MODELS=('gpt-4.1',SOL)
@@ -55,7 +55,7 @@ def cost(usage, model):
 
 def diagnostic_send(url,method='GET',data=None,headers=None):
     """Evaluation transport: record safe error classification, never raw errors."""
-    from server.upstream_budget import upstream_timeout
+    from server.infrastructure.upstream_budget import upstream_timeout
     req=urllib.request.Request(url,method=method,headers=headers or {},
         data=json.dumps(data).encode() if data is not None else None)
     try:

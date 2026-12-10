@@ -13,7 +13,7 @@ No question, answer, source body or transcript is persisted to browser storage. 
 
 ## Verification
 
-Run `node --test tests/*.mjs` for request/state, rendering, citation, retry, private-state clearing and navigation regressions. Python tests verify DOM structure and the static asset boundary. `python3 -m tests.preview_chat` serves the real frontend and security headers on loopback with fictional API fixtures only. The preview makes no Supabase/OpenAI requests and is never imported by the production app. It supports contact clarification, a first-attempt retry failure, a slow response and a long answer for browser checks.
+Run `node --test tests/web/*.mjs` for request/state, rendering, citation, retry, private-state clearing and navigation regressions. Python tests verify DOM structure and the static asset boundary. `python3 -m tests.preview_chat` serves the real frontend and security headers on loopback with fictional API fixtures only. The preview makes no Supabase/OpenAI requests and is never imported by the production app. It supports contact clarification, a first-attempt retry failure, a slow response and a long answer for browser checks.
 
 Live acceptance after deployment remains separate from synthetic preview testing.
 
@@ -24,7 +24,7 @@ Accept header; credentials stay in the Authorization header. Existing JSON calle
 retain their response contract. Consent, identity selection, question and history
 validation run before the stream begins.
 
-`server/answer_events.py` carries request-local progress and cancellation without
+`server/ai/answer_events.py` carries request-local progress and cancellation without
 coupling research to HTTP. `message_agent.py` retains its whole-answer scope and
 completeness review, then `paragraph_delivery.py` independently reviews up to five
 paragraphs and applies the existing citation, population and absence proof gates.

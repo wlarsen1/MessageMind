@@ -1,7 +1,7 @@
 """Evaluate real AI decisions against synthetic SQL evidence; never a production DB."""
 import argparse
 from contextlib import nullcontext
-from server.answer_events import delivering
+from server.ai.answer_events import delivering
 from datetime import datetime, time
 import json
 import os
@@ -11,17 +11,17 @@ from time import monotonic
 from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
-from server.contact_aliases import ENVIRONMENT_KEY
+from server.contacts.contact_aliases import ENVIRONMENT_KEY
 
-from server.message_agent import answer_with_tools
-from server.message_tools import MessageTools
-from server.request_dates import parse_dates, RequestDates, DateWindow
-from server.request_plan import SubjectPlan
-from server.research_planner import plan_research
+from server.ai.message_agent import answer_with_tools
+from server.ai.message_tools import MessageTools
+from server.planning.request_dates import parse_dates, RequestDates, DateWindow
+from server.planning.request_plan import SubjectPlan
+from server.planning.research_planner import plan_research
 from datetime import date
-from server.cloud_server import request_json
-from server.ai_answers import RESEARCH_MODEL as CHAT_MODEL
-from server.semantic_search import DIMENSIONS
+from server.api.cloud_server import request_json
+from server.ai.ai_answers import RESEARCH_MODEL as CHAT_MODEL
+from server.api.semantic_search import DIMENSIONS
 from tests.evaluation.backend import FixtureBackend
 
 CORPUS = Path(__file__).with_name('cases.json')
@@ -38,8 +38,8 @@ def fixture_clock(day, tz):
             return fixed.astimezone(target_tz) if target_tz is not None else fixed.replace(tzinfo=None)
     from contextlib import ExitStack
     stack=ExitStack()
-    stack.enter_context(patch('server.message_agent.datetime',FrozenDateTime))
-    stack.enter_context(patch('server.message_tools.datetime',FrozenDateTime))
+    stack.enter_context(patch('server.ai.message_agent.datetime',FrozenDateTime))
+    stack.enter_context(patch('server.ai.message_tools.datetime',FrozenDateTime))
     return stack
 
 
@@ -170,7 +170,7 @@ def check_fixtures(corpus, backend):
         raise ValueError('Scoped follow-up citations lost context or crossed identity/date boundaries')
     if tools.coverage.searches[-1]['scope']!='author':
         raise ValueError('Plan scope was not enforced')
-    from server.conversation_sampling import sample_conversations
+    from server.retrieval.conversation_sampling import sample_conversations
     tools=MessageTools(backend.rest,None,ZoneInfo(corpus['timezone']))
     if not tools.bind_subjects([SubjectPlan('direct','Rowan','either')]):
         raise ValueError('Synthetic overview identity failed')
@@ -182,7 +182,7 @@ def check_fixtures(corpus, backend):
         raise ValueError('Overview crossed the verified conversation boundary')
     # Reproduce the reported question boundaries against production SQL without
     # claiming that an offline fixture check verifies the model's interpretation.
-    from server.search_trace import SearchTrace, tracing
+    from server.observability.search_trace import SearchTrace, tracing
     trace=SearchTrace()
     tz=ZoneInfo(corpus['timezone'])
     with tracing(trace),fixture_clock('2026-11-21',tz):
@@ -267,7 +267,7 @@ def evaluate(corpus, backend, send, model, key, suite, case_id=None, progress=No
                     detail['search_trace']=getattr(error,'search_trace',None)
                     status=re.search(r'Upstream request failed: (\d{3})',str(error))
                     if status:detail['upstream_status']=int(status.group(1))
-                    from server.upstream_errors import PROVIDER_CODES
+                    from server.infrastructure.upstream_errors import PROVIDER_CODES
                     if getattr(error,'provider_code',None) in PROVIDER_CODES:
                         detail['provider_code']=error.provider_code
                     if hasattr(error,'code'):detail['validation_stage']=error.code

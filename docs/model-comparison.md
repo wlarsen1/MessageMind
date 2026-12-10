@@ -76,7 +76,7 @@ It saves incrementally so failures do not erase already incurred reported costs.
 
 Do not rerun the whole pilot to diagnose an authorization issue. Check the safe
 HTTP status/scope diagnostics first. No paid test runs in CI. `python3 -m unittest
-tests.test_model_pilot` verifies price calculations, malformed usage handling,
+tests.evaluation.test_model_pilot` verifies price calculations, malformed usage handling,
 Responses tool/schema conversion, encrypted replay and incomplete-call rejection
 without an API key.
 

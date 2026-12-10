@@ -6,9 +6,9 @@ The real Flask asset routes/security headers serve the candidate frontend.
 from collections import Counter
 from time import sleep
 from flask import request, jsonify
-from server.cloud_server import app
-from server.answer_stream import stream_answer
-from server.answer_events import publish, progress
+from server.api.cloud_server import app
+from server.ai.answer_stream import stream_answer
+from server.ai.answer_events import publish, progress
 
 attempts=Counter()
 sources=[dict(ref='M1',guid='preview-1',conversation='Alex',contact_name='Alex',timestamp='2026-11-27T18:00:00Z',direction='Received',body='Let us meet at 7 on Saturday. I can book the table.'),
