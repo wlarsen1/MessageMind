@@ -16,12 +16,12 @@ tool workflow. Both migrations are additive and restrict execution to the backen
 service role.
 
 The primary Ask AI research path uses the read-only tools in
-`server/message_tool_schema.py`, the request-local identity and evidence registry
-in `server/message_tools.py`, and the bounded model conversation in
-`server/message_agent.py`. Existing exact statistics and ranking selection paths
+`server/ai/message_tool_schema.py`, the request-local identity and evidence registry
+in `server/ai/message_tools.py`, and the bounded model conversation in
+`server/ai/message_agent.py`. Existing exact statistics and ranking selection paths
 continue to use their verified calculators.
 
-The research planner in `server/research_planner.py` separates dates, literal references, metadata resolution, population and scope before reading message bodies. The default research model is `gpt-4.1`; `MM_RESEARCH_MODEL` is an optional override. Resolved-subject requests make five planning calls before investigation and review; global questions use four, so API cost and latency are higher than the former combined mini-model planner. No additional required Render setting, database migration or Mac sync change is needed for this refactor.
+The research planner in `server/planning/research_planner.py` separates dates, literal references, metadata resolution, population and scope before reading message bodies. The default research model is `gpt-4.1`; `MM_RESEARCH_MODEL` is an optional override. Resolved-subject requests make five planning calls before investigation and review; global questions use four, so API cost and latency are higher than the former combined mini-model planner. No additional required Render setting, database migration or Mac sync change is needed for this refactor.
 
 Each request can perform up to 12 calls over six retrieval rounds, with at most
 36 cited message records and a 100-second upstream deadline. The Gunicorn config

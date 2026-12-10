@@ -14,8 +14,8 @@ Supabase stores uploaded messages without end-to-end encryption. Review cloud ac
 
 ## Repository layout
 
-- [server/](server/) contains the Flask API and message retrieval.
+- [server/](server/README.md) groups the backend into API, AI, planning, retrieval, contacts, observability, and infrastructure packages.
 - [web/](web/) contains the browser interface and assets.
 - [mac/](mac/) contains sync, LaunchAgent setup, and maintenance scripts.
-- [tests/](tests/) contains the offline Python and JavaScript tests.
+- [tests/](tests/README.md) mirrors the backend packages and includes Mac, web, SQL, and evaluation checks.
 - [sql/](sql/) contains Supabase setup scripts and diagnostics.

@@ -1,3 +1,5 @@
+> Historical paths and test commands below describe earlier layouts. For current commands, see [tests](../tests/README.md) and [backend layout](../server/README.md).
+
 # MessageMind — private cloud prototype
 
 > These historical instructions use the original paths. Current Mac scripts are in `mac/`. Run the scripts from that directory when following historical commands, and use the [current setup guide](mac-sync.md) for new installations.

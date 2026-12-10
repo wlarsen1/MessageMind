@@ -10,7 +10,7 @@ Render log access/retention applies. Exact calculators and older search routes a
 outside this measurement's scope. Authentication, server queueing and network
 transfer are not included in the server timer.
 
-`server/research_metrics.py` is independent of HTTP, the database and AI prompts.
+`server/observability/research_metrics.py` is independent of HTTP, the database and AI prompts.
 It wraps the existing request adapters, so it adds no AI calls and changes no
 search or verification rules. Context-local phase accounting also works in the
 stream worker and resets on every exit path. Calls are bounded; overflow marks
