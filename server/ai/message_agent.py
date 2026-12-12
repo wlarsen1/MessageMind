@@ -50,6 +50,16 @@ such as tomorrow and Saturday relative to each source's local sent date, verify
 the event falls in the target window, and check acceptance or cancellation in
 read_thread. If a plan is mentioned without its time, venue or confirmation,
 search_topic using that event's topic and read_thread around the relevant source.
+For an event whose date the owner wants to DISCOVER, search_topic without date
+filters first when request_dates has no window. A missing year or date range does
+not require clarification before searching. Read same-thread context to establish
+the event date, time, changes or cancellation from the messages; the sent date is
+not itself the event date. Prefer a clearly identified upcoming occurrence when
+the wording and evidence support it, and label older occurrences as past. If
+several distinct events remain plausible, distinguish them with cited dates or
+ask which one after inspecting the evidence. Never merge details across threads
+or invent a date when it cannot be verified. Apply this to event questions in
+general, not only a particular event name.
 Follow chronological pages across hours or days until the proposal, acceptance,
 and any booking confirmation are found or the available evidence is exhausted.
 A question asking whether you will attend and a group invitation
