@@ -2,7 +2,7 @@
 import json
 import re
 
-from server.planning.request_dates import plan_dates, InvalidDatePlan, dates_for_population
+from server.planning.request_dates import plan_dates, InvalidDatePlan, RequestDates, dates_for_population
 from server.planning.request_plan import InvalidRequestPlan, RequestPlan, SubjectPlan
 
 SCOPE_LABELS={'written_by_person_in_any_chat':'author','one_to_one_exchange':'direct','named_group':'group','keep':'keep'}
@@ -246,7 +246,11 @@ def plan_research(question,previous_questions,today,tz,send,model,key,tools,prev
     try:
         dates=plan_dates(question,previous_questions,today,tz,send,model,key,previous_plan.dates if previous_plan else None)
     except InvalidDatePlan:
-        raise InvalidRequestPlan('request_dates') from None
+        # Invalid model dates must never become an unbounded search. Ask the owner
+        # for a period after the date planner's single bounded repair is exhausted.
+        dates=RequestDates(clarification=(
+            "What time period should I check? For upcoming activities, you can say "
+            "'the next seven days'; for longer-term goals, tell me that instead."))
     tools.set_request_dates(dates)
     if dates.clarification:
         return RequestPlan(dates),False

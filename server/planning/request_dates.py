@@ -94,6 +94,17 @@ question does not constrain that kind of date. Never add a date range based on
 assumed data availability. If a date cannot be resolved reliably (for example a
 missing year with conflicting context), ask one short clarification and use null
 windows. No clarification is needed for the defined early/mid/late conventions.
+Open-ended future wording is not a finite calendar range. If the intended meaning
+or horizon is unclear, ask one useful clarification and return null windows. For
+example, 'What are my future plans?' could mean upcoming scheduled activities or
+longer-term goals: ask which meaning and, for activities, what period to check.
+Refer to activities or goals discussed in texts; do not imply calendar access
+or the ability to predict future events.
+Do not invent an end date, use an empty boundary, or use 9999-12-31 as infinity.
+An explicit bounded upcoming period uses event_dates, not message_dates: earlier
+texts may contain the arrangements. Long-term goals discussed in messages are a
+topic, not automatically an event-date filter. If that meaning is already clear,
+use null date windows unless a separate date constraint is supplied.
 """
 
 
@@ -145,7 +156,7 @@ def plan_dates(question, previous_questions, today, tz, request_json, model, api
             properties[field]={'anyOf':[properties[field],{'type':'string','enum':['keep']},
                 {'type':'object','properties':{'keep':{'type':'boolean','enum':[True]},'phrase':{'type':'string'}},
                  'required':['keep','phrase'],'additionalProperties':False}]}
-    response = request_json('https://api.openai.com/v1/chat/completions', 'POST', {
+    payload = {
         'model': model, 'temperature': 0, 'max_completion_tokens': 400,
         'response_format': response_format,
         'messages': [{'role': 'system', 'content': INSTRUCTIONS+"""
@@ -163,7 +174,30 @@ means an implicit continuation and will be cleared if the subject population cha
                          'question': question, 'previous_questions': previous_questions,
                          'today': today, 'timezone': str(tz),
                          'previous_dates':previous_dates.as_dict() if previous_dates else None}, ensure_ascii=False)}],
-    }, {'Authorization': 'Bearer ' + api_key, 'Content-Type': 'application/json'})
+    }
+    for attempt in range(2):
+        response = request_json('https://api.openai.com/v1/chat/completions', 'POST', payload,
+                                {'Authorization': 'Bearer ' + api_key, 'Content-Type': 'application/json'})
+        try:
+            return _validated_date_response(response, question, previous_questions, previous_dates)
+        except InvalidDatePlan:
+            from server.observability.search_trace import current_trace
+            trace = current_trace()
+            if trace:
+                trace.record('request_dates', 'invalid_result')
+            if attempt:
+                raise
+            # One repair only. Provider/transport failures propagate without retries.
+            # Do not log the provider response or its validation exception.
+            payload['messages'].append({'role': 'user', 'content':
+                'The date plan failed validation. Reinterpret the original question under '
+                'the original schema and boundaries. Use complete finite ISO dates and '
+                'literal date phrases only. If a finite range or intended meaning cannot '
+                'be established, return a short clarification and null windows. Never '
+                'invent a range or retain an unresolved window.'})
+
+
+def _validated_date_response(response, question, previous_questions, previous_dates):
     try:
         value=json.loads(response['choices'][0]['message']['content'])
         kept={}
@@ -189,5 +223,5 @@ means an implicit continuation and will be cleared if the subject population cha
             raise ValueError('Unresolved dates cannot retain search windows')
         return RequestDates(kept.get('message_dates',result.messages),kept.get('event_dates',result.events),result.clarification,
                             'message_dates' in kept,'event_dates' in kept,'message_dates' in explicit,'event_dates' in explicit)
-    except (ValueError,TypeError,KeyError) as error:
+    except (ValueError,TypeError,KeyError,IndexError,AttributeError) as error:
         raise InvalidDatePlan('Invalid date interpretation') from error

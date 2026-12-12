@@ -16,7 +16,7 @@ export async function readAnswerStream(response,{onProgress=()=>{},onPartial=()=
   const data=JSON.parse(raw);
   if(complete)throw incomplete();
   if(event==='error'){
-   const messages={context_expired:'Conversation context expired or changed. Start a new conversation.',plan_invalid:'I could not safely interpret that change. Specify the person, conversation type, or dates you want to change.',
+   const messages={context_expired:'Conversation context expired or changed. Start a new conversation.',plan_invalid:'I could not interpret that request reliably. Specify the person, conversation type, or time period you want me to search.',
     openai_account_limit:'OpenAI blocked the request because of an API credit or account limit. Check the API account’s billing and limits before retrying. This does not mean your messages are missing.',
     openai_rate_limit:'OpenAI is limiting requests right now. Wait before retrying. This does not mean your messages are missing.',
     openai_limit:'OpenAI rejected the request (HTTP 429). The response did not identify whether this was a rate, credit, or account limit. This does not mean your messages are missing.',

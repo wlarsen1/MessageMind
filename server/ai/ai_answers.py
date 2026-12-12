@@ -75,8 +75,8 @@ def register_answer(app, allowed, rest, request_json, embedding_request, safe_er
             except InvalidRequestPlan as error:
                 from server.observability.search_trace import error_trace
                 app.logger.warning('request_plan_invalid stage=%s',error.code)
-                return jsonify(error="I couldn't safely interpret that change. Please specify the person, "
-                                     "conversation type, or dates you want to change.",plan_error=error.code,**error_trace(error)),422
+                return jsonify(error="I couldn't interpret that request reliably. Please specify the person, "
+                                     "conversation type, or time period you want me to search.",plan_error=error.code,**error_trace(error)),422
             except (ValueError, TypeError, KeyError, IndexError, RuntimeError) as error:
                 from server.observability.search_trace import error_trace
                 from server.infrastructure.upstream_errors import public_failure

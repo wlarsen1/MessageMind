@@ -89,3 +89,8 @@ test('database cancellation is a retryable error rather than an insufficient ans
    error.message.includes('database')&&!error.message.includes('PRIVATE_DATABASE_BODY'));
  }
 });
+
+test('request plan error applies to a new question without claiming a scope change',async()=>{
+ await assert.rejects(readAnswerStream(wire(event('error',{code:'plan_invalid',message:'PRIVATE_PLAN'}))),error=>
+  error.message.includes('request')&&!error.message.includes('that change')&&!error.message.includes('PRIVATE_PLAN'));
+});
