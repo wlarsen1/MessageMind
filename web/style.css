@@ -108,6 +108,12 @@ button:disabled{opacity:.55;cursor:wait}
 .insights-filter-grid input,.insights-filter-grid select,
 #insightsSeries{background:#0b1424;border:1px solid #456080;border-radius:10px;
  color:#edf3ff;padding:12px;width:100%;font:inherit;font-size:15px;margin-top:7px}
+.insights-filter-grid select,#insightsSeries{appearance:none;-webkit-appearance:none;
+ padding-right:44px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23edf3ff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 16px center;background-size:16px}
+@media(forced-colors:active){.insights-filter-grid select,#insightsSeries{
+ appearance:auto;-webkit-appearance:auto;background-image:none}}
 .insights-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
 #insightsStatus{font-size:13px;min-height:21px;margin:12px 0;color:#c0d9fc}
 #insightsScope{overflow-wrap:anywhere;margin:12px 0}
