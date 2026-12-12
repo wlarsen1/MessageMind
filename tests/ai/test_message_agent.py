@@ -208,10 +208,13 @@ class MessageAgentTests(unittest.TestCase):
             date_plan=dict(message_dates=dict(start_date="2026-11-01",end_date="2026-11-10",
                                              phrase="invented date"),event_dates=None,clarification=""))
         response=self.post(client,"Show my messages")
-        self.assertEqual(response.status_code,422)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json['retrieval_mode'],'date_clarification')
+        self.assertIn('What time period',response.json['answer'])
         self.assertFalse(self.payloads)
-        self.assertEqual(response.json['search_trace']['failure_stage'],'planning')
-        self.assertEqual(response.json['search_trace']['date_status'],'not_planned')
+        self.assertFalse(response.json['sources'])
+        self.assertTrue(any(e['operation']=='request_dates' and e['status']=='invalid_result'
+                            for e in response.json['search_trace']['events']))
 
     def test_unresolved_dates_ask_before_retrieving_any_messages(self):
         client=self.client(lambda *args:self.fail("Unresolved dates reached database"),[],
