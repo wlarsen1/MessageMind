@@ -91,13 +91,21 @@ from previous questions only for a follow-up that inherits their scope; copy its
 phrase from that previous question. A new explicit range replaces the inherited
 range. Never inherit an old range for an unrelated question. Use null when the
 question does not constrain that kind of date. Never add a date range based on
-assumed data availability. If a date cannot be resolved reliably (for example a
-missing year with conflicting context), ask one short clarification and use null
+assumed data availability. A missing date is NOT an unresolved date constraint.
+For event questions such as 'When is Secret Santa?', the event date is the ANSWER
+to discover in messages, not a required search input. Return null windows and no
+date clarification when no time filter was requested. Do not ask for a year or
+date range just because an event can recur. Retrieval must establish whether the
+synced evidence identifies one event or several before asking which event is meant.
+If an explicitly supplied date constraint cannot be resolved reliably (for example
+a missing year with conflicting context), ask one short clarification and use null
 windows. No clarification is needed for the defined early/mid/late conventions.
-Open-ended future wording is not a finite calendar range. If the intended meaning
-or horizon is unclear, ask one useful clarification and return null windows. For
-example, 'What are my future plans?' could mean upcoming scheduled activities or
-longer-term goals: ask which meaning and, for activities, what period to check.
+Open-ended future wording is not a finite calendar range. Missing an end date is
+not a reason to require a horizon: use null windows and let research inspect the
+messages. 'What are my future plans?' can be researched as upcoming activities
+discussed in texts without imposing an arbitrary date range. If the intended
+meaning itself is genuinely ambiguous, clarification may distinguish activities
+from longer-term goals, but do not require a date range to start research.
 Refer to activities or goals discussed in texts; do not imply calendar access
 or the ability to predict future events.
 Do not invent an end date, use an empty boundary, or use 9999-12-31 as infinity.
@@ -192,7 +200,9 @@ means an implicit continuation and will be cleared if the subject population cha
             payload['messages'].append({'role': 'user', 'content':
                 'The date plan failed validation. Reinterpret the original question under '
                 'the original schema and boundaries. Use complete finite ISO dates and '
-                'literal date phrases only. If a finite range or intended meaning cannot '
+                'literal date phrases only. If no date constraint was supplied, return '
+                'null windows without asking for dates; an event date may be the answer '
+                'to discover. If an explicit date constraint or intended meaning cannot '
                 'be established, return a short clarification and null windows. Never '
                 'invent a range or retain an unresolved window.'})
 
