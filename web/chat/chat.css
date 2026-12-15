@@ -42,7 +42,6 @@
 .chat-icon-button:hover:not(:disabled){background:#1b2a42;color:#edf3ff}
 .chat-copy-status{font-size:11px;color:#a9bdd9;padding-top:6px}
 .chat-copy-status:empty{display:none}
-.chat-limitation{font-size:12px;line-height:1.5;color:#c2b68f;margin:12px 0}
 .chat-pending{color:#9eacc4;font-size:14px;line-height:1.6;margin:0;animation:chat-pulse 1.8s ease-in-out infinite}
 .chat-request-error{background:#29202c;border:1px solid #684454;border-radius:10px;padding:12px 14px;color:#f1c8d5;font-size:14px;line-height:1.6;margin-top:14px}
 .chat-request-error p{margin:0 0 10px}.chat-request-error button{font-size:12px;padding:7px 11px}
