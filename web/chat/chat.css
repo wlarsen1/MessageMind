@@ -52,8 +52,8 @@
 #aiAnswerQuestion{display:block;flex:1;min-width:0;max-height:180px;min-height:28px;height:28px;line-height:1.6;margin:0;padding:3px 0;border:0;outline:none;resize:none;background:transparent;box-shadow:none;color:#e4ecf9;font:inherit;font-size:15px}
 #aiAnswerQuestion::placeholder{color:#9eacc4;opacity:1}
 #aiAnswerQuestion:focus-visible{outline:none}
-.chat-send{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:7px;border-radius:50%;background:#629bfa;color:#0b1020}
-.chat-send svg{width:23px;height:23px}
+.chat-send{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;line-height:0;border-radius:50%;background:#629bfa;color:#0b1020}
+.chat-send svg{display:block;width:23px;height:23px}
 .chat-send:disabled{background:#35465e;color:#a7b8d2;opacity:.8}
 .chat-composer-status{width:min(800px,100%);color:#f1c8d5;font-size:13px;line-height:1.5;margin:8px 0 0}
 .chat-composer-status:empty{display:none}
