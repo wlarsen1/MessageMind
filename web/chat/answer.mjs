@@ -34,9 +34,6 @@ export function renderAnswer(response,turnId,{displayTime,openConversation,onCho
   for(const paragraph of cleanAnswerCitations(response.answer).split(/\n\s*\n/))answer.append(el('p',paragraph));
  }
  fragment.append(answer);
- if(response.insufficient_evidence&&!response.contact_choices?.length){
-  fragment.append(el('p','The available evidence is limited.','chat-limitation'));
- }
  if(response.contact_choices?.length){
   const picker=el('section','','contact-choice-picker');
   picker.append(el('h3','Which contact did you mean?'));
