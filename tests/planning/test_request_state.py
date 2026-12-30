@@ -13,6 +13,18 @@ from server.planning.request_state import RequestStateCodec, InvalidRequestState
 
 
 class RequestStateTests(unittest.TestCase):
+    def test_daily_coverage_is_bounded_and_signed_without_names_or_message_text(self):
+        from hashlib import sha256
+        from dataclasses import replace
+        keys=tuple(sha256(str(i).encode()).hexdigest()[:32] for i in range(64))
+        codec=RequestStateCodec('synthetic')
+        plan=RequestPlan(RequestDates(),evidence_strategy='daily_overview',daily_covered=keys)
+        token=codec.dump(plan,'A day summary',ZoneInfo('UTC'))
+        self.assertLessEqual(len(token),4096)
+        self.assertEqual(codec.load(token,'A day summary',ZoneInfo('UTC')).daily_covered,keys)
+        invalid=codec.dump(replace(plan,daily_covered=('untrusted name',)),'A day summary',ZoneInfo('UTC'))
+        with self.assertRaises(InvalidRequestState):codec.load(invalid,'A day summary',ZoneInfo('UTC'))
+
     def setUp(self):
         self.plan=RequestPlan(RequestDates(messages=DateWindow(date(2026,11,1),date(2026,11,10))),
                               (SubjectPlan('author','my mom','Received'),))

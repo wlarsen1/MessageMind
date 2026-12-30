@@ -26,6 +26,14 @@ export function renderEvidence(r,turnId,{displayTime,openConversation}){
  }
  if(Array.isArray(r.sampling_coverage)){
    for(const sample of r.sampling_coverage){
+     if(sample.method==='conversation_balanced_day'){
+       output.append(node('p','Daily summary: '+sample.sampled_count+' messages from '+sample.sampled_conversations+
+         ' of '+sample.conversation_count+' conversations found for '+sample.first_date+'. '+
+         (Number.isInteger(sample.summarized_conversations)?sample.summarized_conversations+' conversations cited in the answer. ':'')+
+         (sample.scan_complete?'All messages in the day were checked to find conversations. ':'This busy day was only partially checked; more conversations may remain. ')+
+         (sample.complete?'All eligible message contents were reviewed.':'The content summary uses a sample from those conversations.'),'meta'));
+       continue;
+     }
      const populated=(sample.periods||[]).filter(period=>period.sampled_count>0).length;
      const dates=sample.first_date&&sample.last_date?
        " ("+sample.first_date+" through "+sample.last_date+")":"";

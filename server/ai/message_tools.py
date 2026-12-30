@@ -56,6 +56,7 @@ class MessageTools:
         self.metadata_cache={}
         self.overview_samples=[]
         self.event_context_refs={}
+        self.daily_exclusions=set()
         from server.observability.search_trace import current_trace
         trace=current_trace()
         if trace:trace.tools=self
@@ -156,6 +157,8 @@ class MessageTools:
                  [binding["target"]]["name"]} for binding in self.bound_subjects]
 
     def _planned_arguments(self,name,arguments):
+        if self.daily_exclusions and name in {'read_messages','count_messages','message_activity','search_event_plans'}:
+            raise SearchScopeError('Use the supplied daily coverage; this aggregate cannot exclude previously summarized conversations')
         if self.population_bound and not self.bound_subjects and name in {
                 'read_messages','search_topic','count_messages','search_event_plans','message_activity'}:
             if name=='message_activity':
@@ -309,6 +312,10 @@ class MessageTools:
         from server.ai.evidence import local_stamp
         output = []
         for row in rows:
+            if self.daily_exclusions:
+                from server.retrieval.daily_conversations import conversation_key
+                if conversation_key(row) in self.daily_exclusions:
+                    continue
             if not self.request_dates.contains_message(row.get("timestamp"), self.tz):
                 continue
             guid = row.get("guid")

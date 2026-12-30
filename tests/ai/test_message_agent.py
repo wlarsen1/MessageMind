@@ -46,7 +46,7 @@ def population(rows, total=None):
 
 class MessageAgentTests(unittest.TestCase):
     def client(self, rest, steps, *, allowed=True, date_plan=None, subjects=(), review_result=None,
-               subject_action=None,subject_change=None,scope_updates=()):
+               subject_action=None,subject_change=None,scope_updates=(),evidence_strategy='investigate'):
         self.payloads = []
         self.review_payloads = []
         responses = iter(steps)
@@ -93,7 +93,7 @@ class MessageAgentTests(unittest.TestCase):
             elif name=='research_global_scope':
                 value=dict(direction=planned_direction)
             elif name=='research_evidence_strategy':
-                value={'mode':'investigate'}
+                value={'mode':evidence_strategy}
             elif name=='research_subject_scopes':
                 value={}
                 for i,item in enumerate(data['subjects']):
@@ -106,10 +106,10 @@ class MessageAgentTests(unittest.TestCase):
             if value is not None:
                 return {'choices':[{'message':{'role':'assistant','content':json.dumps(value)}}]}
             if "Verify proposed claims" in payload["messages"][0]["content"]:
-                data=json.loads(payload["messages"][-1]["content"])
+                data=json.loads(payload["messages"][1]["content"])
                 self.review_payloads.append(payload)
                 if not data["target_event_windows"]:
-                    message=review_result or {"role":"assistant","content":data["proposed_answer"]}
+                    message=(review_result(data) if callable(review_result) else review_result) or {"role":"assistant","content":data["proposed_answer"]}
                     return {"choices":[{"message":message}]}
             self.payloads.append(payload)
             return {"choices": [{"message": next(responses)}]}

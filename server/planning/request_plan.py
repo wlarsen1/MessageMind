@@ -25,7 +25,9 @@ class RequestPlan:
     subjects: tuple = ()
     global_direction: str = "either"
     evidence_strategy: str = "investigate"
+    daily_covered: tuple = ()
 
     def as_dict(self):
         return {**self.dates.as_dict(),'subjects':[subject.as_dict() for subject in self.subjects],
-                'global_direction':self.global_direction,'evidence_strategy':self.evidence_strategy}
+                'global_direction':self.global_direction,'evidence_strategy':self.evidence_strategy,
+                **({'daily_covered':list(self.daily_covered)} if self.daily_covered else {})}

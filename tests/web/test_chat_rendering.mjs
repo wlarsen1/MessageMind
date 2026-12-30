@@ -22,6 +22,20 @@ function all(root,tag){return [...(root.tag===tag?[root]:[]),...(root.children||
 const base={answer:'Supported answer',retrieval_mode:'message_tools',sources:[{ref:'M1',guid:'verified-guid',body:'Original source',conversation:'Demo',timestamp:'2026-01-01T00:00:00Z',direction:'Received'}],insights:[{text:'An observation',source_ids:['M1']}]};
 const deps={displayTime:value=>value,openConversation:async()=>{},onChoose:()=>{}};
 
+test('daily coverage distinguishes conversation breadth from complete message content',()=>{
+ documentFixture();
+ const coverage={method:'conversation_balanced_day',sampled_count:24,sampled_conversations:4,
+   conversation_count:4,summarized_conversations:4,first_date:'2026-12-28',scan_complete:true,complete:false};
+ const root=renderAnswer({...base,sampling_coverage:[coverage]},1,deps);
+ const text=all(root,'p').map(p=>p.textContent).join(' ');
+ assert.match(text,/All messages in the day were checked to find conversations/);
+ assert.match(text,/content summary uses a sample/);
+ assert.doesNotMatch(text,/All eligible message contents were reviewed/);
+ documentFixture();
+ const partial=renderAnswer({...base,sampling_coverage:[{...coverage,scan_complete:false}]},2,deps);
+ assert.match(all(partial,'p').map(p=>p.textContent).join(' '),/more conversations may remain/);
+});
+
 test('evidence stays collapsed and an inline citation opens its own source',()=>{
  const {ids}=documentFixture();const root=renderAnswer(base,1,deps);
  const details=all(root,'details')[0];assert.equal(details.open,false);
