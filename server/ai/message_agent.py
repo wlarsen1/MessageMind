@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 import json
 import logging
+from dataclasses import replace
 from time import monotonic
 
 from server.ai.answer_events import checkpoint, progress, streaming
@@ -30,6 +31,15 @@ citations and same-thread context within the current subject and date boundaries
 Use them to resolve references such as 'those places'; retrieve more when needed.
 Raw old source IDs and previous answer text are never evidence.
 The authoritative request_dates plan is enforced by the server. Do not widen it.
+For a supplied conversation_balanced_day overview, summarize the day across ALL
+listed conversations with source_ids, including quiet chats and group chats.
+Do not let the busiest contact dominate. Give useful topics/decisions rather than
+an unexplained list of short fragments. Several chats can share one insight when
+needed. Cite each chat's own sources; identical display names do not join threads.
+An exact day count does not mean all message contents were reviewed. State partial
+coverage when the supplied scan/sample coverage is incomplete. For a remaining-
+conversations follow-up, the earlier day is retained and already summarized threads
+are excluded by the server. Do not repeat them or switch to 'recently'.
 Use its message_dates for when texts were sent and event_dates for when activities
 happen. All search, context, history and citations respect message-date boundaries.
 Interpret natural wording, dates, nicknames and follow-ups. You may resolve a
@@ -219,7 +229,7 @@ def _finish(message, tools, calls, rounds):
     }
 
 
-def _review_answer(message, tools, request_json, model, api_key, question, previous_questions=(), approved=None):
+def _review_answer(message, tools, request_json, model, api_key, question, previous_questions=(), approved=None, daily_repair=False):
     if not tools.event_windows and not tools.evidence:
         return message
     # This independent pass classifies the actual claim, rather than trusting
@@ -279,6 +289,7 @@ only concern other event days from an answer about the requested event window.
             "planned_subjects":tools.planned_subjects(),
             "retrieval_coverage":tools.coverage.searches,
             "sampling_coverage":tools.overview_samples,
+            "daily_conversations":getattr(tools,'daily_conversations',[]),
             "target_event_windows": [dict(window,
                 start_weekday=datetime.fromisoformat(window['start_date']).strftime('%A'),
                 end_weekday=datetime.fromisoformat(window['end_date']).strftime('%A')) for window in tools.event_windows],
@@ -298,6 +309,17 @@ this paragraph itself, not whether it alone answers the entire question. Already
 published paragraphs are immutable: reject duplication or contradiction of them.
 """
         messages.append({'role':'user','content':json.dumps({'already_published':approved})})
+    elif getattr(tools,'daily_conversations',None):
+        messages[0]['content'] += """
+This is the whole daily summary. Ensure every listed daily conversation with
+source_ids gets a useful, source-supported summary; quieter chats matter too.
+Combine chats into an insight if needed to fit five insights, preserving each
+chat's citations and concrete topics. Do not replace summaries with counts or a
+list of short fragments. Do not repeat excluded conversations. Explicitly retain
+the requested day. Partial sampling cannot establish complete content coverage.
+"""
+        if daily_repair:
+            messages[0]['content'] += "\nThe previous draft omitted a retrieved conversation. Repair that coverage using the provided evidence before returning.\n"
     return _complete(request_json, messages, model, api_key, tools=False,
                      answer_format=PARAGRAPH_FORMAT if approved is not None else ANSWER_FORMAT)
 
@@ -305,10 +327,16 @@ published paragraphs are immutable: reject duplication or contradiction of them.
 def _finalize(message, tools, request_json, model, api_key, question, previous_questions, calls, rounds):
     progress('verifying')
     finish = lambda candidate: _finish(candidate, tools, calls, rounds)
+    message = _review_answer(message, tools, request_json, model, api_key, question, previous_questions)
+    if getattr(tools,'daily_required',None):
+        from server.retrieval.daily_conversations import conversation_key
+        cited={conversation_key(row) for row in finish(message)['sources']}
+        if tools.daily_required-cited:
+            # At most one coverage repair, before any streaming publication.
+            message=_review_answer(message,tools,request_json,model,api_key,question,previous_questions,daily_repair=True)
     if streaming():
         # Preserve the whole-answer scope/completeness check before anything is
         # published. Later checks may omit a paragraph, never rewrite a sent one.
-        message = _review_answer(message, tools, request_json, model, api_key, question, previous_questions)
         result = verified_paragraphs(message,
             lambda candidate, approved: _review_answer(candidate, tools, request_json, model,
                 api_key, question, previous_questions, approved=approved), finish)
@@ -316,7 +344,7 @@ def _finalize(message, tools, request_json, model, api_key, question, previous_q
             logging.getLogger(__name__).warning('answer_verification_empty whole_review_count=%d',
                 len(json.loads(message.get('content') or '{}').get('insights', [])))
         return result
-    return finish(_review_answer(message, tools, request_json, model, api_key, question, previous_questions))
+    return finish(message)
 
 
 def _needs_recovery(message, tools):
@@ -352,6 +380,14 @@ def answer_with_tools(question, history, tz, rest, request_json, embedding_reque
                     api_key, model, contact_filter, selected_key,previous_plan)
             plan=outcome.pop('_request_plan',None)
             if plan is not None:
+                from server.retrieval.daily_conversations import DAILY_STRATEGIES,conversation_key
+                if plan.evidence_strategy in DAILY_STRATEGIES:
+                    covered=tuple(dict.fromkeys([*plan.daily_covered,
+                        *(conversation_key(row) for row in outcome.get('sources',[]))]))
+                    plan=replace(plan,daily_covered=covered[:64])
+                    for coverage in outcome.get('sampling_coverage',[]):
+                        if coverage.get('method')=='conversation_balanced_day':
+                            coverage['summarized_conversations']=len({conversation_key(row) for row in outcome.get('sources',[])})
                 outcome['request_state']=codec.dump(plan,question,tz)
             outcome_status='complete'
             outcome['performance']=metrics.finish(outcome_status)
@@ -395,6 +431,14 @@ def _investigate(question, history, tz, rest, request_json, embedding_request,
     if request_plan.evidence_strategy == 'conversation_overview':
         from server.retrieval.conversation_sampling import sample_conversations
         overview = sample_conversations(tools)
+    elif request_plan.evidence_strategy in {'daily_overview','daily_remaining'}:
+        from server.retrieval.daily_conversations import sample_day,prior_cited_conversations
+        if request_plan.evidence_strategy=='daily_remaining' and not request_plan.daily_covered:
+            covered=prior_cited_conversations(tools,history)
+            request_plan=replace(request_plan,daily_covered=covered)
+            tools.daily_exclusions=set(covered)
+            if trace:trace.plan=request_plan
+        overview=sample_day(tools)
     prior = tools.restore_history_sources(history)
     if history:
         hints=set(guid for turn in history for guid in turn['source_guids'])
